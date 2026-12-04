@@ -10,6 +10,7 @@ import 'package:revocred_flutter/core/data/mock_app_repository.dart';
 import 'package:revocred_flutter/core/models/app_models.dart';
 import 'package:revocred_flutter/core/models/chat_disclosure.dart';
 import 'package:revocred_flutter/core/router/app_router.dart';
+import 'package:revocred_flutter/features/revo/presentation/revo_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _replyId = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
@@ -168,7 +169,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.cleared, isTrue);
     expect(find.text('Meet your wallet guide'), findsOneWidget);
+    expect(find.text(revoAnswerDisclaimer), findsOneWidget);
     expect(find.text('Clear'), findsNothing);
+  });
+
+  testWidgets('every answer says it is educational, not financial advice', (
+    tester,
+  ) async {
+    final repository = _ChatRepository();
+    await _launch(tester, repository);
+    await _send(tester, 'Best grocery card?');
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('revo-answer-disclaimer')),
+      findsOneWidget,
+    );
+    expect(revoAnswerDisclaimer, contains('not financial advice'));
+    expect(find.textContaining('advisory'), findsNothing);
   });
 
   testWidgets('an offline send reports an error and the next send works', (

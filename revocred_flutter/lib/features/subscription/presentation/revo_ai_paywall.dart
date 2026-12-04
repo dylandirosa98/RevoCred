@@ -245,7 +245,7 @@ class _RevoAIPaywallState extends ConsumerState<RevoAIPaywall> {
                   TextButton(
                     key: const ValueKey('paywall-terms-link'),
                     onPressed: () => _openLegal(terms: true),
-                    child: const Text('Terms of Use'),
+                    child: const Text('Terms of Use (EULA)'),
                   ),
                   TextButton(
                     key: const ValueKey('paywall-privacy-link'),
@@ -261,17 +261,25 @@ class _RevoAIPaywallState extends ConsumerState<RevoAIPaywall> {
     );
   }
 
-  void _openLegal({required bool terms}) {
+  Future<void> _openLegal({required bool terms}) async {
     final config = ref.read(appConfigProvider);
     final url = terms ? config.termsUrl : config.privacyUrl;
     if (url.isNotEmpty) {
-      unawaited(
-        launchUrl(
+      var opened = false;
+      try {
+        opened = await launchUrl(
           Uri.parse(url),
           mode: LaunchMode.externalApplication,
           webOnlyWindowName: '_blank',
-        ),
-      );
+        );
+      } catch (_) {
+        opened = false;
+      }
+      if (!opened && mounted) {
+        setState(
+          () => notice = 'Could not open this link. Please try again later.',
+        );
+      }
       return;
     }
     // Demo builds have no hosted pages; show the in-app legal screen.

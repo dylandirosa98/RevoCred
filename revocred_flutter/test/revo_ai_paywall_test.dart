@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:revocred_flutter/app.dart';
 import 'package:revocred_flutter/core/config/app_config.dart';
@@ -88,6 +89,7 @@ Future<void> _launch(
   _PlanRepository repository, {
   SubscriptionService subscriptions = const UnavailableSubscriptionService(),
   String route = '/profile',
+  AppConfig config = const AppConfig(useMocks: true),
 }) async {
   tester.view.physicalSize = const Size(1200, 2400);
   tester.view.devicePixelRatio = 1;
@@ -96,7 +98,7 @@ Future<void> _launch(
   final preferences = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     RevoCredBootstrap(
-      config: const AppConfig(useMocks: true),
+      config: config,
       repository: repository,
       preferences: preferences,
       subscriptions: subscriptions,
@@ -306,6 +308,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining("today's free REVO AI answers"), findsOneWidget);
     expect(_key('paywall-title'), findsNothing);
+  });
+
+  testWidgets('the paywall links the Terms of Use (EULA) and Privacy Policy', (
+    tester,
+  ) async {
+    await _launch(
+      tester,
+      _PlanRepository(_free),
+      subscriptions: _FakeStore(offer: _offer),
+    );
+    await _openSheet(tester);
+    expect(find.text('Terms of Use (EULA)'), findsOneWidget);
+    expect(find.text('Privacy Policy'), findsOneWidget);
+  });
+
+  testWidgets('a legal link that cannot open says so on the paywall', (
+    tester,
+  ) async {
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    var attempts = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          attempts++;
+          return false;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    await _launch(
+      tester,
+      _PlanRepository(_free),
+      subscriptions: _FakeStore(offer: _offer),
+      config: const AppConfig(
+        useMocks: true,
+        termsUrl: 'https://example.com/terms',
+      ),
+    );
+    await _openSheet(tester);
+    await tester.tap(_key('paywall-terms-link'));
+    await tester.pumpAndSettle();
+    expect(attempts, greaterThan(0));
+    expect(
+      find.text('Could not open this link. Please try again later.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('account deletion warns that it does not cancel the plan', (
+    tester,
+  ) async {
+    await _launch(
+      tester,
+      _PlanRepository(_subscriber),
+      subscriptions: _FakeStore(offer: _offer),
+      route: '/account',
+    );
+    expect(_key('account-delete-subscription-note'), findsOneWidget);
+    expect(_key('account-manage-subscription'), findsOneWidget);
+  });
+
+  testWidgets('without in-app purchases account deletion has no plan note', (
+    tester,
+  ) async {
+    await _launch(tester, _PlanRepository(_free), route: '/account');
+    expect(_key('account-delete-subscription-note'), findsNothing);
   });
 
   test('limit errors keep the server details', () {

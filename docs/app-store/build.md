@@ -25,10 +25,10 @@ Toolchain:
 - App deployment minimum remains **iOS 13.0**, matching the pinned Flutter
   SDK's `ios_deployment_target_migration.dart` minimum. The build SDK requirement
   is **not** a reason to raise the app deployment target to iOS 26.
-- Debug/Profile/Release Runner bundle ID is `com.revocred.app`, and the app is
-  iPhone-only (`TARGETED_DEVICE_FAMILY = 1`); `scripts/ios_release.py` enforces
-  both. `Info.plist` inherits the ID. The native auth scheme is also
-  `com.revocred.app`.
+- Debug/Profile/Release Runner bundle ID is `com.revocred.mobile` (matches the
+  App Store Connect record), and the app is iPhone-only
+  (`TARGETED_DEVICE_FAMILY = 1`); `scripts/ios_release.py` enforces both.
+  `Info.plist` inherits the ID. The native auth scheme stays `com.revocred.app`.
 
 `python3 scripts/ios_ci.py` creates a temporary public compile fixture with
 production code-path flags (`REVOCRED_PRODUCTION=true`, mocks disabled), but

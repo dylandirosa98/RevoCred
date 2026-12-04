@@ -8,6 +8,12 @@ import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/send_revo_message.dart';
 
+/// Shown with every REVO answer: answers may be AI-generated and are
+/// educational, not personalized financial advice.
+const revoAnswerDisclaimer =
+    'Answers can be wrong. Educational only, not financial advice. Verify '
+    'current terms with the issuer.';
+
 class RevoScreen extends ConsumerStatefulWidget {
   const RevoScreen({super.key});
 
@@ -157,6 +163,11 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                           const SizedBox(height: 12),
                           const Text(
                             'Explain your cards, plan and purchases.\nLook up current card terms.\nRevoCred’s server picks cards; REVO only explains them.',
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            revoAnswerDisclaimer,
+                            style: TextStyle(color: product.muted),
                           ),
                         ],
                       )
@@ -491,7 +502,7 @@ class _MessageDocument extends StatelessWidget {
                   product.chatTreatment == ChatTreatment.console
                       ? 'REVO::OUTPUT'
                       : product.chatTreatment == ChatTreatment.editorial
-                      ? 'RevoCred advisory note'
+                      ? 'REVO explanation'
                       : 'REVO ANSWER',
                   style: TextStyle(
                     color: product.muted,
@@ -536,6 +547,12 @@ class _MessageDocument extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            revoAnswerDisclaimer,
+            key: const ValueKey('revo-answer-disclaimer'),
+            style: TextStyle(color: product.muted, fontSize: 11),
           ),
         ],
       ),

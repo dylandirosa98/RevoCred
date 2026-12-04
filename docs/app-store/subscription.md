@@ -47,7 +47,7 @@ plan, delete their manual row first, then have them Restore Purchases.
    bank and tax forms. Products do not load, even in sandbox, until it is
    **Active**.
 2. **In-App Purchase capability.** Certificates, Identifiers & Profiles ›
-   `com.revocred.app`: In-App Purchase is on by default for explicit App IDs;
+   `com.revocred.mobile`: In-App Purchase is on by default for explicit App IDs;
    confirm it. No entitlement file change is needed.
 3. **Subscription group.** App Store Connect › RevoCred › Subscriptions ›
    create group **REVO AI** (localized display name "REVO AI").
@@ -68,7 +68,7 @@ plan, delete their manual row first, then have them Restore Purchases.
 ### 2. RevenueCat
 
 1. Create project **RevoCred**; add an **App Store** app with bundle ID
-   `com.revocred.app`; upload the In-App Purchase key (`.p8`, key ID, issuer ID).
+   `com.revocred.mobile`; upload the In-App Purchase key (`.p8`, key ID, issuer ID).
    Optionally add the App Store Connect API key so RevenueCat can import products.
 2. Optionally point App Store Server Notifications (V2) for production and
    sandbox at the URL RevenueCat shows under the app's settings, for faster

@@ -58,6 +58,13 @@ from the local Mailpit UI port. The mock Nginx preview remains on 8081. After
 changing `supabase/config.toml`, restart local Supabase to apply auth redirects;
 do not reset the database.
 
+`supabase/config.toml` describes **local** auth only (tunnel `site_url`, email
+confirmation off, no SMTP). This checkout is linked to the production project,
+so never run `supabase config push`, `supabase db push` or any `--linked`
+reset from it: that would overwrite production's site URL, redirect allowlist,
+confirmation and SMTP settings. Change hosted auth settings in the dashboard
+or through the Management API (`/v1/projects/<ref>/config/auth`).
+
 ## Database access
 
 Apply migrations 6–9 with a separate owner/migration login before deploying the

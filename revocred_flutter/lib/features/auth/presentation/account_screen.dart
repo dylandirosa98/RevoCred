@@ -7,7 +7,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/data/app_repository.dart';
 import '../../../core/services/file_download.dart';
+import '../../../core/services/subscriptions.dart';
 import '../../../core/state/app_controller.dart';
+import '../../subscription/presentation/revo_ai_paywall.dart';
 import 'email_notifications_setting.dart';
 
 class AccountScreen extends ConsumerStatefulWidget {
@@ -332,6 +334,23 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     const Text(
                       'Deleting your account permanently removes your profile, wallet, questionnaire answers, recommendations and chat from the live service. Backup copies expire under the operator’s backup policy.',
                     ),
+                    // Apple keeps billing an App Store subscription until
+                    // the member cancels it there.
+                    if (ref.watch(subscriptionServiceProvider).available) ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Deleting your account does not cancel a REVO AI subscription. Cancel it first in Settings › your name › Subscriptions.',
+                        key: ValueKey('account-delete-subscription-note'),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          key: const ValueKey('account-manage-subscription'),
+                          onPressed: openManageSubscriptions,
+                          child: const Text('Manage subscription'),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     FilledButton(
                       style: FilledButton.styleFrom(

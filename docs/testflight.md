@@ -26,9 +26,11 @@ acceptance testing; final legal/support facts remain open.
 - Active Apple Developer membership; accepted current agreements and an
   appropriate seller/legal entity for the app's sensitive financial information.
 - Register the final bundle ID and create the matching App Store Connect app.
-  Runner ID: `com.revocred.app` (decided 2026-11-10; permanent after the first
-  upload). The release script rejects any other ID and checks that
-  Debug/Profile/Release agree. The auth URL scheme is also `com.revocred.app`.
+  Runner ID: `com.revocred.mobile` (changed 2026-12-04 to match the existing App
+  Store Connect record, Apple ID 6764402700; permanent after the first upload).
+  The release script rejects any other ID and checks that Debug/Profile/Release
+  agree. The auth URL scheme stays `com.revocred.app` (it need not match the
+  bundle ID), and so does the product ID `com.revocred.app.revo_ai_monthly`.
 - Version 1 is iPhone-only (`TARGETED_DEVICE_FAMILY = 1`). iPads run it in
   iPhone mode; shipping iPad support later is allowed, removing it is not.
 - Install full Xcode **26+**, iOS **26+** SDK and compatible macOS. Complete
@@ -193,22 +195,33 @@ GitHub → Actions → "iOS TestFlight (signed build + upload)" → Run workflow
 button for workflows on the default branch, so this file must be on `main`.
 
 It uses [codemagic-cli-tools](https://github.com/codemagic-ci-cd/cli-tools)
-(pinned) with an App Store Connect API key: on the first run it registers the
-bundle ID `com.revocred.app` if needed, creates an Apple Distribution
-certificate from `CERTIFICATE_PRIVATE_KEY` and an App Store provisioning
-profile, then reuses them. Nothing is committed and no IPA or signing file is
+(pinned) with an App Store Connect API key: on the first run it creates an
+Apple Distribution certificate from `CERTIFICATE_PRIVATE_KEY` and an App Store
+provisioning profile for the workflow's `BUNDLE_ID`, then reuses them. Before
+the long build it checks that the certificate key is 2048-bit RSA, that the API
+key works and that an App Store Connect app record uses `BUNDLE_ID`, and stops
+with a named error otherwise (so it never registers a stray App ID). Nothing is committed and no IPA or signing file is
 kept as an artifact except the dSYMs (90 days) for crash symbolication.
 
 ### One-time setup (after the Apple Developer account is approved)
 
-1. **App record.** In App Store Connect → Apps → "+", create the app with
-   bundle ID `com.revocred.app`. (If the ID is not offered yet, register it
-   under Certificates, Identifiers & Profiles → Identifiers, or run the workflow
-   once with Upload off; it registers the ID.)
+1. **App record.** In App Store Connect → Apps → "+", create the app with the
+   bundle ID that the workflow's `BUNDLE_ID`, the Xcode project and
+   `scripts/ios_release.py` all use (a release test keeps them in step). If the
+   ID is not offered yet, register it first under Certificates, Identifiers &
+   Profiles → Identifiers. The workflow refuses to run without this record.
 2. **API key.** App Store Connect → Users and Access → Integrations → App Store
-   Connect API → Team Keys → "+". Role **Admin** (needed to create the
-   distribution certificate and profiles). Download the `.p8` once; note the
-   Key ID and the Issuer ID shown above the table.
+   Connect API → **Team Keys** → "+" (on an Individual membership only the
+   Account Holder can do this, after clicking "Request Access" once). Role
+   **Admin** (needed to create the distribution certificate and profiles).
+   Individual keys cannot use Apple's provisioning endpoints, so they will not
+   work ([Apple](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api)).
+   Download the `.p8` once; note the Key ID and the Issuer ID shown above the
+   table. The Account Holder must also have accepted the latest agreements in
+   App Store Connect → Business and on the developer site.
+   Apple allows only a few Apple Distribution certificates per team: if
+   Certificates, Identifiers & Profiles already lists the maximum, revoke an
+   unused one first or the first run cannot create its certificate.
 3. **Certificate private key** (any machine):
    `ssh-keygen -t rsa -b 2048 -m PEM -N '' -f revocred_dist_key` and use the
    contents of `revocred_dist_key` (not `.pub`). Keep it with the team's
@@ -232,7 +245,9 @@ kept as an artifact except the dSYMs (90 days) for crash symbolication.
 
 The build number defaults to the workflow's run number; enter a larger one if
 an earlier upload used a higher number (App Store Connect rejects reuse). The
-marketing version comes from `pubspec.yaml`. After the run, wait 5–30 minutes
+marketing version comes from `pubspec.yaml` (`1.0.0`); TestFlight files builds
+under that exact string, so if the App Store version in App Store Connect reads
+`1.0`, rename it to `1.0.0` before submitting for review. After the run, wait 5–30 minutes
 for processing, answer export compliance if asked (the app declares standard
 encryption only), then add internal testers in TestFlight. Section 4's device
 acceptance still applies to every processed build.

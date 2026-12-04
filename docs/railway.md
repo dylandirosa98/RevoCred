@@ -56,16 +56,22 @@ TLS, issues certificates and routes the custom domain to the container.
    ```
    The plan should show one service, `api`, and no deletions.
 7. **Domain.** In the `api` service → Settings → Networking, add a custom
-   domain such as `api.revocred.app` and create the CNAME and TXT records it
-   shows. Ship app builds against this domain, never `*.up.railway.app`: the
-   API URL is compiled into every installed copy of the app.
+   domain and create the CNAME and TXT records it shows. Production uses
+   `api.revocred.com` (CNAME to Railway, Let's Encrypt certificate). Ship app
+   builds against this domain, never `*.up.railway.app`: the API URL is
+   compiled into every installed copy of the app.
 
 ## Every release
 
 1. Back up (Supabase PITR or a verified dump), then apply new migrations once
    from your machine with the **owner** connection — never the runtime login:
    `DATABASE_URL='<owner url>' make -C revocred-api migrate-up`.
-   The runtime image is distroless and does not run migrations.
+   The runtime image is distroless and does not run migrations. If you apply a
+   migration's Up section by hand (`supabase db query` as `postgres`), also
+   insert its version into `goose_db_version` (`version_id`, `is_applied=true`)
+   in the same session; otherwise a later `migrate-up` re-runs it. Check with
+   `SELECT max(version_id) FROM goose_db_version` against the newest file in
+   `revocred-api/migrations/`.
 2. Push to `main`. Railway waits for the GitHub `Verify` workflow, builds
    `revocred-api/Dockerfile` and only switches traffic once `/readyz` passes.
 3. Check `https://<api-domain>/readyz` and the deploy logs (JSON, with request

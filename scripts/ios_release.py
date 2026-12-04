@@ -16,7 +16,7 @@ from check_release_config import MOBILE_AUTH_CALLBACK, validate, validate_public
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "revocred_flutter"
-BUNDLE_ID = "com.revocred.app"
+BUNDLE_ID = "com.revocred.mobile"
 FLUTTER_REVISION = "6b182d2c7585eba26d4edce0f97630effd256c33"
 PUBLIC_KEYS = frozenset((
     "REVOCRED_LEGAL_ENTITY",

@@ -58,7 +58,7 @@ The wallet estimate and application-ranking model are separate; details belong
 in the actual UI, not misleading "maximize everything" listing language.
 
 **Owner-only metadata still required:** seller and copyright name
-(`[[COMPANY LEGAL NAME]]`, must be the Apple Organization account), category
+(`[[COMPANY LEGAL NAME]]`, must match the Apple Developer account holder), category
 (suggest Finance, secondary Education), screenshots from this exact build using
 fictional data and no issuer card art unless rights are confirmed, and asset
 rights sign-off. Keep issuer and card trademarks out of the name, subtitle and
@@ -78,7 +78,7 @@ identity.
 | Financial Info → Other Financial Info | Yes | Yes | App Functionality; Product Personalization | Spending, wallet cards, plan |
 | User Content → Other User Content | Yes | Yes | App Functionality; Product Personalization | REVO chat, custom cards, answer reports |
 | Identifiers → User ID | Yes | Yes | App Functionality | Account ID (and RevenueCat app user ID once subscriptions ship) |
-| Purchases → Purchase History | Yes, **once the REVO AI subscription ships** | Yes | App Functionality | Subscription status via RevenueCat |
+| Purchases → Purchase History | Yes (declared in `PrivacyInfo.xcprivacy` since 2026-12-04, because `purchases_flutter` ships in the app) | Yes | App Functionality | Subscription status via RevenueCat |
 | Usage Data → Product Interaction | Yes | No | Analytics | Aggregate Apply-link counts per offer/day/screen |
 | Diagnostics → Other Diagnostic Data | Yes | No | App Functionality | Error categories only |
 
@@ -172,6 +172,19 @@ protected sign-in fields, never in Git.
 > https://api.revocred.com/support, support@revocred.com.
 
 Before submitting:
+
+- **Guideline 5.1.1(ix):** the Apple Developer account is an *individual*
+  membership (Javed Saliman). Apple expects apps in highly regulated fields,
+  including financial services, to come from a legal entity. RevoCred does not
+  issue credit or move money, but it handles credit and spending details; a
+  rejection asking for an organization account is possible. Decide whether to
+  enroll an organization first, or be ready to explain the educational scope.
+- The App Store Connect record and the code both use bundle ID
+  `com.revocred.mobile` (code switched 2026-12-04). The app requires the product ID
+  `com.revocred.app.revo_ai_monthly` (`revenuecat_subscription_service.dart`).
+  Product IDs need not match the bundle ID, but whichever ID is created in
+  Connect and RevenueCat must equal that string, or the paywall shows "could
+  not be loaded" and review fails under 2.1.
 
 - Create both review accounts in production, confirm their emails, and give the
   main account an active `ai_entitlements` row (free accounts get 3 AI answers

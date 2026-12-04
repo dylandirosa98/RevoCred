@@ -83,7 +83,7 @@ class IOSReleaseTest(unittest.TestCase):
 
     def test_native_project_rejects_missing_or_drifting_release_metadata(self):
         for old, new in (("IPHONEOS_DEPLOYMENT_TARGET = 13.0;", "IPHONEOS_DEPLOYMENT_TARGET = 12.0;"),
-                         ("PRODUCT_BUNDLE_IDENTIFIER = com.revocred.app;", "PRODUCT_BUNDLE_IDENTIFIER = wrong.bundle;"),
+                         ("PRODUCT_BUNDLE_IDENTIFIER = com.revocred.mobile;", "PRODUCT_BUNDLE_IDENTIFIER = wrong.bundle;"),
                          ("PrivacyInfo.xcprivacy in Resources", "Missing.xcprivacy in Resources")):
             with self.subTest(old=old), tempfile.TemporaryDirectory() as directory:
                 app = Path(directory)
@@ -189,6 +189,22 @@ class IOSReleaseTest(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         ios_release.require_apple_toolchain()
+
+    def test_testflight_workflow_signs_the_validated_bundle_id(self):
+        # Signing/upload use the workflow's BUNDLE_ID; the project check uses BUNDLE_ID here.
+        # A bundle ID switch must change both, or the signed upload targets the wrong app.
+        import re
+        workflow = (ios_release.ROOT / ".github/workflows/ios-testflight.yml").read_text()
+        self.assertEqual(re.findall(r"^\s*BUNDLE_ID: (\S+)$", workflow, re.M), [ios_release.BUNDLE_ID])
+        self.assertIn("ref: " + ios_release.FLUTTER_REVISION, workflow)
+        self.assertEqual(ios_release.validate_project(), ios_release.BUNDLE_ID)
+        # Cheap secret/App Store Connect checks must run before the long build.
+        order = [workflow.index(step) for step in (
+            "ios_release.py --check", "apps list --bundle-id-identifier",
+            "repository: flutter/flutter", "fetch-signing-files \"$BUNDLE_ID\"", "flutter build ipa",
+            "app-store-connect publish")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("if: inputs.upload", workflow)
 
     def test_flutter_revision_matches_ci_and_cannot_drift(self):
         workflow = (ios_release.ROOT / ".github/workflows/ios.yml").read_text()

@@ -4,6 +4,47 @@ Current handoff updated November 8, 2026 from the evidence in
 [the dated App Store review](review-2026-11-08.md). No hosting configuration,
 account, DNS, plan or credentials were changed by this documentation update.
 
+## Update — December 4, 2026
+
+Read-only audit (variable names, public endpoints, DNS, Supabase Management
+API reads and read-only SQL). Nothing hosted was changed.
+
+- **API:** `https://api.revocred.com` (Railway, Let's Encrypt to Feb 2027) runs
+  commit `99f2dd5`; `/healthz`, `/readyz` 200; `/metrics` and the RevenueCat
+  webhook 404; protected routes 401. CORS allows only the Vercel PWA and
+  `app.revocred.com`; other origins get 403. Go tests and vet pass.
+- **Railway variables present:** `APP_ENV`, `DATABASE_URL`, `DATABASE_CA_CERT`,
+  `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `METRICS_TOKEN`, `CLIENT_IP_HEADER`,
+  `DB_MAX_CONNS`, `CORS_ALLOWED_ORIGINS`, `AI_API_KEY`, `AI_BASE_URL`,
+  `AI_MODEL`, `CHAT_*_LIMIT`, `SEARCH_PROVIDER` (`AI_REASONING_EFFORT`,
+  `SEARCH_API_KEY`, `SEARCH_BASE_URL` empty). **Absent:** all `REVENUECAT_*`,
+  `MODERATION_ALERT_WEBHOOK_URL`.
+- **AI:** still OpenCode Go / `deepseek-v4.1-flash` (testing). Switching to
+  OpenAI needs only `AI_API_KEY` (`sk-…`), `AI_BASE_URL=https://api.openai.com/v1`
+  and `AI_MODEL` (a model that accepts `reasoning_effort`, since an empty
+  `AI_REASONING_EFFORT` sends `low`), then redeploy.
+- **Supabase auth:** site URL `https://revocred.com`; allowlist includes
+  `com.revocred.app://auth-callback/` (and `/**`), `https://revocred.com/**`,
+  `app.revocred.com` and the Vercel PWA. Custom SMTP is Resend
+  (`no-reply@revocred.com`; Resend DKIM and `send.` records published).
+  Email confirmation on, secure email change on, minimum password 12.
+  Recovery/confirmation templates are Supabase's stock wording.
+- **Database:** migrations 28–35 are present, but `goose_db_version` records
+  only up to 31 (32–35 were applied by hand without recording). Every
+  `revocred` table with a user column cascades from `auth.users`, so
+  `delete_account` removes the auth user and all application rows.
+- **Backups:** organization plan is **Free**: no scheduled backups listed,
+  PITR off. Not acceptable for paid launch.
+- **Legal:** `api.revocred.com/privacy|terms|support` serve content with the
+  owner placeholders still unfilled and name OpenCode/DeepSeek. All
+  `revocred.com/privacy|terms|support` paths return 404. The landing page links
+  `support@revocredapp.com`, a domain that does not exist.
+- **Mail/DNS:** `revocred.com` MX is Google Workspace; no root SPF record, no
+  Google DKIM, DMARC `p=none`. `app.revocred.com` does not resolve.
+- **Monitoring:** the Uptime Check workflow passes on
+  `dylandirosa98/RevoCred`, but no `UPTIME_ALERT_WEBHOOK_URL` secret is set, so
+  failures alert no one.
+
 ## Update — November 25, 2026
 
 Public checks only; nothing hosted was changed.

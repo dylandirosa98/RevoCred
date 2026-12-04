@@ -101,6 +101,13 @@ exported bundle and Xcode privacy report, not only source plist syntax.
 
 ### Monetization (IAP/subscriptions)
 
+**Superseded 2026-12-04:** `purchases_flutter` (RevenueCat) now ships the
+optional REVO AI monthly subscription; see
+[app-store/subscription.md](app-store/subscription.md). The paywall shows the
+App Store price and period, renewal terms, Restore Purchases, Manage
+subscription, and Terms of Use (EULA) / Privacy Policy links; account deletion
+warns that it does not cancel the subscription. The original note follows.
+
 No purchase dependency is present in `pubspec.yaml`. Existing Apply actions
 link to issuer/affiliate credit-card pages, not a purchase of digital app
 features. A restore-purchases button is not warranted by the inspected feature

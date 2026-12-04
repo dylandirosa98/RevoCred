@@ -61,7 +61,7 @@ class LegalScreen extends ConsumerWidget {
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const Text(
-                  'We use your account email and name, questionnaire answers (life stage, credit band and spending), wallet cards, saved recommendations and REVO chat messages to provide and personalize the service. Supabase manages authentication. We do not pull your credit or collect card numbers. Do not enter card numbers, security codes or bank credentials in chat. Optional marketing emails require your opt-in; contact support to withdraw it.',
+                  'We use your account email and name, questionnaire answers (life stage, credit band and spending), wallet cards, saved recommendations and REVO chat messages to provide and personalize the service. Supabase manages authentication. We do not pull your credit or collect card numbers. Do not enter card numbers, security codes or bank credentials in chat. Optional marketing emails require your opt-in; contact support to withdraw it. If you subscribe to REVO AI, Apple handles payment and RevenueCat receives your account ID and App Store purchase status to confirm the subscription.',
                 ),
                 const Text(
                   'The server keeps the latest 1,000 chat messages and up to 100 recommendation runs per account. Account settings provide data export and account deletion. Sessions and appearance preferences are stored on your device. Deleted data may remain in operational backups until they expire. Contact support for retention questions. Reliability reports contain error categories rather than chat text or stack traces.',
