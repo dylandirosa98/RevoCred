@@ -198,6 +198,7 @@ class MockAppRepository implements AppRepository, AIPlanSource {
       playbook: buildPlaybook(
         code: _data.playbook?.code ?? _data.strategyPlan?.code,
         walletNames: wallet.map((item) => item.name).toList(),
+        monthlySpend: _data.monthlySpend,
       ),
     );
   }
@@ -464,6 +465,7 @@ class MockAppRepository implements AppRepository, AIPlanSource {
     final playbook = buildPlaybook(
       code: code,
       walletNames: _data.wallet.map((card) => card.name).toList(),
+      monthlySpend: _data.monthlySpend,
     );
     _data = _data.copyWith(
       strategyPlan: StrategyPlan.maybeForCode(code),

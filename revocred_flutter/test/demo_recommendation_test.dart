@@ -7,36 +7,65 @@ void main() {
     const answers = QuestionnaireAnswers(
       lifeStage: 'adult-building',
       existingCardIds: [],
-      feeTolerance: 'low',
+      feeTolerance: 'none',
       travelScope: 'both',
+      travelFocus: 'hotels',
       creditTier: 'good',
-      monthlySpend: {'rent': 1000, 'food': 500, 'travel': 100, 'everyday': 200},
+      monthlySpend: {'housing': 1000, 'dining': 500, 'travel': 100},
       rewardsGoal: 'travel',
     );
 
     final first = computeDemoRecommendation(answers);
     final second = computeDemoRecommendation(answers);
 
-    expect(first.cardId, 'bilt');
+    // Ladder S16: Freedom Unlimited first, whatever the spending.
+    expect(first.cardId, 'freedom-unlimited');
+    expect(first.cardName, 'Freedom Unlimited');
     expect(first.cardId, second.cardId);
-    expect(first.estimatedYearlyValue, 540);
+    expect(
+      first.reasons.first,
+      'Card 1 in your Travel: hotels strategy ladder.',
+    );
+    expect(first.estimatedYearlyValue, 480);
     expect(
       first.formula,
-      contains(r'Entered monthly spend ($1800) x 12 x 2.5%'),
+      contains(r'Entered monthly spend ($1600) x 12 x 2.5%'),
     );
   });
 
-  test('building credit takes precedence over reward category', () {
+  test('beginners start with Freedom Rise whatever they spend', () {
+    for (final spend in const [
+      {'travel': 2000},
+      {'dining': 100},
+      {'housing': 3000},
+    ]) {
+      final answers = QuestionnaireAnswers(
+        lifeStage: 'adult-learning',
+        existingCardIds: const [],
+        feeTolerance: 'none',
+        travelScope: 'both',
+        travelFocus: 'flights',
+        creditTier: 'building',
+        monthlySpend: spend,
+        rewardsGoal: 'travel',
+      );
+      expect(computeDemoRecommendation(answers).cardId, 'freedom-rise');
+    }
+  });
+
+  test('held ladder cards are skipped in order', () {
     const answers = QuestionnaireAnswers(
-      lifeStage: 'adult-learning',
-      existingCardIds: [],
-      feeTolerance: 'high',
-      travelScope: 'international',
-      creditTier: 'building',
-      monthlySpend: {'rent': 0, 'food': 100, 'travel': 2000, 'everyday': 0},
+      lifeStage: 'adult-building',
+      existingCardIds: ['freedom-unlimited', 'freedom-flex'],
+      feeTolerance: 'none',
+      travelScope: 'both',
+      travelFocus: 'hotels',
+      creditTier: 'excellent',
+      monthlySpend: {'other': 300},
       rewardsGoal: 'travel',
     );
-
-    expect(computeDemoRecommendation(answers).cardId, 'freedom-rise');
+    final result = computeDemoRecommendation(answers);
+    expect(result.cardName, 'Sapphire Reserve');
+    expect(result.cardId, 'sapphire-reserve');
   });
 }

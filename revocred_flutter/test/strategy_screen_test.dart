@@ -72,8 +72,17 @@ void main() {
     expect(find.byKey(const ValueKey('strategy-timeline')), findsOneWidget);
     expect(find.text('Freedom Flex'), findsWidgets);
     expect(find.textContaining('Consider next: Freedom Flex'), findsOneWidget);
-    expect(find.text('1 OF 3 ROLES COVERED'), findsOneWidget);
-    expect(find.text('ROLE 1: IN YOUR WALLET'), findsOneWidget);
+    expect(find.text('1 OF 3 CARDS COVERED'), findsOneWidget);
+    expect(find.text('CARD 1: IN YOUR WALLET'), findsOneWidget);
+    expect(find.text('CARD 2: RECOMMENDED NEXT'), findsOneWidget);
+    expect(
+      find.text('Apply 4+ months after opening Freedom Unlimited'),
+      findsWidgets,
+    );
+    expect(
+      find.byKey(const ValueKey('strategy-category-guide')),
+      findsOneWidget,
+    );
     expect(find.text('Freedom Unlimited'), findsWidgets);
     expect(find.text('APPLICATION TIMELINE'), findsOneWidget);
     expect(find.text('Application timeline'), findsNothing);
@@ -92,6 +101,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('1 of 3 in place'), findsOneWidget);
+    expect(find.byKey(const ValueKey('strategy-spacing-rule')), findsOneWidget);
     expect(find.text('Nearby strategies'), findsNothing);
 
     final details = find.byKey(const ValueKey('strategy-slot-freedom-flex'));
@@ -160,8 +170,8 @@ void main() {
     final data = base.copyWith(
       wallet: [...base.wallet, discover],
       playbook: const PlaybookAssignment(
-        code: 'S04',
-        title: 'Flexible travel foundation',
+        code: 'S16',
+        title: 'Travel: hotels',
         ecosystem: 'Chase',
         steps: [
           PlaybookStep(
@@ -169,6 +179,7 @@ void main() {
             use: 'Everyday catch-all',
             status: 'have',
             coveredBy: 'Freedom Unlimited',
+            position: 1,
           ),
           PlaybookStep(
             name: 'Freedom Flex',
@@ -177,11 +188,13 @@ void main() {
             coveredBy: 'Discover it Cash Back',
             note:
                 'Keep your Discover it Cash Back; it covers the Freedom Flex role in this strategy.',
+            position: 2,
           ),
           PlaybookStep(
-            name: 'Sapphire Preferred',
-            use: 'Transfer partners',
+            name: 'Sapphire Reserve',
+            use: 'Premium Chase travel card for flights and hotels.',
             status: 'next',
+            position: 3,
           ),
         ],
         unused: [],
@@ -199,8 +212,8 @@ void main() {
     appRouter.go('/strategy-report');
     await tester.pumpAndSettle();
 
-    expect(find.text('2 OF 3 ROLES COVERED'), findsOneWidget);
-    expect(find.text('ROLE 2: COVERED BY OWNED CARD'), findsOneWidget);
+    expect(find.text('2 OF 3 CARDS COVERED'), findsOneWidget);
+    expect(find.text('CARD 2: COVERED BY OWNED CARD'), findsOneWidget);
     expect(find.text('Replacing Freedom Flex'), findsOneWidget);
     expect(find.text('Discover it Cash Back'), findsWidgets);
     expect(
@@ -210,76 +223,69 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.textContaining('Consider next: Sapphire Preferred'),
+      find.textContaining('Consider next: Sapphire Reserve'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('roadmap explains roles and flags excellent-credit later steps', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    SharedPreferences.setMockInitialValues({});
-    final preferences = await SharedPreferences.getInstance();
-    final base = createDemoAppData();
-    final quicksilver = CreditCard.fromApiJson({
-      'id': '20000000-0000-4000-8000-000000000008',
-      'issuer': 'Capital One',
-      'network': 'Visa',
-      'name': 'Quicksilver',
-      'annual_fee_cents': 0,
-      'best_use': 'Everyday catch-all cash back.',
-      'reward_rates': {'other': 1.5},
-      'benefits': [r'$0 annual fee'],
-      'minimum_credit_tier': 'excellent',
-    });
-    final data = base.copyWith(
-      wallet: const [],
-      catalog: [quicksilver],
-      playbook: const PlaybookAssignment(
-        code: 'S01',
-        title: 'Build credit with simple cash back',
-        ecosystem: 'Capital One',
-        steps: [
-          PlaybookStep(
-            name: 'Savor for Students',
-            use: 'Dining and groceries while you build credit.',
-            status: 'next',
-          ),
-          PlaybookStep(
-            name: 'Quicksilver',
-            use: 'Everyday catch-all cash back.',
-            status: 'later',
-            timing:
-                'Wait approximately 3-6 months after the previous application',
-            timingNote:
-                'Planning estimate only. Proceed only if issuer rules permit.',
-          ),
-        ],
-        unused: [],
-        alternatives: [],
-      ),
-    );
+  testWidgets(
+    'beginner roadmap shows the Chase pre-step and flags credit steps',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final base = createDemoAppData();
+      final reserve = CreditCard.fromApiJson({
+        'id': '20000000-0000-4000-8000-000000000012',
+        'issuer': 'Chase',
+        'network': 'Visa',
+        'name': 'Sapphire Reserve',
+        'annual_fee_cents': 79500,
+        'best_use': 'Premium travel.',
+        'reward_rates': {'other': 1},
+        'benefits': const <String>[],
+        'minimum_credit_tier': 'excellent',
+      });
+      final data = base.copyWith(
+        wallet: const [],
+        catalog: [reserve],
+        strategyPlan: StrategyPlan.maybeForCode('S12'),
+        playbook: buildPlaybook(code: 'S12', walletNames: const []),
+      );
 
-    await tester.pumpWidget(
-      RevoCredBootstrap(
-        config: const AppConfig(useMocks: true),
-        repository: MockAppRepository(initialData: data),
-        preferences: preferences,
-      ),
-    );
-    appRouter.go('/strategy-report');
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        RevoCredBootstrap(
+          config: const AppConfig(useMocks: true),
+          repository: MockAppRepository(initialData: data),
+          preferences: preferences,
+        ),
+      );
+      appRouter.go('/strategy-report');
+      await tester.pumpAndSettle();
 
-    expect(
-      find.textContaining('already fill roles', findRichText: true),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Requires excellent credit'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(
+        find.textContaining(
+          'Your strategy is a card ladder',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('strategy-pre-step')), findsOneWidget);
+      expect(find.text('Open a Chase checking account first'), findsOneWidget);
+      expect(find.text('BEFORE CARD 1'), findsOneWidget);
+      expect(find.text('CARD 1: RECOMMENDED NEXT'), findsOneWidget);
+      expect(find.textContaining('Requires excellent credit'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      appRouter.go('/strategy');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('BEFORE YOUR FIRST CARD'), findsOneWidget);
+      expect(find.text('Open a Chase checking account first'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

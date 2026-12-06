@@ -37,32 +37,49 @@ String strategyTimingCaption(StrategyRoadmapSlot slot) => switch (slot.status) {
   StrategySlotStatus.later =>
     slot.timing == 'Timing not available'
         ? 'Timing not yet known'
-        : slot.timing ==
-              'Wait approximately 3-6 months after the previous application'
-        ? 'Approx. 3–6 months after prior card'
         : slot.timing,
   StrategySlotStatus.unavailable => 'No application recommended',
 };
 
+/// The application spacing rule, in the member's terms.
+const strategySpacingRule =
+    'Space applications at least ${StrategyPlan.firstGapMonths} months apart between card 1 and card 2, then at least ${StrategyPlan.laterGapMonths} months apart for each card after that.';
+
+/// Credit stage from the member's answer, falling back to the ladder.
+String strategyCreditStage(AppData data) {
+  final tier =
+      data.questionnaireAnswers?.creditTier ??
+      data.strategyPreferences?.creditTier ??
+      '';
+  if (tier.isEmpty) return data.strategyPlan?.userType ?? 'Unknown';
+  return StrategyPlan.isBeginnerTier(tier) ? 'Beginner' : 'Established credit';
+}
+
+/// Annual fees across the ladder. The questionnaire no longer asks for a fee
+/// comfort level; the ladder decides the cards.
 String strategyFeePreference(AppData data) =>
-    switch (data.questionnaireAnswers?.feeTolerance) {
-      'none' || '0' => 'No annual fee',
-      'low' => 'Open to modest annual fees',
-      'mid' => r'Open to annual fees up to $300',
-      'high' => 'Open to premium annual fees',
-      _ => '${data.strategyPlan?.feeLevel ?? 'Unknown'} fee preference',
+    switch (data.strategyPlan?.feeLevel) {
+      'None' => 'No annual fee cards',
+      'Moderate' => 'Includes a moderate annual-fee card',
+      'Premium' => 'Includes a premium annual-fee card',
+      _ => 'Check each card\'s annual fee',
     };
 
 /// The member's own travel answer, not the strategy's travel profile, so the
 /// summary repeats what they told us.
-String strategyTravelFocus(AppData data) =>
-    switch (data.questionnaireAnswers?.travelScope) {
-      'none' => 'Not a priority',
-      'domestic' => 'Mostly domestic',
-      'international' => 'Mostly international',
-      'both' => 'Domestic and international',
-      _ => data.strategyPlan?.travelScope ?? 'Not a priority',
-    };
+String strategyTravelFocus(AppData data) {
+  final answers = data.questionnaireAnswers;
+  final focus = answers?.travelFocus.isNotEmpty == true
+      ? answers!.travelFocus
+      : data.strategyPreferences?.travelFocus ?? '';
+  if (answers?.rewardsGoal == 'cash_back') return 'Not a priority';
+  return switch (focus) {
+    'flights' => 'Flights',
+    'hotels' => 'Hotels',
+    'both' => 'Flights and hotels',
+    _ => data.strategyPlan?.travelScope ?? 'Not a priority',
+  };
+}
 
 class StrategyRoadmapSlot {
   const StrategyRoadmapSlot({
@@ -74,6 +91,7 @@ class StrategyRoadmapSlot {
     this.cardId = '',
     this.completedRecommendation = false,
     this.completedOrder = 0,
+    this.position = 0,
     this.timing = 'Timing not available',
     this.timingNote =
         'Verify account history and issuer rules before applying.',
@@ -87,6 +105,9 @@ class StrategyRoadmapSlot {
   final String cardId;
   final bool completedRecommendation;
   final int completedOrder;
+
+  /// 1-based place in the strategy ladder; 0 for a card outside the ladder.
+  final int position;
   final String timing;
   final String timingNote;
 
@@ -150,6 +171,7 @@ List<StrategyRoadmapSlot> strategyRoadmapSlots(AppData data) {
         cardId: step.cardId,
         completedRecommendation: step.completedRecommendation,
         completedOrder: step.completedOrder,
+        position: step.position,
         targetName: step.name,
         displayName: coveredBy.isNotEmpty
             ? coveredBy
@@ -234,7 +256,8 @@ List<StrategyRoadmapSlot> strategyRoadmapSlots(AppData data) {
   }
 
   final slots = <StrategyRoadmapSlot>[];
-  for (final target in data.strategyPlan?.cards ?? const <String>[]) {
+  final ladder = data.strategyPlan?.cards ?? const <String>[];
+  for (final (index, target) in ladder.indexed) {
     final owned = _walletCardFor(data, target);
     final step = _roadmapStepFor(data, target);
     final status = owned != null
@@ -252,6 +275,7 @@ List<StrategyRoadmapSlot> strategyRoadmapSlots(AppData data) {
       StrategyRoadmapSlot(
         targetName: target,
         displayName: owned?.name ?? target,
+        position: index + 1,
         use: step?.note ?? '',
         note: step?.note ?? '',
         status: status,
@@ -414,7 +438,7 @@ StrategyDigest strategyDigest(AppData data) {
       questionnaireName.isNotEmpty ? questionnaireName : data.profile.name,
     ),
     goal:
-        '${plan?.goal ?? 'Rewards'} • ${_walletSize(data)} ideal wallet • ${plan?.travelScope ?? 'your travel plans'}',
+        '${plan?.goal ?? 'Rewards'} • ${strategyCreditStage(data)} • ${strategyTravelFocus(data)}',
     currentCards: data.wallet
         .map(
           (card) => card.termsUnknown
@@ -467,12 +491,6 @@ RoadmapStep? _roadmapStepFor(AppData data, String identity) {
 
 String _normalizeCard(String value) =>
     value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-
-String _walletSize(AppData data) {
-  final preference = data.questionnaireAnswers?.idealCardCount.trim() ?? '';
-  if (preference.isNotEmpty) return '$preference cards';
-  return '${data.wallet.length} active ${data.wallet.length == 1 ? 'card' : 'cards'}';
-}
 
 String _strategyTitle(String name) {
   final trimmed = name.trim();

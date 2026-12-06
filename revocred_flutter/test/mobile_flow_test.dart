@@ -179,7 +179,7 @@ void main() {
         '/questionnaire',
       );
 
-      for (var step = 0; step < 7; step++) {
+      for (var step = 0; step < 5; step++) {
         if (step == 0) {
           await tester.enterText(
             find.byKey(const ValueKey('onboarding-first-name')),
@@ -193,10 +193,8 @@ void main() {
         final choice = switch (step) {
           0 => 'Adult and building a foundation',
           1 => 'I do not have any credit cards',
-          2 => '2–4 cards',
-          3 => 'Domestic and international',
-          4 => 'Good',
-          6 => 'Flexible travel points',
+          2 => 'Good credit',
+          4 => 'Travel rewards',
           _ => null,
         };
         // A signed-in demo wallet already has cards, so step 2 can continue.
@@ -207,22 +205,27 @@ void main() {
           await tester.tap(option);
           await tester.pumpAndSettle();
         }
-        if (step == 2) {
-          final fee = find.text(r'Up to $300');
-          await tester.ensureVisible(fee);
-          await tester.tap(fee);
-          await tester.pumpAndSettle();
-        }
-        if (step == 5) {
-          final dining = find.descendant(
-            of: find.byKey(const ValueKey('spend-dining')),
-            matching: find.byType(Slider),
-          );
-          tester.widget<Slider>(dining).onChanged!(
-            SpendScale.positionOf(350).toDouble(),
-          );
-          await tester.pump();
+        if (step == 3) {
+          for (final (category, dollars) in const [
+            ('dining', 350),
+            ('housing', 1200),
+          ]) {
+            final slider = find.descendant(
+              of: find.byKey(ValueKey('spend-$category')),
+              matching: find.byType(Slider),
+            );
+            tester.widget<Slider>(slider).onChanged!(
+              SpendScale.positionOf(dollars).toDouble(),
+            );
+            await tester.pump();
+          }
           expect(find.text(r'$350'), findsOneWidget);
+        }
+        if (step == 4) {
+          final both = find.text('Both flights and hotels');
+          await tester.ensureVisible(both);
+          await tester.tap(both);
+          await tester.pumpAndSettle();
         }
         await tester.tap(find.byKey(const ValueKey('questionnaire-next')));
         await tester.pumpAndSettle();
@@ -234,6 +237,16 @@ void main() {
       expect(find.byKey(const ValueKey('strategy-report')), findsOneWidget);
       expect(
         find.byKey(const ValueKey('strategy-roadmap-view')),
+        findsOneWidget,
+      );
+      // Established credit + flights and hotels is ladder S17; paying rent
+      // adds Bilt Blue at the end, and there is no beginner pre-step.
+      expect(find.text('S17 · TRAVEL: FLIGHTS AND HOTELS'), findsOneWidget);
+      expect(find.textContaining('CARD 5'), findsOneWidget);
+      expect(find.text('Bilt Blue'), findsWidgets);
+      expect(find.byKey(const ValueKey('strategy-pre-step')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('strategy-category-guide')),
         findsOneWidget,
       );
     },

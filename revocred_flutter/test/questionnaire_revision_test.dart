@@ -8,7 +8,7 @@ import 'package:revocred_flutter/core/router/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets(r'onboarding uses names, wallet size, and $50 spend steps', (
+  testWidgets(r'onboarding asks only the factoring questions, with housing', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -63,38 +63,26 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('questionnaire-next')));
     await tester.pumpAndSettle();
 
+    // Only the client's factoring questions follow: credit stage, spending,
+    // and travel vs cash back with the flights / hotels / both follow-up.
+    expect(find.text('Step 3 of 5'), findsOneWidget);
     expect(
       find.text('How many cards would you like to ideally stay within?'),
-      findsOneWidget,
+      findsNothing,
     );
-    expect(find.text('What annual fee feels reasonable?'), findsNothing);
-    for (final choice in ['1–2 cards', '2–4 cards', '4+ cards']) {
-      expect(find.text(choice), findsOneWidget);
-    }
-    expect(find.text('2–3 cards'), findsNothing);
-    expect(find.text('3–4 cards'), findsNothing);
-    await tester.tap(find.text('2–4 cards'));
-    await tester.pump();
     expect(
-      find.byKey(const ValueKey('questionnaire-next')).hitTestable(),
-      findsOneWidget,
+      find.text('How much are you comfortable paying in annual fees?'),
+      findsNothing,
     );
-    final fee = find.text('No annual fee');
-    await tester.ensureVisible(fee);
-    await tester.tap(fee);
+    expect(find.text('Where do you plan to travel?'), findsNothing);
+    expect(find.text('Where are you in your credit journey?'), findsOneWidget);
+    await tester.tap(find.text('Good credit'));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('questionnaire-next')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Domestic and international'));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('questionnaire-next')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Good'));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('questionnaire-next')));
-    await tester.pumpAndSettle();
-
+    expect(find.text('Rent or mortgage'), findsOneWidget);
+    expect(find.textContaining('adds Bilt Blue'), findsOneWidget);
     final dining = find.descendant(
       of: find.byKey(const ValueKey('spend-dining')),
       matching: find.byType(Slider),
@@ -108,5 +96,38 @@ void main() {
     expect(find.text(r'$0'), findsWidgets);
     expect(find.text(r'$1,000'), findsWidgets);
     expect(find.text(r'$5,000+'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('questionnaire-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 5 of 5'), findsOneWidget);
+    expect(find.byKey(const ValueKey('question-travel-focus')), findsNothing);
+    await tester.tap(find.text('Travel rewards'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('question-travel-focus')), findsOneWidget);
+    // Travel needs the follow-up before the plan can be built.
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(const ValueKey('questionnaire-next')),
+          )
+          .onPressed,
+      isNull,
+    );
+    final hotels = find.text('Hotels');
+    await tester.ensureVisible(hotels);
+    await tester.tap(hotels);
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(const ValueKey('questionnaire-next')),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    // Cash back drops the travel follow-up.
+    await tester.tap(find.text('Simple cash back'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('question-travel-focus')), findsNothing);
   });
 }

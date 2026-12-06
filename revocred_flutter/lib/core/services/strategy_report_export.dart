@@ -148,11 +148,7 @@ Future<Uint8List> buildStrategyReportPdf(
           ],
           _columns([
             _summary('Your goal', plan.goal, 'goal'),
-            _summary(
-              'Annual fee preference',
-              strategyFeePreference(data),
-              'fees',
-            ),
+            _summary('Credit stage', strategyCreditStage(data), 'fees'),
             _summary('Travel focus', strategyTravelFocus(data), 'travel'),
             _summary(
               'Top spending categories',
@@ -169,6 +165,26 @@ Future<Uint8List> buildStrategyReportPdf(
               pw.SizedBox(height: 4),
               _text(strategyEligibilityExplanation, size: 9),
               pw.SizedBox(height: 10),
+              if (data.playbook?.preStep case final preStep?) ...[
+                _box(
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      _text(
+                        preStep.isFirst
+                            ? 'BEFORE CARD 1'
+                            : 'BEFORE CARD 1: DONE OR SKIPPED',
+                        size: 8,
+                        color: _purple,
+                        bold: true,
+                      ),
+                      _text(preStep.action, size: 12, bold: true),
+                      _text(preStep.note, size: 8),
+                    ],
+                  ),
+                ),
+                pw.SizedBox(height: 10),
+              ],
             ],
             _columns([
               for (var i = start; i < slots.length && i < start + 4; i++)
@@ -248,6 +264,41 @@ Future<Uint8List> buildStrategyReportPdf(
               ],
             ),
           ),
+          if (data.playbook?.categoryGuide case final guide?
+              when guide.isNotEmpty) ...[
+            pw.SizedBox(height: 10),
+            _box(
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                children: [
+                  _text(
+                    'BEST CARDS BY SPENDING CATEGORY',
+                    size: 12,
+                    bold: true,
+                  ),
+                  pw.SizedBox(height: 4),
+                  _text(
+                    'Reference only. It does not change your ladder or its order.',
+                    size: 8,
+                  ),
+                  pw.SizedBox(height: 6),
+                  for (final row in guide)
+                    pw.Row(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.SizedBox(
+                          width: 110,
+                          child: _text(row.label, size: 9, bold: true),
+                        ),
+                        pw.Expanded(
+                          child: _text(row.cards.join(', '), size: 9),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
 
           pw.SizedBox(height: 10),
           _columns([
@@ -578,7 +629,7 @@ pw.Widget _card(
           child: pw.Column(
             children: [
               _text(
-                'ROLE $number: $status',
+                slot.position > 0 ? 'CARD ${slot.position}: $status' : status,
                 size: 12,
                 color: PdfColors.white,
                 bold: true,

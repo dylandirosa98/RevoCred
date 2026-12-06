@@ -150,32 +150,60 @@ void main() {
   test('demo recommendations follow the selected strategy in one order', () {
     final data = createDemoAppData();
 
+    // Demo ladder S16 (travel: hotels). The demo wallet holds Freedom
+    // Unlimited, so Freedom Flex is next and Sapphire Reserve follows.
+    expect(data.strategyPlan?.code, 'S16');
     expect(data.strategyPlan?.cards, [
       'Freedom Unlimited',
       'Freedom Flex',
-      'Sapphire Preferred',
+      'Sapphire Reserve',
     ]);
     expect(data.roadmap.map((step) => step.cardId), [
       'freedom-flex',
-      'sapphire-preferred',
+      'Sapphire Reserve',
     ]);
     expect(strategyNextCardName(data), 'Freedom Flex');
-    expect(strategyComparisonCards(data).take(2).map((card) => card.name), [
-      'Freedom Flex',
-      'Sapphire Preferred',
-    ]);
+    expect(strategyComparisonCards(data).first.name, 'Freedom Flex');
     expect(strategyTargetCards(data).map((card) => card.name), [
       'Freedom Unlimited',
       'Freedom Flex',
-      'Sapphire Preferred',
     ]);
     final slots = strategyRoadmapSlots(data);
+    expect(slots.map((slot) => slot.displayName), [
+      'Freedom Unlimited',
+      'Freedom Flex',
+      'Sapphire Reserve',
+    ]);
     expect(slots.map((slot) => slot.status), [
       StrategySlotStatus.completed,
       StrategySlotStatus.next,
       StrategySlotStatus.later,
     ]);
+    expect(slots.map((slot) => slot.position), [1, 2, 3]);
+    expect(slots[1].timing, 'Apply 4+ months after opening Freedom Unlimited');
+    expect(slots[2].timing, 'Month 6: 6+ months after Freedom Flex');
     expect(strategyCoveredRoleCount(data), 1);
+    expect(strategyTravelFocus(data), 'Hotels');
+    expect(strategyCreditStage(data), 'Established credit');
+  });
+
+  test('beginner travel focus and credit stage come from the answers', () {
+    final data = createDemoAppData().copyWith(
+      strategyPlan: StrategyPlan.maybeForCode('S11'),
+      questionnaireAnswers: const QuestionnaireAnswers(
+        lifeStage: 'adult-learning',
+        existingCardIds: [],
+        feeTolerance: 'none',
+        travelScope: 'both',
+        travelFocus: 'flights',
+        creditTier: 'building',
+        monthlySpend: {},
+        rewardsGoal: 'travel',
+      ),
+    );
+    expect(strategyTravelFocus(data), 'Flights');
+    expect(strategyCreditStage(data), 'Beginner');
+    expect(strategyFeePreference(data), 'Includes a moderate annual-fee card');
   });
 
   test('owned approved substitute replaces its roadmap role', () {

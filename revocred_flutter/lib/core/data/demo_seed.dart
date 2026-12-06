@@ -188,16 +188,15 @@ AppData createDemoAppData() => AppData(
       id: 'step-1',
       cardId: 'freedom-flex',
       stage: 'Consider next',
-      note: 'Add rotating categories and strengthen the Chase foundation.',
+      note: 'Rotating quarterly categories and dining.',
       estimatedValue: 330,
     ),
     RoadmapStep(
       id: 'step-2',
-      cardId: 'sapphire-preferred',
+      cardId: 'Sapphire Reserve',
       stage: 'Consider later',
-      note:
-          'Unlock transfer partners when it becomes the most useful addition.',
-      estimatedValue: 610,
+      note: 'Premium Chase travel card for flights and hotels.',
+      estimatedValue: 0,
     ),
   ],
   messages: [
@@ -217,15 +216,18 @@ AppData createDemoAppData() => AppData(
   pointsValue: 88,
   projectedYearlyValue: 468,
   monthlySpend: const {'rent': 0, 'food': 450, 'travel': 150, 'everyday': 300},
-  strategyPlan: StrategyPlan.maybeForCode('S04'),
+  // Demo ladder: established credit, travel, hotels (S16). The demo wallet
+  // already holds Freedom Unlimited, so Freedom Flex is next.
+  strategyPlan: StrategyPlan.maybeForCode('S16'),
   strategyPreferences: const StrategyPreferences(
     creditTier: 'fair',
     rewardsGoal: 'travel',
     feeToleranceCents: 10000,
     travelScope: 'both',
+    travelFocus: 'hotels',
   ),
   playbook: buildPlaybook(
-    code: 'S04',
+    code: 'S16',
     walletNames: demoCatalog
         .where((card) => card.isActive)
         .map((card) => card.name)

@@ -29,7 +29,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
   Timer? _searchDebounce;
   String feeTolerance = '';
   String idealCardCount = '';
-  String travelScope = '';
+  String travelFocus = '';
   String creditTier = '';
   String rewardsGoal = '';
   bool cardsConfirmed = false;
@@ -41,6 +41,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
   bool indexSearching = false;
   String? indexError;
   final spendValues = <String, int>{
+    'housing': 0,
     'dining': 0,
     'groceries': 0,
     'gas': 0,
@@ -50,13 +51,15 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
   };
   bool saving = false;
 
-  static const totalSteps = 7;
+  // The client's factoring questions: credit stage, spending, and travel vs
+  // cash back (with flights / hotels / both for travel). Name, life stage and
+  // current cards are needed to address the member, confirm they are 18+ and
+  // skip cards they already hold.
+  static const totalSteps = 5;
   static const stepNames = [
     'About you',
     'Your cards',
-    'Wallet size',
-    'Travel',
-    'Credit',
+    'Credit stage',
     'Spending',
     'Your goal',
   ];
@@ -110,11 +113,19 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
           idealCardCount = const ['2-3', '3-4'].contains(saved.idealCardCount)
               ? '2-4'
               : saved.idealCardCount;
-          travelScope = saved.travelScope;
+          travelFocus = saved.travelFocus;
           creditTier = saved.creditTier;
-          rewardsGoal = saved.rewardsGoal;
+          // Retired "hybrid" answers must choose again.
+          rewardsGoal =
+              const ['travel', 'cash_back'].contains(saved.rewardsGoal)
+              ? saved.rewardsGoal
+              : '';
           for (final category in spendValues.keys) {
             spendValues[category] = saved.monthlySpend[category] ?? 0;
+          }
+          // Older answers may store housing as "rent".
+          if (spendValues['housing'] == 0) {
+            spendValues['housing'] = saved.monthlySpend['rent'] ?? 0;
           }
           cardsConfirmed = true;
         }
@@ -152,11 +163,11 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     // A card added from search is an answer too, so it must satisfy this step.
     1 =>
       existingCardIds.isNotEmpty || addedFromIndex.isNotEmpty || cardsConfirmed,
-    2 => idealCardCount.isNotEmpty && feeTolerance.isNotEmpty,
-    3 => travelScope.isNotEmpty,
-    4 => creditTier.isNotEmpty,
-    5 => true,
-    _ => rewardsGoal.isNotEmpty,
+    2 => creditTier.isNotEmpty,
+    3 => true,
+    _ =>
+      rewardsGoal == 'cash_back' ||
+          (rewardsGoal == 'travel' && travelFocus.isNotEmpty),
   };
 
   void _onNameChanged() {
@@ -386,101 +397,71 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         child: _cardSelector(_ownedCardOptions(catalog)),
       ),
       2 => _Question(
-        key: const ValueKey('question-fees'),
-        title: 'How many cards would you like to ideally stay within?',
-        hint:
-            'Choose a comfortable long-term wallet size. This helps keep your roadmap focused and manageable.',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _choices(
-              value: idealCardCount,
-              onChanged: (value) => setState(() => idealCardCount = value),
-              options: const {
-                '1-2': '1–2 cards',
-                '2-4': '2–4 cards',
-                '4+': '4+ cards',
-              },
-            ),
-            const SizedBox(height: 26),
-            Text(
-              'How much are you comfortable paying in annual fees?',
-              key: const ValueKey('question-annual-fee'),
-              style: TextStyle(
-                color: context.product.ink,
-                fontFamily: context.product.headingFontFamily,
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Per card, per year. Cards with a fee only make your plan when their rewards cover it.',
-              style: TextStyle(color: context.product.muted, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            _choices(
-              value: feeTolerance,
-              onChanged: (value) => setState(() => feeTolerance = value),
-              options: const {
-                'none': 'No annual fee',
-                'low': 'Up to \$100',
-                'mid': 'Up to \$300',
-                'high': 'Over \$300 for premium perks',
-              },
-            ),
-          ],
-        ),
-      ),
-      3 => _Question(
-        key: const ValueKey('question-travel'),
-        title: 'Where do you plan to travel?',
-        hint: 'Choose no travel focus if everyday value matters more.',
-        child: _choices(
-          value: travelScope,
-          onChanged: (value) => setState(() => travelScope = value),
-          options: const {
-            'none': 'No travel focus',
-            'domestic': 'Mostly domestic',
-            'international': 'Mostly international',
-            'both': 'Domestic and international',
-          },
-        ),
-      ),
-      4 => _Question(
         key: const ValueKey('question-credit'),
-        title: 'Which self-reported credit tier is closest?',
-        hint: 'This is not a credit check and does not predict approval.',
+        title: 'Where are you in your credit journey?',
+        hint:
+            'Beginners start with a Chase checking account and a starter card. This is not a credit check and does not predict approval.',
         child: _choices(
           value: creditTier,
           onChanged: (value) => setState(() => creditTier = value),
           options: const {
-            'building': 'Building or rebuilding',
-            'fair': 'Fair',
-            'good': 'Good',
-            'excellent': 'Excellent',
+            'building': 'Beginner: new to credit or rebuilding',
+            'fair': 'Fair credit',
+            'good': 'Good credit',
+            'excellent': 'Excellent credit',
           },
         ),
       ),
-      5 => _Question(
+      3 => _Question(
         key: const ValueKey('question-spend'),
         title: 'Estimate your monthly spending',
         hint:
-            'Use your normal monthly budget, with each purchase in one category. Blank means zero. Housing is excluded from rewards estimates. Your answers are sent to the API to calculate a plan; in demo mode they stay on this device.',
+            'Use your normal monthly budget. Amounts do not change which cards are in your plan, but paying any rent or mortgage adds Bilt Blue. Other amounts are used only for value estimates. Your answers are sent to the API to calculate a plan; in demo mode they stay on this device.',
         child: _spendInputs(),
       ),
       _ => _Question(
         key: const ValueKey('question-goal'),
         title: 'What is your primary rewards goal?',
         hint:
-            'Choose how you want to use rewards. The server compares sourced card terms, values points conservatively at one cent, and subtracts annual fees. No credit check or guaranteed approval.',
-        child: _choices(
-          value: rewardsGoal,
-          onChanged: (value) => setState(() => rewardsGoal = value),
-          options: const {
-            'travel': 'Flexible travel points',
-            'cash_back': 'Simple cash back',
-          },
+            'Your goal and credit stage choose your card ladder. No credit check or guaranteed approval.',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _choices(
+              value: rewardsGoal,
+              onChanged: (value) => setState(() {
+                rewardsGoal = value;
+                if (value != 'travel') travelFocus = '';
+              }),
+              options: const {
+                'travel': 'Travel rewards',
+                'cash_back': 'Simple cash back',
+              },
+            ),
+            if (rewardsGoal == 'travel') ...[
+              const SizedBox(height: 22),
+              Text(
+                'What do you travel for most?',
+                key: const ValueKey('question-travel-focus'),
+                style: TextStyle(
+                  color: context.product.ink,
+                  fontFamily: context.product.headingFontFamily,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _choices(
+                value: travelFocus,
+                onChanged: (value) => setState(() => travelFocus = value),
+                options: const {
+                  'flights': 'Flights',
+                  'hotels': 'Hotels',
+                  'both': 'Both flights and hotels',
+                },
+              ),
+            ],
+          ],
         ),
       ),
     };
@@ -919,7 +900,10 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
       // details instead of asking an extra onboarding question.
       feeTolerance: feeTolerance.isEmpty ? 'none' : feeTolerance,
       idealCardCount: idealCardCount,
-      travelScope: travelScope,
+      // The ranking engine still reads travel scope for modeled values; the
+      // ladder uses the goal and travel focus.
+      travelScope: rewardsGoal == 'travel' ? 'both' : 'none',
+      travelFocus: rewardsGoal == 'travel' ? travelFocus : '',
       creditTier: creditTier,
       monthlySpend: Map.unmodifiable(spendValues),
       rewardsGoal: rewardsGoal,
@@ -951,6 +935,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
   }
 
   String _label(String value) => switch (value) {
+    'housing' => 'Rent or mortgage',
     'dining' => 'Dining and takeout',
     'groceries' => 'Groceries',
     'gas' => 'Gas and fuel',

@@ -576,6 +576,7 @@ class AppController extends Notifier<AppState> {
                     .where((card) => answers.existingCardIds.contains(card.id))
                     .map((card) => card.name)
                     .toList(),
+                monthlySpend: answers.monthlySpend,
               )
             : current.playbook,
         strategyPreferences: _config.useMocks

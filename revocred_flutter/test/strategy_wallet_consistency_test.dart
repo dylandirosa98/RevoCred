@@ -171,10 +171,11 @@ void main() {
       }).copyWith(isActive: true);
       final data = base.copyWith(
         wallet: [custom, ...base.wallet],
+        strategyPlan: StrategyPlan.maybeForCode('S14'),
         playbook: PlaybookAssignment.fromJson({
-          'code': 'S03',
+          'code': 'S14',
           'title': 'Cash back',
-          'ecosystem': 'Capital One',
+          'ecosystem': 'Citi + Chase',
           'steps': [
             {
               'name': 'Double Cash',
@@ -183,11 +184,24 @@ void main() {
               'covered_by': 'Double Cash',
               'completed_recommendation': true,
               'use': 'Previously recommended; now in your wallet.',
+              'position': 1,
             },
             {
-              'name': 'Savor for Students',
-              'card_id': 'savor-student',
+              'name': 'Freedom Flex',
+              'card_id': 'freedom-flex',
               'status': 'next',
+              'position': 2,
+              'min_months_after_previous': 4,
+              'after_card': 'Double Cash',
+              'timing': 'Apply 4+ months after opening Double Cash',
+            },
+            {
+              'name': 'Strata',
+              'card_id': 'strata',
+              'status': 'later',
+              'position': 3,
+              'min_months_after_previous': 6,
+              'timing': 'Month 6: 6+ months after Freedom Flex',
             },
           ],
           'unused_cards': [],
@@ -195,7 +209,11 @@ void main() {
         }),
       );
       await _pump(tester, data);
-      expect(find.text('ROLE 1: COMPLETED'), findsOneWidget);
+      expect(find.text('CARD 1: COMPLETED'), findsOneWidget);
+      expect(
+        find.text('Apply 4+ months after opening Double Cash'),
+        findsWidgets,
+      );
       expect(find.text('Completed recommendation'), findsWidgets);
       final role = find.byKey(const ValueKey('strategy-roadmap-card-1'));
       expect(
@@ -207,7 +225,7 @@ void main() {
             .id,
         'double-cash',
       );
-      expect(strategyNextCardName(data), 'Savor for Students');
+      expect(strategyNextCardName(data), 'Freedom Flex');
       expect(tester.takeException(), isNull);
       final removed = data.copyWith(
         wallet: data.wallet.where((card) => card.id != 'double-cash').toList(),
@@ -237,11 +255,17 @@ void main() {
       }
       expect(find.text('Already owned'), findsNWidgets(2));
       expect(
-        find.textContaining('Consider next: Savor for Students'),
+        find.textContaining('Consider next: Freedom Unlimited'),
         findsOneWidget,
       );
-      expect(find.text('0 OF 3 ROLES COVERED'), findsOneWidget);
-      expect(strategyNextCardName(data), 'Savor for Students');
+      expect(find.text('0 OF 3 CARDS COVERED'), findsOneWidget);
+      expect(strategyNextCardName(data), 'Freedom Unlimited');
+      // The ladder, not the modeled ranking, names the next card.
+      expect(data.recommendedCardId, 'freedom-unlimited');
+      expect(
+        data.nextCardReasons.first,
+        'Card 1 in your Travel: hotels strategy ladder.',
+      );
       expect(data.pointsValue, 77);
       expect(data.projectedYearlyValue, 288);
       expect(tester.takeException(), isNull);
@@ -260,9 +284,10 @@ void main() {
     (tester) async {
       final data = _currentWallet(fourRoles: true);
       await _pump(tester, data);
-      expect(find.text('2 OF 4 ROLES COVERED'), findsOneWidget);
-      expect(find.text('ROLE 1: IN YOUR WALLET'), findsOneWidget);
-      expect(find.text('ROLE 2: IN YOUR WALLET'), findsOneWidget);
+      expect(find.text('2 OF 4 CARDS COVERED'), findsOneWidget);
+      expect(find.text('CARD 1: IN YOUR WALLET'), findsOneWidget);
+      expect(find.text('CARD 2: COVERED BY OWNED CARD'), findsOneWidget);
+      expect(find.text('CARD 3: RECOMMENDED NEXT'), findsOneWidget);
       expect(find.text('Already owned'), findsNWidgets(2));
       expect(
         find.byKey(const ValueKey('strategy-next-details')),
@@ -279,7 +304,7 @@ void main() {
       final data = _currentWallet();
       await _pump(tester, data, location: '/cards?search=1');
       final next = find.byKey(
-        const ValueKey('wallet-search-result-savor-student'),
+        const ValueKey('wallet-search-result-freedom-unlimited'),
       );
       expect(
         find.descendant(of: next, matching: find.text('Next in your strategy')),
@@ -302,7 +327,7 @@ void main() {
       appRouter.go('/strategy-report');
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Consider next: Savor for Students'),
+        find.textContaining('Consider next: Freedom Unlimited'),
         findsOneWidget,
       );
       expect(
@@ -353,7 +378,7 @@ void main() {
       final repository = MockAppRepository(initialData: createDemoAppData());
       await repository.addCard('freedom-flex');
       var data = await repository.loadAppData();
-      expect(strategyNextCardName(data), 'Sapphire Preferred');
+      expect(strategyNextCardName(data), 'Sapphire Reserve');
       expect(
         strategyRoadmapSlots(
           data,
@@ -396,7 +421,10 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
-// API-shaped fixture for a personalized S03 next card outside its template.
+// API-shaped fixture. The member holds Double Cash and Discover it Cash Back.
+// By default the ladder is S16 (travel: hotels), which uses neither card, so
+// nothing is covered. With [fourRoles] it is S17, where Double Cash fills
+// card 1 and Discover is an approved owned substitute for Freedom Flex.
 AppData _currentWallet({bool fourRoles = false}) {
   final catalog = [
     {
@@ -411,48 +439,89 @@ AppData _currentWallet({bool fourRoles = false}) {
       'issuer': 'Discover',
       'reward_rates': {'other': 1},
     },
+    {'id': 'freedom-unlimited', 'name': 'Freedom Unlimited', 'issuer': 'Chase'},
+    {'id': 'freedom-flex', 'name': 'Freedom Flex', 'issuer': 'Chase'},
+    {'id': 'strata-premier', 'name': 'Strata Premier', 'issuer': 'Citi'},
+    {'id': 'sapphire-reserve', 'name': 'Sapphire Reserve', 'issuer': 'Chase'},
+    // Used by the family de-duplication tests.
     {
       'id': 'savor-student',
       'name': 'Savor for Students',
       'issuer': 'Capital One',
     },
     {'id': 'savor-one', 'name': 'SavorOne', 'issuer': 'Capital One'},
-    {'id': 'quicksilver', 'name': 'Quicksilver', 'issuer': 'Capital One'},
   ];
+  final code = fourRoles ? 'S17' : 'S16';
   return AppData.fromApiJson(
     {
-      'profile': {'display_name': 'Member', 'credit_card_strategy': 'S03'},
+      'profile': {'display_name': 'Member', 'credit_card_strategy': code},
       'catalog': catalog,
       'wallet': [
         for (final card in catalog.take(2))
           {'id': 'wallet-${card['id']}', 'status': 'active', 'card': card},
       ],
       'playbook': {
-        'code': 'S03',
-        'title': 'Everyday cash-back foundation',
-        'ecosystem': 'Capital One',
+        'code': code,
+        'title': fourRoles ? 'Travel: flights and hotels' : 'Travel: hotels',
+        'ecosystem': fourRoles ? 'Citi + Chase' : 'Chase',
         'steps': [
           if (fourRoles) ...[
             {
               'name': 'Double Cash',
+              'card_id': 'double-cash',
               'status': 'have',
               'covered_by': 'Double Cash',
+              'position': 1,
             },
             {
-              'name': 'Discover it Cash Back',
+              'name': 'Freedom Flex',
+              'card_id': 'freedom-flex',
               'status': 'have',
               'covered_by': 'Discover it Cash Back',
+              'note':
+                  'Keep your Discover it Cash Back; it covers the Freedom Flex role in this strategy.',
+              'position': 2,
+            },
+            {
+              'name': 'Strata Premier',
+              'card_id': 'strata-premier',
+              'status': 'next',
+              'use':
+                  'Citi travel points on flights, hotels, dining, groceries and gas.',
+              'position': 3,
+              'timing': 'Apply 6+ months after opening Discover it Cash Back',
+            },
+            {
+              'name': 'Sapphire Reserve',
+              'card_id': 'sapphire-reserve',
+              'status': 'later',
+              'position': 4,
+              'timing': 'Month 6: 6+ months after Strata Premier',
             },
           ] else ...[
-            {'name': 'SavorOne', 'status': 'unavailable'},
-            {'name': 'Quicksilver', 'status': 'unavailable'},
+            {
+              'name': 'Freedom Unlimited',
+              'card_id': 'freedom-unlimited',
+              'status': 'next',
+              'use': 'Everyday catch-all in the Chase ecosystem.',
+              'position': 1,
+              'timing': 'Apply first',
+            },
+            {
+              'name': 'Freedom Flex',
+              'card_id': 'freedom-flex',
+              'status': 'later',
+              'position': 2,
+              'timing': 'Month 4: 4+ months after Freedom Unlimited',
+            },
+            {
+              'name': 'Sapphire Reserve',
+              'card_id': 'sapphire-reserve',
+              'status': 'later',
+              'position': 3,
+              'timing': 'Month 10: 6+ months after Freedom Flex',
+            },
           ],
-          {
-            'name': 'Savor for Students',
-            'status': 'next',
-            'use': 'Highest-ranked eligible improvement.',
-          },
-          if (fourRoles) {'name': 'SavorOne', 'status': 'later'},
         ],
         'unused_cards': [],
         'alternatives': [],

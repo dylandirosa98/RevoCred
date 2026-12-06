@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/logic/playbook.dart';
 import '../../../core/logic/strategy_digest.dart';
 import '../../../core/logic/strategy_report_copy.dart';
 import '../../../core/models/app_models.dart';
@@ -83,7 +84,7 @@ class StrategyRoadmapView extends StatelessWidget {
           children: [
             const SectionLabel('Your strategy roadmap'),
             Text(
-              '$covered OF ${slots.length} ROLES COVERED',
+              '$covered OF ${slots.length} CARDS COVERED',
               style: TextStyle(
                 color: product.muted,
                 fontSize: 10,
@@ -99,6 +100,10 @@ class StrategyRoadmapView extends StatelessWidget {
           style: TextStyle(color: product.muted, fontSize: 12, height: 1.4),
         ),
         const SizedBox(height: 12),
+        if (data.playbook?.preStep case final preStep?) ...[
+          _PreStepTile(preStep: preStep),
+          const SizedBox(height: 12),
+        ],
         if (slots.isEmpty)
           AppPanel(
             child: Text(
@@ -138,6 +143,11 @@ class StrategyRoadmapView extends StatelessWidget {
           ),
         SizedBox(height: product.sectionGap),
         _StrategyProgress(slots: slots),
+        if (data.playbook?.categoryGuide case final guide?
+            when guide.isNotEmpty) ...[
+          SizedBox(height: product.sectionGap),
+          _CategoryGuide(guide: guide),
+        ],
 
         SizedBox(height: product.sectionGap),
         LayoutBuilder(
@@ -475,11 +485,7 @@ class _OverviewGrid extends StatelessWidget {
           ..sort((a, b) => b.value.compareTo(a.value));
     final items = [
       (Icons.track_changes, 'Your goal', plan.goal),
-      (
-        Icons.style_outlined,
-        'Annual fee preference',
-        strategyFeePreference(data),
-      ),
+      (Icons.insights_outlined, 'Credit stage', strategyCreditStage(data)),
       (Icons.flight_takeoff, 'Travel focus', strategyTravelFocus(data)),
       (
         Icons.shopping_cart_outlined,
@@ -622,7 +628,9 @@ class _RoadmapCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'ROLE $number: $header',
+                      slot.position > 0
+                          ? 'CARD ${slot.position}: $header'
+                          : header,
                       style: const TextStyle(
                         color: Colors.white,
                         fontFamily: 'Anton',
@@ -737,6 +745,126 @@ String? _eligibilityNote(CreditCard? card, StrategyRoadmapSlot slot) {
       'Requires good credit or better — apply once your score qualifies.',
     _ => null,
   };
+}
+
+/// The non-card step before card 1 on beginner ladders. Shown as an action,
+/// never as a card application.
+class _PreStepTile extends StatelessWidget {
+  const _PreStepTile({required this.preStep});
+  final PlaybookPreStep preStep;
+
+  @override
+  Widget build(BuildContext context) {
+    final product = context.product;
+    final first = preStep.isFirst;
+    return Container(
+      key: const ValueKey('strategy-pre-step'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: first ? product.action.withValues(alpha: .08) : product.surface,
+        borderRadius: BorderRadius.circular(product.radius),
+        border: Border.all(color: first ? product.action : product.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            first ? Icons.account_balance_outlined : Icons.check_circle,
+            color: product.action,
+            size: 26,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  first ? 'BEFORE CARD 1' : 'BEFORE CARD 1: DONE OR SKIPPED',
+                  style: TextStyle(
+                    color: product.action,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: .8,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  preStep.action,
+                  style: const TextStyle(
+                    fontFamily: 'Anton',
+                    fontSize: 19,
+                    letterSpacing: .3,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  preStep.note,
+                  style: TextStyle(
+                    color: product.muted,
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The client's best-card-per-category table. Reference only; the ladder
+/// above decides what to apply for.
+class _CategoryGuide extends StatelessWidget {
+  const _CategoryGuide({required this.guide});
+  final List<CategoryPick> guide;
+
+  @override
+  Widget build(BuildContext context) {
+    final product = context.product;
+    return _ReportPanel(
+      key: const ValueKey('strategy-category-guide'),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionLabel('Best cards by spending category'),
+          const SizedBox(height: 6),
+          Text(
+            'A reference list of strong cards for each kind of spending. It does not change your ladder or its order.',
+            style: TextStyle(color: product.muted, fontSize: 12, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          for (final row in guide)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 118,
+                    child: Text(
+                      row.label,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      row.cards.join(', '),
+                      style: TextStyle(color: product.muted, fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _CheckLine extends StatelessWidget {
@@ -1298,6 +1426,7 @@ IconData _useIcon(String use) {
 
 class _ReportPanel extends StatelessWidget {
   const _ReportPanel({
+    super.key,
     required this.child,
     this.padding = const EdgeInsets.all(14),
   });

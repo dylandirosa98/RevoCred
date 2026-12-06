@@ -180,9 +180,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('not a shopping list'), findsOneWidget);
       expect(
-        find.textContaining('Future roles may become eligible'),
+        find.textContaining('Your strategy is a card ladder'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Space applications at least 4 months apart'),
         findsOneWidget,
       );
       expect(find.text('ESTIMATED ONGOING YEARLY VALUE'), findsOneWidget);

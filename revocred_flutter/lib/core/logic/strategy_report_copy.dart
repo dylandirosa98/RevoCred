@@ -4,9 +4,9 @@ const strategyOwnedCardsExplanation =
     'These cards are already in your wallet, including any outside this roadmap. No new application is needed for them.';
 
 const strategyRolesExplanation =
-    'This is a map of wallet roles, not a shopping list. Cards you own already fill roles; unavailable cards are not applications to make now.';
+    'Your strategy is a card ladder: apply in this order, one card at a time. A card you already own fills its step. Spending amounts do not change the ladder; paying rent or a mortgage adds Bilt Blue at the end.';
 const strategyEligibilityExplanation =
-    'Future roles may become eligible as your credit profile, issuer rules and spending change. Reassess before applying; timing and approval are not guaranteed.';
+    'Space applications at least 4 months apart between card 1 and card 2, then at least 6 months apart. Check issuer rules before each application; timing and approval are not guaranteed.';
 
 String strategyValueExplanation(AppData data) => data.ongoingValue == null
     ? 'Current wallet estimate only, not the completed strategy. Target fees shown separately. No benefit breakdown is available; do not assume credits or bonuses are included. Not guaranteed.'

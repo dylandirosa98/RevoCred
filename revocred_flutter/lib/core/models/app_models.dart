@@ -490,6 +490,7 @@ class StrategyPreferences {
     required this.rewardsGoal,
     required this.feeToleranceCents,
     required this.travelScope,
+    this.travelFocus = '',
   });
 
   factory StrategyPreferences.fromApiJson(Map<String, dynamic> json) =>
@@ -498,14 +499,20 @@ class StrategyPreferences {
         rewardsGoal: (json['rewards_goal'] ?? '').toString(),
         feeToleranceCents: (json['fee_tolerance_cents'] as num?)?.round() ?? 0,
         travelScope: (json['travel_scope'] ?? '').toString(),
+        travelFocus: (json['travel_focus'] ?? '').toString(),
       );
 
   final String creditTier;
   final String rewardsGoal;
   final int feeToleranceCents;
   final String travelScope;
+  final String travelFocus;
 }
 
+/// One of the client's fixed card ladders (S10-S17). Mirrors
+/// revocred-api/internal/strategy: the ladder is chosen only by credit stage,
+/// travel vs cash back and, for travel, flights / hotels / both. Spending
+/// amounts never change it, except housing of \$1+ which adds Bilt Blue.
 class StrategyPlan {
   const StrategyPlan({
     required this.code,
@@ -516,7 +523,7 @@ class StrategyPlan {
     required this.travelScope,
     required this.ecosystem,
     required this.cards,
-    this.debitCard = '',
+    this.preStep = '',
   });
 
   final String code;
@@ -526,124 +533,181 @@ class StrategyPlan {
   final String feeLevel;
   final String travelScope;
   final String ecosystem;
-  final String debitCard;
+
+  /// A non-card action before card 1, e.g. opening a Chase checking account.
+  final String preStep;
+
+  /// Card application order.
   final List<String> cards;
+
+  bool get isBeginner => userType == beginnerUserType;
+
+  static const beginnerUserType = 'Beginner';
+  static const chaseChecking = 'Chase checking account';
+  static const biltBlue = 'Bilt Blue';
+
+  /// The client's "\$1 or more in housing" rule, in whole dollars.
+  static const housingThresholdDollars = 1;
+
+  /// Spacing rule: 4 months between card 1 and card 2, then 6 months.
+  static const firstGapMonths = 4;
+  static const laterGapMonths = 6;
+
+  static int gapMonths(int position) => position <= 1
+      ? 0
+      : position == 2
+      ? firstGapMonths
+      : laterGapMonths;
+
+  static const codes = ['S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16', 'S17'];
 
   static StrategyPlan? maybeForCode(String? code) => _definitions[code];
 
-  static StrategyPlan fromAnswers(QuestionnaireAnswers answers) {
-    final premium = answers.feeTolerance == 'high';
-    final code = switch (answers.creditTier) {
-      'building' => answers.rewardsGoal == 'travel' ? 'S02' : 'S01',
-      'fair' => answers.rewardsGoal == 'travel' ? 'S04' : 'S03',
-      'excellent'
-          when answers.rewardsGoal == 'travel' &&
-              premium &&
-              answers.travelScope == 'both' =>
-        'S09',
-      _ when answers.rewardsGoal == 'cash_back' && premium => 'S07',
-      _ when answers.rewardsGoal == 'cash_back' => 'S03',
-      _ when premium && answers.travelScope == 'domestic' => 'S08',
-      _ when premium && answers.travelScope == 'international' => 'S05',
-      _ when premium && answers.travelScope == 'both' => 'S06',
-      _ when answers.travelScope == 'international' => 'S06',
-      _ => 'S04',
-    };
-    return _definitions[code]!;
+  /// Beginner means the "building" credit stage; fair, good and excellent are
+  /// established credit.
+  static bool isBeginnerTier(String creditTier) => creditTier == 'building';
+
+  /// Housing (rent or mortgage) of \$1+ adds Bilt Blue. Amounts are dollars.
+  static bool includesBilt(Map<String, int> monthlySpend) {
+    int dollars(String key) {
+      final value = monthlySpend[key] ?? 0;
+      return value < 0 ? 0 : value;
+    }
+
+    return dollars('housing') + dollars('rent') >= housingThresholdDollars;
   }
 
+  /// The ladder's card order with Bilt Blue appended when housing applies.
+  List<String> ladder({bool includeBilt = false}) => [
+    ...cards,
+    if (includeBilt) biltBlue,
+  ];
+
+  static String codeFor({
+    required String creditTier,
+    required String rewardsGoal,
+    String travelFocus = '',
+    String travelScope = '',
+  }) {
+    final beginner = isBeginnerTier(creditTier);
+    // Legacy "hybrid" answers count as travel when a travel answer exists.
+    final travel =
+        rewardsGoal == 'travel' ||
+        (rewardsGoal == 'hybrid' &&
+            (travelFocus.isNotEmpty ||
+                (travelScope.isNotEmpty && travelScope != 'none')));
+    if (!travel) return beginner ? 'S10' : 'S14';
+    return switch (travelFocus) {
+      'flights' => beginner ? 'S11' : 'S15',
+      'hotels' => beginner ? 'S12' : 'S16',
+      // Answers saved before the follow-up existed get flights and hotels.
+      _ => beginner ? 'S13' : 'S17',
+    };
+  }
+
+  static StrategyPlan fromAnswers(QuestionnaireAnswers answers) =>
+      _definitions[codeFor(
+        creditTier: answers.creditTier,
+        rewardsGoal: answers.rewardsGoal,
+        travelFocus: answers.travelFocus,
+        travelScope: answers.travelScope,
+      )]!;
+
   static const _definitions = <String, StrategyPlan>{
-    'S01': StrategyPlan(
-      code: 'S01',
-      title: 'Build credit with simple cash back',
-      userType: 'Low or no credit',
+    'S10': StrategyPlan(
+      code: 'S10',
+      title: 'Beginner cash back',
+      userType: beginnerUserType,
       goal: 'Cash back',
-      feeLevel: 'Low',
+      feeLevel: 'None',
       travelScope: 'Not a priority',
-      ecosystem: 'Capital One',
-      debitCard: 'Capital One 360 Checking',
-      cards: ['Savor for Students', 'Quicksilver'],
+      ecosystem: 'Chase + Citi',
+      preStep: chaseChecking,
+      cards: ['Freedom Rise', 'Freedom Flex', 'Strata'],
     ),
-    'S02': StrategyPlan(
-      code: 'S02',
-      title: 'Build toward flexible travel',
-      userType: 'Low or no credit',
+    'S11': StrategyPlan(
+      code: 'S11',
+      title: 'Beginner travel: flights',
+      userType: beginnerUserType,
       goal: 'Travel',
-      feeLevel: 'Low',
-      travelScope: 'Domestic and international',
-      ecosystem: 'Chase',
-      debitCard: 'Chase Student Checking',
-      cards: ['Freedom Rise', 'Freedom Flex', 'Sapphire Preferred'],
+      feeLevel: 'Moderate',
+      travelScope: 'Flights',
+      ecosystem: 'Chase + Citi',
+      preStep: chaseChecking,
+      cards: ['Freedom Rise', 'Double Cash', 'Strata Premier'],
     ),
-    'S03': StrategyPlan(
-      code: 'S03',
-      title: 'Everyday cash-back foundation',
-      userType: '650–720 credit score',
+    'S12': StrategyPlan(
+      code: 'S12',
+      title: 'Beginner travel: hotels',
+      userType: beginnerUserType,
+      goal: 'Travel',
+      feeLevel: 'Premium',
+      travelScope: 'Hotels',
+      ecosystem: 'Chase',
+      preStep: chaseChecking,
+      cards: ['Freedom Rise', 'Freedom Flex', 'Sapphire Reserve'],
+    ),
+    'S13': StrategyPlan(
+      code: 'S13',
+      title: 'Beginner travel: flights and hotels',
+      userType: beginnerUserType,
+      goal: 'Travel',
+      feeLevel: 'Premium',
+      travelScope: 'Flights and hotels',
+      ecosystem: 'Chase + Citi',
+      preStep: chaseChecking,
+      cards: [
+        'Freedom Rise',
+        'Freedom Flex',
+        'Double Cash',
+        'Sapphire Reserve',
+        'Strata Premier',
+      ],
+    ),
+    'S14': StrategyPlan(
+      code: 'S14',
+      title: 'Cash back',
+      userType: 'Established credit',
       goal: 'Cash back',
-      feeLevel: 'Low',
+      feeLevel: 'None',
       travelScope: 'Not a priority',
-      ecosystem: 'Capital One',
-      cards: ['SavorOne', 'Quicksilver'],
+      ecosystem: 'Citi + Chase',
+      cards: ['Double Cash', 'Freedom Flex', 'Strata'],
     ),
-    'S04': StrategyPlan(
-      code: 'S04',
-      title: 'Flexible travel foundation',
-      userType: '650–720 credit score',
+    'S15': StrategyPlan(
+      code: 'S15',
+      title: 'Travel: flights',
+      userType: 'Established credit',
       goal: 'Travel',
-      feeLevel: 'Low',
-      travelScope: 'Domestic and international',
-      ecosystem: 'Chase',
-      cards: ['Freedom Unlimited', 'Freedom Flex', 'Sapphire Preferred'],
-    ),
-    'S05': StrategyPlan(
-      code: 'S05',
-      title: 'Premium international travel',
-      userType: '720+ credit score',
-      goal: 'Travel',
-      feeLevel: 'High',
-      travelScope: 'International',
-      ecosystem: 'Amex',
-      cards: ['Venture X', 'Gold', 'Platinum'],
-    ),
-    'S06': StrategyPlan(
-      code: 'S06',
-      title: 'Flexible international travel',
-      userType: '720+ credit score',
-      goal: 'Travel',
-      feeLevel: 'Low',
-      travelScope: 'International',
-      ecosystem: 'Capital One',
-      cards: ['SavorOne', 'Venture X', 'Amex Gold'],
-    ),
-    'S07': StrategyPlan(
-      code: 'S07',
-      title: 'High-value cash back',
-      userType: '720+ credit score',
-      goal: 'Cash back',
-      feeLevel: 'High',
-      travelScope: 'Not a priority',
-      ecosystem: 'Chase',
-      cards: ['Freedom Unlimited', 'Freedom Flex'],
-    ),
-    'S08': StrategyPlan(
-      code: 'S08',
-      title: 'Domestic travel through Citi',
-      userType: '720+ credit score',
-      goal: 'Travel',
-      feeLevel: 'High',
-      travelScope: 'Domestic',
+      feeLevel: 'Moderate',
+      travelScope: 'Flights',
       ecosystem: 'Citi',
-      cards: ['Double Cash', 'Strata', 'Strata Elite'],
+      cards: ['Double Cash', 'Strata Premier'],
     ),
-    'S09': StrategyPlan(
-      code: 'S09',
-      title: 'Premium Chase travel',
-      userType: '750+ credit score',
+    'S16': StrategyPlan(
+      code: 'S16',
+      title: 'Travel: hotels',
+      userType: 'Established credit',
       goal: 'Travel',
-      feeLevel: 'High',
-      travelScope: 'Domestic and international',
+      feeLevel: 'Premium',
+      travelScope: 'Hotels',
       ecosystem: 'Chase',
       cards: ['Freedom Unlimited', 'Freedom Flex', 'Sapphire Reserve'],
+    ),
+    'S17': StrategyPlan(
+      code: 'S17',
+      title: 'Travel: flights and hotels',
+      userType: 'Established credit',
+      goal: 'Travel',
+      feeLevel: 'Premium',
+      travelScope: 'Flights and hotels',
+      ecosystem: 'Citi + Chase',
+      cards: [
+        'Double Cash',
+        'Freedom Flex',
+        'Strata Premier',
+        'Sapphire Reserve',
+      ],
     ),
   };
 }
@@ -832,8 +896,13 @@ class AppData {
           : StrategyPreferences.fromApiJson(latestQuestionnaire),
       playbook: playbook,
       chatMode: (json['chat_mode'] ?? 'deterministic').toString(),
-      recommendedCardId: topItem?['card_id']?.toString(),
-      nextCardReasons: _stringList(topItem?['reasons']),
+      // The strategy ladder, not the modeled ranking, decides the next card.
+      recommendedCardId: playbook != null
+          ? _nonEmptyOrNull(playbook.nextStep?.cardId)
+          : topItem?['card_id']?.toString(),
+      nextCardReasons: playbook != null
+          ? ladderReasons(playbook)
+          : _stringList(topItem?['reasons']),
       purchaseGuide: json['purchase_guide'] is Map
           ? PurchaseGuide.fromJson(
               (json['purchase_guide'] as Map).cast<String, dynamic>(),
@@ -1056,6 +1125,7 @@ class QuestionnaireAnswers {
     },
     idealCardCount: (json['ideal_card_count'] ?? '').toString(),
     travelScope: (json['travel_scope'] ?? '').toString(),
+    travelFocus: (json['travel_focus'] ?? '').toString(),
     creditTier: (json['credit_tier'] ?? '').toString(),
     rewardsGoal: (json['rewards_goal'] ?? '').toString(),
     monthlySpend: _centsToDollars(json['monthly_category_spend']),
@@ -1071,6 +1141,7 @@ class QuestionnaireAnswers {
     this.addedCards = const [],
     this.displayName = '',
     this.idealCardCount = '',
+    this.travelFocus = '',
   });
 
   final String lifeStage;
@@ -1084,12 +1155,16 @@ class QuestionnaireAnswers {
   final String displayName;
   final String idealCardCount;
 
+  /// Travel follow-up: flights, hotels or both. Empty for cash back.
+  final String travelFocus;
+
   Map<String, dynamic> toJson() => {
     'life_stage': lifeStage,
     'existing_card_ids': existingCardIds,
     'fee_tolerance': feeTolerance,
     'ideal_card_count': idealCardCount,
     'travel_scope': travelScope,
+    if (travelFocus.isNotEmpty) 'travel_focus': travelFocus,
     'credit_tier': creditTier,
     'monthly_spend': monthlySpend,
     'rewards_goal': rewardsGoal,
@@ -1109,6 +1184,7 @@ class QuestionnaireAnswers {
     },
     if (idealCardCount.isNotEmpty) 'ideal_card_count': idealCardCount,
     'travel_scope': travelScope,
+    if (travelFocus.isNotEmpty) 'travel_focus': travelFocus,
     'rewards_goal': rewardsGoal,
     'credit_tier': creditTier,
     'existing_card_ids': existingCardIds,
@@ -1167,6 +1243,9 @@ List<T> _mapList<T>(dynamic value, T Function(Map<String, dynamic>) mapper) =>
     (value as List? ?? const [])
         .map((item) => mapper((item as Map).cast<String, dynamic>()))
         .toList();
+
+String? _nonEmptyOrNull(String? value) =>
+    value == null || value.isEmpty ? null : value;
 
 String _nonEmpty(dynamic value, String fallback) {
   final text = value?.toString().trim() ?? '';

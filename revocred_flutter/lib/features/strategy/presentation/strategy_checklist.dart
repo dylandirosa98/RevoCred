@@ -71,6 +71,38 @@ class StrategyChecklist extends ConsumerWidget {
           ),
         ),
         SizedBox(height: product.sectionGap),
+        if (data.playbook?.preStep case final preStep?
+            when preStep.isFirst) ...[
+          const SectionLabel('Before your first card'),
+          const SizedBox(height: 10),
+          AppPanel(
+            key: const ValueKey('strategy-pre-step'),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.account_balance_outlined, color: product.action),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        preStep.action,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        preStep.note,
+                        style: TextStyle(color: product.muted, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: product.sectionGap),
+        ],
         if (next != null) ...[
           const SectionLabel('Next card'),
           const SizedBox(height: 10),
@@ -88,6 +120,12 @@ class StrategyChecklist extends ConsumerWidget {
                 Text(
                   strategyTimingCaption(next),
                   style: TextStyle(color: product.muted, fontSize: 13),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  strategySpacingRule,
+                  key: const ValueKey('strategy-spacing-rule'),
+                  style: TextStyle(color: product.muted, fontSize: 12),
                 ),
                 const ApplyOfferButton(placement: ApplyPlacement.strategy),
                 if (canMark)
