@@ -76,10 +76,21 @@ func (DeterministicProvider) Reply(_ context.Context, prompt string, groundedCon
 	if strings.Contains(normalized, "strategy") || strings.Contains(normalized, "playbook") || strings.Contains(normalized, "roadmap") {
 		if facts.Strategy != nil {
 			items := []string{}
-			for _, step := range facts.Strategy.Roadmap {
-				items = append(items, step.Card+": "+step.Status+". "+step.Use+" "+step.Note)
+			if pre := facts.Strategy.BeforeFirst; pre != nil && pre.Status == "first" {
+				items = append(items, pre.Action+". "+pre.Note)
 			}
-			return finish([]Block{{Type: "heading", Text: facts.Strategy.Title}, {Type: "bullets", Items: items}})
+			for _, step := range facts.Strategy.Roadmap {
+				item := step.Card + ": " + step.Status + "."
+				if step.Timing != "" {
+					item += " " + step.Timing + "."
+				}
+				items = append(items, strings.TrimSpace(item+" "+step.Use+" "+step.Note))
+			}
+			blocks := []Block{{Type: "heading", Text: facts.Strategy.Title}, {Type: "bullets", Items: items}}
+			if facts.Strategy.Spacing != "" {
+				blocks = append(blocks, Block{Type: "note", Text: "Application spacing: " + facts.Strategy.Spacing})
+			}
+			return finish(blocks)
 		}
 	}
 	if entry := matchCard(normalized, facts); entry != nil {
@@ -109,8 +120,20 @@ func (DeterministicProvider) Reply(_ context.Context, prompt string, groundedCon
 			return finish([]Block{{Type: "heading", Text: name}, {Type: "bullets", Items: items}, {Type: "note", Text: "Saved catalog terms. Verify conditions and current issuer terms before relying on them."}})
 		}
 	}
-	if groundedContext.Recommendations != nil && len(groundedContext.Recommendations.Items) > 0 &&
-		(strings.Contains(normalized, "recommend") || strings.Contains(normalized, "next") || strings.Contains(normalized, "apply")) {
+	asksNext := strings.Contains(normalized, "recommend") || strings.Contains(normalized, "next") || strings.Contains(normalized, "apply")
+	if asksNext && groundedContext.Playbook != nil && groundedContext.Playbook.NextCard != "" {
+		pb := groundedContext.Playbook
+		blocks := []Block{{Type: "heading", Text: "Your strategy’s next card: " + pb.NextCard}}
+		if reasons := LadderReasons(*pb); len(reasons) > 0 {
+			blocks = append(blocks, Block{Type: "bullets", Items: reasons})
+		}
+		if pb.PreStep != nil && pb.PreStep.Status == "first" {
+			blocks = append(blocks, Block{Type: "paragraph", Text: pb.PreStep.Action + ". " + pb.PreStep.Note})
+		}
+		blocks = append(blocks, Block{Type: "note", Text: "Application spacing: " + ladderSpacing + " Verify eligibility and current issuer terms."})
+		return finish(blocks)
+	}
+	if asksNext && groundedContext.Recommendations != nil && len(groundedContext.Recommendations.Items) > 0 {
 		item := groundedContext.Recommendations.Items[0]
 		blocks := []Block{{Type: "heading", Text: "The app’s server-ranked next application: " + item.CardName}}
 		if len(item.Reasons) > 0 {
@@ -166,7 +189,7 @@ func (DeterministicProvider) Reply(_ context.Context, prompt string, groundedCon
 		}
 	}
 
-	blocks := []Block{{Type: "paragraph", Text: "Basic mode can explain saved card fees and benefits, wallet reward rates by category, total annual fees, wallet score, your strategy and the server-ranked next application. Ask about a card or spending category."}}
+	blocks := []Block{{Type: "paragraph", Text: "Basic mode can explain saved card fees and benefits, wallet reward rates by category, total annual fees, wallet score, your strategy and its next card. Ask about a card or spending category."}}
 	if len(facts.MonthlySpend) > 0 {
 		blocks = append(blocks, Block{Type: "chart", Chart: &Chart{
 			Title: "Your monthly spending",

@@ -53,7 +53,7 @@ func TestPostgresIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cards) != 15 {
+	if len(cards) != 18 {
 		t.Fatalf("catalog count=%d", len(cards))
 	}
 	for _, c := range cards {
@@ -105,7 +105,7 @@ func TestPostgresIntegration(t *testing.T) {
 	input := domain.RecommendationInput{MonthlyCategorySpend: map[string]int64{"other": 100000}, FeeToleranceCents: 10000, CreditTier: "good", RewardsGoal: "cash_back", TravelScope: "none"}
 	result := recommendation.New().Recommend(input, cards)
 	t.Run("affiliate lifecycle and ranking independence", func(t *testing.T) { testAffiliateOffers(t, ctx, admin, repo, input, cards) })
-	result.StrategyCode = "S03"
+	result.StrategyCode = onboardingStrategy(input)
 	if _, err = repo.SaveRecommendation(ctx, a, input, result); err != nil {
 		t.Fatal(err)
 	}

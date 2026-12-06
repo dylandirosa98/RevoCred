@@ -72,7 +72,7 @@ func TestCommunityCardDataIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(after) != 15 {
+	if len(after) != 18 {
 		t.Fatalf("recommendation catalog changed size: %d", len(after))
 	}
 	matched := 0
@@ -84,6 +84,8 @@ func TestCommunityCardDataIntegration(t *testing.T) {
 			t.Fatal("community feed modified issuer/scoring inputs")
 		}
 	}
+	// Strata Premier, Savor and Bilt Blue (000037) carry issuer-verified terms
+	// and are deliberately not bound to community products.
 	if matched != 15 {
 		t.Fatalf("mapped %d cards, expected 15", matched)
 	}

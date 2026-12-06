@@ -385,7 +385,7 @@ func (a *API) putStrategy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, ok := strategy.DefinitionFor(strategy.Code(input.StrategyCode)); !ok {
-		writeError(w, r, http.StatusUnprocessableEntity, "validation_error", "request validation failed", map[string]string{"strategy_code": "must be S01 through S09"})
+		writeError(w, r, http.StatusUnprocessableEntity, "validation_error", "request validation failed", map[string]string{"strategy_code": "must be S10 through S17"})
 		return
 	}
 	userID := authenticatedUser(r.Context()).ID
@@ -430,20 +430,10 @@ func (a *API) putStrategy(w http.ResponseWriter, r *http.Request) {
 	writeData(w, http.StatusOK, map[string]any{"profile": saved, "playbook": playbook})
 }
 
+// strategyCode picks the ladder from the factoring answers only; spending
+// amounts never change it.
 func strategyCode(input domain.RecommendationInput) string {
-	goal := strategy.Goal(input.RewardsGoal)
-	if input.RewardsGoal == "hybrid" {
-		goal = strategy.GoalTravel
-		if input.TravelScope == "none" {
-			goal = strategy.GoalCashBack
-		}
-	}
-	code, err := strategy.SelectFromQuestionnaire(
-		input.CreditTier,
-		goal,
-		input.FeeToleranceCents,
-		strategy.Travel(input.TravelScope),
-	)
+	code, err := strategy.SelectFromQuestionnaire(input.CreditTier, input.RewardsGoal, input.TravelFocus, input.TravelScope)
 	if err != nil {
 		return ""
 	}

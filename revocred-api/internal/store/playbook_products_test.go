@@ -1,49 +1,66 @@
 package store
 
 import (
-	"github.com/revocred/revocred-api/internal/domain"
-	"github.com/revocred/revocred-api/internal/strategy"
 	"testing"
 	"time"
+
+	"github.com/revocred/revocred-api/internal/domain"
+	"github.com/revocred/revocred-api/internal/strategy"
 )
 
-func TestCanonicalNextReusesItsTemplateRoleWithoutDuplicateAlias(t *testing.T) {
-	book := strategy.Build("S05", nil, nil)
-	cards := []domain.CatalogCard{{ID: "gold", Name: "Amex Gold"}, {ID: "venture", Name: "Venture X"}, {ID: "platinum", Name: "Platinum"}}
-	bindPlaybookProducts(&book, cards, nil)
-	selected := applyRecommendation(&book, &domain.RecommendationResult{Items: []domain.RecommendationItem{{CardID: "gold", CardName: "Amex Gold"}}})
-	if selected == nil || selected.CardID != "gold" || len(book.Steps) != 3 {
-		t.Fatalf("next duplicated template: %+v", book)
+func ladderCatalog() []domain.CatalogCard {
+	return []domain.CatalogCard{
+		{ID: "rise", Name: "Freedom Rise"},
+		{ID: "flex", Name: "Freedom Flex"},
+		{ID: "unlimited", Name: "Freedom Unlimited"},
+		{ID: "double", Name: "Double Cash"},
+		{ID: "strata", Name: "Strata"},
+		{ID: "premier", Name: "Strata Premier"},
+		{ID: "reserve", Name: "Sapphire Reserve"},
+		{ID: "bilt", Name: "Bilt Blue"},
 	}
-	count := 0
+}
+
+func heldCard(id, name string, order int) domain.WalletCard {
+	return domain.WalletCard{CatalogCardID: id, Status: "active", CreatedAt: time.Unix(int64(order), 0), Card: &domain.CatalogCard{ID: id, Name: name}}
+}
+
+func TestLadderNextReusesItsTemplateRoleWithoutDuplicates(t *testing.T) {
+	book := strategy.Build(string(strategy.S16), nil, nil)
+	bindPlaybookProducts(&book, ladderCatalog(), nil)
+	selected := applyLadder(&book)
+	if selected == nil || selected.CardID != "unlimited" || selected.CardName != "Freedom Unlimited" || len(book.Steps) != 3 {
+		t.Fatalf("next = %+v, steps = %+v", selected, book.Steps)
+	}
+	if len(selected.Reasons) == 0 || selected.Reasons[0] != "Card 1 in your Travel: hotels strategy ladder." {
+		t.Fatalf("reasons = %v", selected.Reasons)
+	}
+	seen := map[string]bool{}
 	for _, step := range book.Steps {
-		if step.CardID == "gold" {
-			count++
-			if step.Status != "next" {
-				t.Fatalf("wrong status: %+v", step)
+		if seen[step.CardID] {
+			t.Fatalf("duplicate product in roadmap: %+v", book.Steps)
+		}
+		seen[step.CardID] = true
+	}
+}
+
+func TestEveryLadderCardBindsToTheCatalog(t *testing.T) {
+	for _, code := range strategy.Codes {
+		book := strategy.Build(string(code), nil, &strategy.Preferences{HousingCents: 100})
+		bindPlaybookProducts(&book, ladderCatalog(), nil)
+		for _, step := range book.Steps {
+			if step.CardID == "" {
+				t.Errorf("%s: %s did not bind to a catalog card", code, step.Name)
 			}
 		}
-	}
-	if count != 1 {
-		t.Fatalf("Gold/Amex Gold appeared %d times", count)
 	}
 }
 
 func TestCompletedOrderDoesNotFollowTemplateOrCurrentWalletSort(t *testing.T) {
-	held := func(id, name string, order int) domain.WalletCard {
-		return domain.WalletCard{CatalogCardID: id, Status: "active", CreatedAt: time.Unix(int64(order), 0), Card: &domain.CatalogCard{ID: id, Name: name}}
-	}
-	first, second, third := held("double", "Double Cash", 1), held("student", "Savor for Students", 2), held("strata", "Strata", 3)
+	first, second, third := heldCard("double", "Double Cash", 1), heldCard("flex", "Freedom Flex", 2), heldCard("strata", "Strata", 3)
 	wallet := []domain.WalletCard{third, second, first}
-	book := strategy.Build("S03", []string{"Savor for Students", "Double Cash", "Strata"}, nil)
-	book = strategy.Build("S03", walletNamesExcept(wallet, wallet), nil)
-	bindPlaybookProducts(&book, []domain.CatalogCard{
-		{ID: "savorone", Name: "SavorOne"},
-		{ID: "quicksilver", Name: "Quicksilver"},
-		{ID: "student", Name: "Savor for Students"},
-		{ID: "double", Name: "Double Cash"},
-		{ID: "strata", Name: "Strata"},
-	}, wallet)
+	book := strategy.Build(string(strategy.S14), walletNamesExcept(wallet, wallet), nil)
+	bindPlaybookProducts(&book, ladderCatalog(), wallet)
 	restoreCompletedRecommendations(&book, []domain.WalletCard{third, first, second}, wallet)
 	restoreCompletedRecommendations(&book, []domain.WalletCard{third, first, second}, wallet)
 	detachIssuedFamilyCoverage(&book, []domain.WalletCard{third, first, second})
@@ -56,92 +73,71 @@ func TestCompletedOrderDoesNotFollowTemplateOrCurrentWalletSort(t *testing.T) {
 			orders[step.CardID] = step.CompletedOrder
 		}
 	}
-	if len(orders) != 3 || orders["double"] != 1 || orders["student"] != 2 || orders["strata"] != 3 {
+	if len(orders) != 3 || orders["double"] != 1 || orders["flex"] != 2 || orders["strata"] != 3 {
 		t.Fatalf("completed order shifted: %+v", orders)
 	}
-}
-
-func TestIssuedCardDoesNotSlideIntoADifferentTemplateRole(t *testing.T) {
-	held := func(id, name string, order int) domain.WalletCard {
-		return domain.WalletCard{CatalogCardID: id, Status: "active", CreatedAt: time.Unix(int64(order), 0), Card: &domain.CatalogCard{ID: id, Name: name}}
-	}
-	first, second := held("double", "Double Cash", 1), held("student", "Savor for Students", 2)
-	wallet := []domain.WalletCard{first, second}
-	book := strategy.Build("S03", []string{"Double Cash", "Savor for Students"}, nil)
-	book = strategy.Build("S03", walletNamesExcept(wallet, wallet), nil)
-	bindPlaybookProducts(&book, []domain.CatalogCard{
-		{ID: "savorone", Name: "SavorOne"},
-		{ID: "quicksilver", Name: "Quicksilver"},
-		{ID: "student", Name: "Savor for Students"},
-		{ID: "double", Name: "Double Cash"},
-	}, wallet)
-	restoreCompletedRecommendations(&book, wallet, wallet)
-	detachIssuedFamilyCoverage(&book, wallet)
-	bindPlaybookProducts(&book, []domain.CatalogCard{
-		{ID: "savorone", Name: "SavorOne"},
-		{ID: "quicksilver", Name: "Quicksilver"},
-		{ID: "student", Name: "Savor for Students"},
-		{ID: "double", Name: "Double Cash"},
-	}, wallet)
-	selected := applyRecommendation(&book, &domain.RecommendationResult{Items: []domain.RecommendationItem{
-		{CardID: "strata", CardName: "Strata"},
-	}})
-	if selected == nil || selected.CardID != "strata" {
-		t.Fatalf("next shifted off Strata: %+v", book)
-	}
-	byID := map[string]strategy.PlaybookStep{}
-	for _, step := range book.Steps {
-		if step.CardID != "" {
-			if _, dup := byID[step.CardID]; dup {
-				t.Fatalf("duplicate product in roadmap: %+v", book.Steps)
-			}
-			byID[step.CardID] = step
-		}
-		if step.Name == "SavorOne" && (step.Status == "have" || step.CoveredBy == "Savor for Students") {
-			t.Fatalf("issued Savor for Students covered the SavorOne template role: %+v", step)
-		}
-	}
-	if byID["double"].CompletedOrder != 1 || byID["student"].CompletedOrder != 2 {
-		t.Fatalf("completed cards did not stay in issuance order: %+v", book.Steps)
+	if selected := applyLadder(&book); selected != nil || book.NextCard != "" {
+		t.Fatalf("a finished ladder has no next card: %+v", book)
 	}
 }
 
-func TestIssuedCardAbsorbsItsRedundantTemplateRole(t *testing.T) {
-	held := func(id, name string, order int) domain.WalletCard {
-		return domain.WalletCard{CatalogCardID: id, Status: "active", CreatedAt: time.Unix(int64(order), 0), Card: &domain.CatalogCard{ID: id, Name: name}}
-	}
-	double := held("double", "Double Cash", 1)
-	wallet := []domain.WalletCard{double}
-	book := strategy.Build("S03", walletNamesExcept(wallet, wallet), nil)
-	bindPlaybookProducts(&book, []domain.CatalogCard{
-		{ID: "savorone", Name: "SavorOne"},
-		{ID: "quicksilver", Name: "Quicksilver"},
-		{ID: "student", Name: "Savor for Students"},
-		{ID: "double", Name: "Double Cash"},
-		{ID: "strata", Name: "Strata"},
-	}, wallet)
+func TestCompletedCardOutsideTheLadderKeepsItsOwnStep(t *testing.T) {
+	// Bilt Blue was issued while the member paid rent; housing is now $0, so
+	// the ladder no longer includes it, but the completed card is not lost and
+	// does not take over another role or the spacing clock.
+	bilt := heldCard("bilt", "Bilt Blue", 1)
+	wallet := []domain.WalletCard{bilt}
+	book := strategy.Build(string(strategy.S15), walletNamesExcept(wallet, wallet), &strategy.Preferences{HousingCents: 0})
+	bindPlaybookProducts(&book, ladderCatalog(), wallet)
 	restoreCompletedRecommendations(&book, wallet, wallet)
 	detachIssuedFamilyCoverage(&book, wallet)
-	bindPlaybookProducts(&book, []domain.CatalogCard{
-		{ID: "savorone", Name: "SavorOne"},
-		{ID: "quicksilver", Name: "Quicksilver"},
-		{ID: "student", Name: "Savor for Students"},
-		{ID: "double", Name: "Double Cash"},
-		{ID: "strata", Name: "Strata"},
-	}, wallet)
-	selected := applyRecommendation(&book, &domain.RecommendationResult{Items: []domain.RecommendationItem{
-		{CardID: "student", CardName: "Savor for Students"},
-	}})
-	if selected == nil || selected.CardID != "student" {
-		t.Fatalf("next shifted off Savor for Students: %+v", book)
+	selected := applyLadder(&book)
+	if selected == nil || selected.CardID != "double" {
+		t.Fatalf("next = %+v", selected)
 	}
-	absorbFamilyRoles(&book)
 	if len(book.Steps) != 3 {
-		t.Fatalf("expected 3 roles, got %+v", book.Steps)
+		t.Fatalf("steps = %+v", book.Steps)
 	}
-	for _, step := range book.Steps {
-		if step.Name == "SavorOne" {
-			t.Fatalf("redundant SavorOne role survived alongside Savor for Students: %+v", book.Steps)
+	extra := book.Steps[2]
+	if extra.Name != "Bilt Blue" || !extra.CompletedRecommendation || extra.Status != "have" || extra.Position != 0 {
+		t.Fatalf("completed Bilt step = %+v", extra)
+	}
+	if book.Steps[1].Timing != "Month 4: 4+ months after Double Cash" {
+		t.Fatalf("an off-ladder card moved the clock: %q", book.Steps[1].Timing)
+	}
+}
+
+func TestApplyLadderNeverMarksLadderCardsUnavailable(t *testing.T) {
+	// The modeled ranking used to drop fee cards for a $0 fee comfort or a
+	// low-spend wallet. The ladder keeps every card in order regardless.
+	book := strategy.Build(string(strategy.S17), nil, nil)
+	bindPlaybookProducts(&book, ladderCatalog(), nil)
+	book.Steps[3].Status = "unavailable"
+	applyLadder(&book)
+	for i, step := range book.Steps {
+		want := "later"
+		if i == 0 {
+			want = "next"
 		}
+		if step.Status != want {
+			t.Fatalf("step %s status = %q, want %q", step.Name, step.Status, want)
+		}
+	}
+}
+
+func TestPreStepFollowsTheFirstCardAfterLaterPasses(t *testing.T) {
+	rise := heldCard("rise", "Freedom Rise", 1)
+	book := strategy.Build(string(strategy.S10), walletNamesExcept([]domain.WalletCard{rise}, []domain.WalletCard{rise}), nil)
+	if book.PreStep == nil || book.PreStep.Status != "first" {
+		t.Fatalf("pre-step = %+v", book.PreStep)
+	}
+	bindPlaybookProducts(&book, ladderCatalog(), []domain.WalletCard{rise})
+	restoreCompletedRecommendations(&book, []domain.WalletCard{rise}, []domain.WalletCard{rise})
+	applyLadder(&book)
+	if book.PreStep.Status != "past" || book.NextCard != "Freedom Flex" {
+		t.Fatalf("pre-step = %+v, next = %q", book.PreStep, book.NextCard)
+	}
+	if book.Steps[1].Timing != "Apply 4+ months after opening Freedom Rise" {
+		t.Fatalf("card 2 timing = %q", book.Steps[1].Timing)
 	}
 }

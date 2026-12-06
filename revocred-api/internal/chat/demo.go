@@ -40,7 +40,15 @@ func DemoBrowseContext() Context {
 		Benefits:           []string{"$95 annual fee", "5x Chase Travel", "3x dining", "2x other travel"},
 		TransferablePoints: true,
 	}
-	playbook := strategy.Build("S04", []string{gold.Name, venture.Name, unlimited.Name}, nil)
+	reserve := domain.CatalogCard{
+		ID: "demo-sapphire-reserve", Name: "Sapphire Reserve", Issuer: "Chase", AnnualFeeCents: 79500,
+		BestUse: "Premium Chase travel for flights and hotels", RewardsType: "travel",
+		RewardRates:        map[string]float64{"dining": 3, "flights": 4, "hotels": 4, "other": 1},
+		Benefits:           []string{"$795 annual fee", "8x Chase Travel", "4x flights and hotels booked direct", "3x dining"},
+		TransferablePoints: true,
+	}
+	prefs := &strategy.Preferences{CreditTier: "fair", Goal: strategy.GoalTravel, TravelFocus: strategy.TravelHotels}
+	playbook := strategy.Build(string(strategy.S16), []string{gold.Name, venture.Name, unlimited.Name}, prefs)
 	return Context{
 		SessionID: "demo-browse",
 		Wallet: []domain.WalletCard{
@@ -49,7 +57,7 @@ func DemoBrowseContext() Context {
 			{CatalogCardID: unlimited.ID, Status: "active", Card: &unlimited},
 		},
 		Recommendations: &domain.RecommendationResult{
-			StrategyCode: "S04",
+			StrategyCode: string(strategy.S16),
 			Items: []domain.RecommendationItem{
 				{
 					CardName: "Freedom Flex", Rank: 1, OngoingEstimate: 12000,
@@ -57,15 +65,16 @@ func DemoBrowseContext() Context {
 				},
 				{
 					CardName: "Sapphire Preferred", Rank: 2, OngoingEstimate: 9000,
-					Reasons: []string{"A later travel-points hub in the same Chase roadmap."},
+					Reasons: []string{"A modeled travel-points option for comparison; not part of this demo ladder."},
 				},
 			},
 		},
-		Catalog: []domain.CatalogCard{flex, preferred},
+		Catalog: []domain.CatalogCard{flex, preferred, reserve},
 		Questionnaire: &domain.RecommendationInput{
 			MonthlyCategorySpend: map[string]int64{"food": 45000, "travel": 15000, "everyday": 30000},
 			CreditTier:           "fair",
 			RewardsGoal:          "travel",
+			TravelFocus:          "hotels",
 			TravelScope:          "both",
 			FeeToleranceCents:    10000,
 		},

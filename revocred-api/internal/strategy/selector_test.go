@@ -5,104 +5,110 @@ import (
 	"testing"
 )
 
-func TestSelectStrategyProfiles(t *testing.T) {
+func TestSelectCoversEveryLadder(t *testing.T) {
 	cases := []struct {
-		name        string
-		creditScore int
-		goal        Goal
-		annualFee   bool
-		travel      Travel
-		want        Code
+		name    string
+		profile Profile
+		want    Code
 	}{
-		// Below 650: fee and travel scope are ignored.
-		{"building cash-back no-fee domestic", 580, GoalCashBack, false, TravelDomestic, S01},
-		{"building cash-back fee international", 580, GoalCashBack, true, TravelInternational, S01},
-		{"building travel no-fee domestic", 580, GoalTravel, false, TravelDomestic, S02},
-		{"building travel fee both", 580, GoalTravel, true, TravelBoth, S02},
-		{"649 cash-back fee both", 649, GoalCashBack, true, TravelBoth, S01},
-		{"649 travel no-fee international", 649, GoalTravel, false, TravelInternational, S02},
-
-		// 650–719: cash-back vs travel only; fee and travel scope are ignored.
-		{"650 cash-back no-fee domestic", 650, GoalCashBack, false, TravelDomestic, S03},
-		{"650 cash-back fee both", 650, GoalCashBack, true, TravelBoth, S03},
-		{"650 travel no-fee domestic", 650, GoalTravel, false, TravelDomestic, S04},
-		{"650 travel fee international", 650, GoalTravel, true, TravelInternational, S04},
-		{"719 cash-back fee both", 719, GoalCashBack, true, TravelBoth, S03},
-		{"719 travel no-fee both", 719, GoalTravel, false, TravelBoth, S04},
-
-		// 720–749: fee and travel scope start to split the travel path.
-		{"720 cash-back no-fee domestic", 720, GoalCashBack, false, TravelDomestic, S03},
-		{"720 cash-back fee both", 720, GoalCashBack, true, TravelBoth, S07},
-		{"720 travel no-fee domestic", 720, GoalTravel, false, TravelDomestic, S04},
-		{"720 travel no-fee both", 720, GoalTravel, false, TravelBoth, S04},
-		{"720 travel no-fee international", 720, GoalTravel, false, TravelInternational, S06},
-		{"720 travel fee domestic", 720, GoalTravel, true, TravelDomestic, S08},
-		{"720 travel fee international", 720, GoalTravel, true, TravelInternational, S05},
-		{"720 travel fee both", 720, GoalTravel, true, TravelBoth, S06},
-		{"749 travel fee both", 749, GoalTravel, true, TravelBoth, S06},
-
-		// 750+: same as 720+ except travel + fee + both becomes S09.
-		{"750 cash-back no-fee both", 750, GoalCashBack, false, TravelBoth, S03},
-		{"750 cash-back fee both", 750, GoalCashBack, true, TravelBoth, S07},
-		{"750 travel fee both", 750, GoalTravel, true, TravelBoth, S09},
-		{"750 travel fee domestic", 750, GoalTravel, true, TravelDomestic, S08},
-		{"750 travel fee international", 750, GoalTravel, true, TravelInternational, S05},
-		{"750 travel no-fee both", 750, GoalTravel, false, TravelBoth, S04},
-		{"800 travel fee both", 800, GoalTravel, true, TravelBoth, S09},
-
-		// Unknown goal falls through: 720+ and <650 become S01; 650–719 treats it like travel.
-		{"800 unknown goal", 800, Goal(""), false, TravelDomestic, S01},
-		{"680 unknown goal", 680, Goal(""), false, TravelDomestic, S04},
-		{"600 unknown goal", 600, Goal(""), false, TravelDomestic, S01},
+		{"beginner cash back", Profile{Beginner: true, Goal: GoalCashBack}, S10},
+		{"beginner travel flights", Profile{Beginner: true, Goal: GoalTravel, TravelFocus: TravelFlights}, S11},
+		{"beginner travel hotels", Profile{Beginner: true, Goal: GoalTravel, TravelFocus: TravelHotels}, S12},
+		{"beginner travel both", Profile{Beginner: true, Goal: GoalTravel, TravelFocus: TravelBoth}, S13},
+		{"cash back", Profile{Goal: GoalCashBack}, S14},
+		{"travel flights", Profile{Goal: GoalTravel, TravelFocus: TravelFlights}, S15},
+		{"travel hotels", Profile{Goal: GoalTravel, TravelFocus: TravelHotels}, S16},
+		{"travel both", Profile{Goal: GoalTravel, TravelFocus: TravelBoth}, S17},
+		// The travel follow-up is irrelevant to cash back.
+		{"beginner cash back ignores travel focus", Profile{Beginner: true, Goal: GoalCashBack, TravelFocus: TravelHotels}, S10},
+		{"cash back ignores travel focus", Profile{Goal: GoalCashBack, TravelFocus: TravelFlights}, S14},
+		// Answers saved before the follow-up existed get the combined ladder.
+		{"beginner travel without focus", Profile{Beginner: true, Goal: GoalTravel}, S13},
+		{"travel without focus", Profile{Goal: GoalTravel}, S17},
 	}
-
-	t.Logf("%-42s %5s %-10s %5s %-13s %s", "profile", "score", "goal", "fee", "travel", "strategy")
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := SelectStrategy(tc.creditScore, tc.goal, tc.annualFee, tc.travel)
+			got, err := Select(tc.profile)
 			if err != nil {
-				t.Fatalf("SelectStrategy(%d, %q, %v, %q) error: %v", tc.creditScore, tc.goal, tc.annualFee, tc.travel, err)
+				t.Fatalf("Select(%+v) error: %v", tc.profile, err)
 			}
-			t.Logf("%-42s %5d %-10s %5v %-13s %s", tc.name, tc.creditScore, tc.goal, tc.annualFee, tc.travel, got)
 			if got != tc.want {
-				t.Fatalf("SelectStrategy(%d, %q, %v, %q) = %q, want %q", tc.creditScore, tc.goal, tc.annualFee, tc.travel, got, tc.want)
+				t.Fatalf("Select(%+v) = %q, want %q", tc.profile, got, tc.want)
 			}
 		})
 	}
 }
 
-func TestSelectStrategyNeverReturnsErrorOrEmptyCode(t *testing.T) {
-	scores := []int{0, 300, 649, 650, 719, 720, 749, 750, 850}
-	goals := []Goal{GoalCashBack, GoalTravel, Goal("hybrid"), Goal("")}
-	fees := []bool{false, true}
-	travels := []Travel{TravelDomestic, TravelInternational, TravelBoth, Travel("")}
+func TestSelectRejectsUnknownAnswers(t *testing.T) {
+	if _, err := Select(Profile{Goal: "hybrid"}); err == nil {
+		t.Fatal("unknown goal must error")
+	}
+	if _, err := Select(Profile{Goal: GoalTravel, TravelFocus: "cruises"}); err == nil {
+		t.Fatal("unknown travel focus must error")
+	}
+}
 
-	seen := map[Code]int{}
-	for _, score := range scores {
-		for _, goal := range goals {
-			for _, fee := range fees {
-				for _, travel := range travels {
-					got, err := SelectStrategy(score, goal, fee, travel)
+func TestSelectFromQuestionnaire(t *testing.T) {
+	cases := []struct {
+		name, tier, goal, focus, scope string
+		want                           Code
+	}{
+		{"building is the beginner stage", "building", "cash_back", "", "none", S10},
+		{"fair is established", "fair", "cash_back", "", "none", S14},
+		{"good is established", "good", "travel", "flights", "both", S15},
+		{"excellent is established", "excellent", "travel", "hotels", "both", S16},
+		{"beginner flights", "building", "travel", "flights", "both", S11},
+		{"beginner hotels", "building", "travel", "hotels", "both", S12},
+		{"beginner both", "building", "travel", "both", "both", S13},
+		{"established both", "good", "travel", "both", "both", S17},
+		{"legacy travel scope never picks flights or hotels", "good", "travel", "", "domestic", S17},
+		{"legacy hybrid with travel is travel", "fair", "hybrid", "", "international", S17},
+		{"legacy hybrid without travel is cash back", "building", "hybrid", "", "none", S10},
+		{"hybrid with a focus is travel", "good", "hybrid", "hotels", "none", S16},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := SelectFromQuestionnaire(tc.tier, tc.goal, tc.focus, tc.scope)
+			if err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("SelectFromQuestionnaire(%q, %q, %q, %q) = %q, want %q", tc.tier, tc.goal, tc.focus, tc.scope, got, tc.want)
+			}
+		})
+	}
+	if _, err := SelectFromQuestionnaire("platinum", "travel", "both", "both"); err == nil {
+		t.Fatal("unknown credit tier must error")
+	}
+}
+
+func TestSelectFullAnswerGridAlwaysReturnsALadder(t *testing.T) {
+	seen := map[Code]bool{}
+	for _, tier := range []string{"building", "fair", "good", "excellent"} {
+		for _, goal := range []string{"cash_back", "travel", "hybrid"} {
+			for _, focus := range []string{"", "flights", "hotels", "both"} {
+				for _, scope := range []string{"none", "domestic", "international", "both"} {
+					code, err := SelectFromQuestionnaire(tier, goal, focus, scope)
 					if err != nil {
-						t.Errorf("unexpected error for score=%d goal=%q fee=%v travel=%q: %v", score, goal, fee, travel, err)
+						t.Fatalf("%s/%s/%s/%s: %v", tier, goal, focus, scope, err)
 					}
-					if got == "" {
-						t.Errorf("empty code for score=%d goal=%q fee=%v travel=%q", score, goal, fee, travel)
+					if _, ok := DefinitionFor(code); !ok {
+						t.Fatalf("%s/%s/%s/%s returned unknown code %q", tier, goal, focus, scope, code)
 					}
-					seen[got]++
+					seen[code] = true
 				}
 			}
 		}
 	}
-
-	t.Log("codes observed across the full input grid:")
-	for code, n := range seen {
-		t.Logf("  %s x%d", code, n)
+	for _, code := range Codes {
+		if !seen[code] {
+			t.Errorf("ladder %s is unreachable from the questionnaire", code)
+		}
 	}
 }
 
-func ExampleSelectStrategy() {
-	code, err := SelectStrategy(760, GoalTravel, true, TravelBoth)
-	fmt.Printf("%s %v\n", code, err)
-	// Output: S09 <nil>
+func ExampleSelect() {
+	code, err := Select(Profile{Beginner: true, Goal: GoalTravel, TravelFocus: TravelBoth})
+	fmt.Println(code, err, Ladder(code, nil))
+	// Output: S13 <nil> [Freedom Rise Freedom Flex Double Cash Sapphire Reserve Strata Premier]
 }

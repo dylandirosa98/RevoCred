@@ -1,72 +1,85 @@
 package strategy
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
-func TestSelectFromQuestionnaireMatchesStrategyMatrix(t *testing.T) {
+// The client's spec, verbatim in application order. "Chase checking account"
+// is the beginner pre-step, not a card.
+func TestDefinitionsMatchClientLadders(t *testing.T) {
 	tests := []struct {
-		name         string
-		creditTier   string
-		goal         Goal
-		feeTolerance int
-		travel       Travel
-		want         Code
+		code     Code
+		preStep  string
+		cards    []string
+		userType string
 	}{
-		{"building cash back", "building", GoalCashBack, 0, Travel("none"), "S01"},
-		{"building travel", "building", GoalTravel, 0, TravelBoth, "S02"},
-		{"fair cash back", "fair", GoalCashBack, 10_000, Travel("none"), "S03"},
-		{"fair travel", "fair", GoalTravel, 10_000, TravelBoth, "S04"},
-		{"good international premium", "good", GoalTravel, 100_000, TravelInternational, "S05"},
-		{"good international low fee", "good", GoalTravel, 10_000, TravelInternational, "S06"},
-		{"good cash back premium", "good", GoalCashBack, 100_000, Travel("none"), "S07"},
-		{"good domestic premium", "good", GoalTravel, 100_000, TravelDomestic, "S08"},
-		{"excellent both premium", "excellent", GoalTravel, 100_000, TravelBoth, "S09"},
+		{S10, ChaseChecking, []string{"Freedom Rise", "Freedom Flex", "Strata"}, "Beginner"},
+		{S11, ChaseChecking, []string{"Freedom Rise", "Double Cash", "Strata Premier"}, "Beginner"},
+		{S12, ChaseChecking, []string{"Freedom Rise", "Freedom Flex", "Sapphire Reserve"}, "Beginner"},
+		{S13, ChaseChecking, []string{"Freedom Rise", "Freedom Flex", "Double Cash", "Sapphire Reserve", "Strata Premier"}, "Beginner"},
+		{S14, "", []string{"Double Cash", "Freedom Flex", "Strata"}, "Established credit"},
+		{S15, "", []string{"Double Cash", "Strata Premier"}, "Established credit"},
+		{S16, "", []string{"Freedom Unlimited", "Freedom Flex", "Sapphire Reserve"}, "Established credit"},
+		{S17, "", []string{"Double Cash", "Freedom Flex", "Strata Premier", "Sapphire Reserve"}, "Established credit"},
 	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			got, err := SelectFromQuestionnaire(test.creditTier, test.goal, test.feeTolerance, test.travel)
-			if err != nil {
-				t.Fatalf("SelectFromQuestionnaire() error = %v", err)
-			}
-			if got != test.want {
-				t.Fatalf("SelectFromQuestionnaire() = %q, want %q", got, test.want)
-			}
-		})
+	if len(tests) != len(Codes) {
+		t.Fatalf("spec has %d ladders, engine has %d", len(tests), len(Codes))
 	}
-}
-
-func TestDefinitionsMatchSuppliedMatrix(t *testing.T) {
-	tests := []struct {
-		code      Code
-		ecosystem string
-		cards     []string
-	}{
-		{"S01", "Capital One", []string{"Savor for Students", "Quicksilver"}},
-		{"S02", "Chase", []string{"Freedom Rise", "Freedom Flex", "Sapphire Preferred"}},
-		{"S03", "Capital One", []string{"SavorOne", "Quicksilver"}},
-		{"S04", "Chase", []string{"Freedom Unlimited", "Freedom Flex", "Sapphire Preferred"}},
-		{"S05", "Amex", []string{"Venture X", "Gold", "Platinum"}},
-		{"S06", "Capital One", []string{"SavorOne", "Venture X", "Amex Gold"}},
-		{"S07", "Chase", []string{"Freedom Unlimited", "Freedom Flex"}},
-		{"S08", "Citi", []string{"Double Cash", "Strata", "Strata Elite"}},
-		{"S09", "Chase", []string{"Freedom Unlimited", "Freedom Flex", "Sapphire Reserve"}},
-	}
-
 	for _, test := range tests {
 		definition, ok := DefinitionFor(test.code)
 		if !ok {
 			t.Fatalf("DefinitionFor(%q) was not found", test.code)
 		}
-		if definition.Ecosystem != test.ecosystem {
-			t.Errorf("DefinitionFor(%q).Ecosystem = %q, want %q", test.code, definition.Ecosystem, test.ecosystem)
+		if !slices.Equal(definition.Cards, test.cards) {
+			t.Errorf("%s cards = %v, want %v", test.code, definition.Cards, test.cards)
 		}
-		if len(definition.Cards) != len(test.cards) {
-			t.Fatalf("DefinitionFor(%q).Cards = %#v, want %#v", test.code, definition.Cards, test.cards)
+		if definition.PreStep != test.preStep {
+			t.Errorf("%s pre-step = %q, want %q", test.code, definition.PreStep, test.preStep)
 		}
-		for index := range test.cards {
-			if definition.Cards[index] != test.cards[index] {
-				t.Errorf("DefinitionFor(%q).Cards[%d] = %q, want %q", test.code, index, definition.Cards[index], test.cards[index])
-			}
+		if definition.UserType != test.userType {
+			t.Errorf("%s user type = %q, want %q", test.code, definition.UserType, test.userType)
 		}
+		if slices.Contains(definition.Cards, ChaseChecking) {
+			t.Errorf("%s lists the checking account as a card", test.code)
+		}
+		if Title(test.code) == "" {
+			t.Errorf("%s has no title", test.code)
+		}
+	}
+}
+
+func TestRetiredMatrixCodesHaveNoDefinition(t *testing.T) {
+	for _, code := range []Code{"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09"} {
+		if _, ok := DefinitionFor(code); ok {
+			t.Errorf("retired code %s must not resolve to a ladder", code)
+		}
+	}
+}
+
+func TestCategoryTableMatchesClientTable(t *testing.T) {
+	want := map[string][]string{
+		"beginner":  {"Freedom Rise", "Discover it Cash Back"},
+		"dining":    {"Amex Gold", "Freedom Flex", "Strata Premier", "Savor"},
+		"groceries": {"Amex Gold", "Strata Premier", "Savor"},
+		"gas":       {"Sapphire Preferred", "Strata Premier"},
+		"streaming": {"Sapphire Preferred", "Strata", "Savor"},
+		"other":     {"Double Cash", "Venture X", "Freedom Unlimited"},
+		"travel":    {"Sapphire Reserve", "Platinum", "Venture X"},
+		"housing":   {"Bilt Blue"},
+	}
+	table := CategoryTable()
+	if len(table) != len(want) {
+		t.Fatalf("table has %d columns, want %d", len(table), len(want))
+	}
+	for _, row := range table {
+		if !slices.Equal(row.Cards, want[row.Category]) {
+			t.Errorf("%s = %v, want %v", row.Category, row.Cards, want[row.Category])
+		}
+	}
+	// Callers get a copy; editing it must not change the engine's table.
+	table[0].Cards[0] = "Edited"
+	if CategoryTable()[0].Cards[0] != "Freedom Rise" {
+		t.Fatal("CategoryTable leaked its backing array")
 	}
 }

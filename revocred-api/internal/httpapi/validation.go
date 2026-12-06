@@ -124,6 +124,11 @@ func validateRecommendation(input domain.RecommendationInput) map[string]string 
 	if !oneOf(input.TravelScope, "none", "domestic", "international", "both") {
 		errors["travel_scope"] = "must be none, domestic, international, or both"
 	}
+	// Optional so app versions released before the travel follow-up keep
+	// working; a travel goal without it gets the flights-and-hotels ladder.
+	if !oneOf(input.TravelFocus, "", "flights", "hotels", "both") {
+		errors["travel_focus"] = "must be flights, hotels, or both"
+	}
 	if !oneOf(input.RewardsGoal, "cash_back", "travel", "hybrid") {
 		errors["rewards_goal"] = "must be cash_back, travel, or hybrid"
 	}

@@ -179,7 +179,8 @@ func Build(now time.Time, wallet []domain.WalletCard, playbook *strategy.Playboo
 				Priority:    PriorityLow,
 				Status:      StatusActive,
 				Title:       fmt.Sprintf("Next strategy step: %s", nextName),
-				Detail:      fmt.Sprintf("Your %s roadmap highlights %s when you are ready for your next card. Verify current issuer terms before applying.", codeStr, nextName),
+				Detail:      strategyDetail(nowUTC, playbook, activeWallet),
+				DueAt:       strategyDueAt(playbook, activeWallet),
 				CardName:    nextName,
 				ActionKind:  ActionOpenStrategy,
 				ActionLabel: "View strategy",
@@ -565,4 +566,57 @@ func kindRank(kind string) int {
 	default:
 		return 4
 	}
+}
+
+// nextStrategyStep is the playbook's next ladder card.
+func nextStrategyStep(playbook *strategy.Playbook) *strategy.PlaybookStep {
+	for i := range playbook.Steps {
+		if playbook.Steps[i].Status == "next" {
+			return &playbook.Steps[i]
+		}
+	}
+	return nil
+}
+
+// strategyDueAt is the earliest application date under the spacing rule. It is
+// known only when the previous card is in the wallet with an opening date.
+func strategyDueAt(playbook *strategy.Playbook, wallet []domain.WalletCard) *time.Time {
+	step := nextStrategyStep(playbook)
+	if step == nil || step.AfterCard == "" || step.MinMonthsAfterPrevious <= 0 {
+		return nil
+	}
+	for _, item := range wallet {
+		if item.Card == nil || item.OpenedOn == nil || !strings.EqualFold(strings.TrimSpace(item.Card.Name), strings.TrimSpace(step.AfterCard)) {
+			continue
+		}
+		due := item.OpenedOn.UTC().AddDate(0, step.MinMonthsAfterPrevious, 0)
+		return &due
+	}
+	return nil
+}
+
+// strategyDetail explains the next card with the client's spacing rule: at
+// least 4 months between card 1 and card 2, then at least 6 months.
+func strategyDetail(now time.Time, playbook *strategy.Playbook, wallet []domain.WalletCard) string {
+	nextName := strings.TrimSpace(playbook.NextCard)
+	label := strings.TrimSpace(playbook.Title)
+	if label == "" {
+		label = strings.TrimSpace(string(playbook.Code))
+	}
+	detail := fmt.Sprintf("Your %s strategy's next card is %s.", label, nextName)
+	step := nextStrategyStep(playbook)
+	switch {
+	case step != nil && step.AfterCard != "" && step.MinMonthsAfterPrevious > 0:
+		detail += fmt.Sprintf(" Apply at least %d months after opening %s.", step.MinMonthsAfterPrevious, step.AfterCard)
+		if due := strategyDueAt(playbook, wallet); due != nil {
+			if due.After(now) {
+				detail += fmt.Sprintf(" Earliest date: %s.", due.Format("January 2, 2006"))
+			} else {
+				detail += " That wait has passed."
+			}
+		}
+	case playbook.PreStep != nil && playbook.PreStep.Status == "first":
+		detail += " " + playbook.PreStep.Action + "."
+	}
+	return detail + fmt.Sprintf(" Your plan spaces cards at least %d months apart between card 1 and card 2, then at least %d months apart. Verify current issuer terms before applying.", strategy.FirstGapMonths, strategy.LaterGapMonths)
 }

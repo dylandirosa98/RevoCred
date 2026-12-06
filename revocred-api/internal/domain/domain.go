@@ -170,10 +170,13 @@ type RecommendationInput struct {
 	FeeToleranceCents    int              `json:"fee_tolerance_cents"`
 	IdealCardCount       string           `json:"ideal_card_count,omitempty"`
 	TravelScope          string           `json:"travel_scope"`
-	RewardsGoal          string           `json:"rewards_goal"`
-	CreditTier           string           `json:"credit_tier"`
-	ExistingCardIDs      []string         `json:"existing_card_ids"`
-	AddedCards           []OnboardingCard `json:"added_cards,omitempty"`
+	// TravelFocus is the travel follow-up: flights, hotels or both. Empty for
+	// cash back and for answers saved before the question existed.
+	TravelFocus     string           `json:"travel_focus,omitempty"`
+	RewardsGoal     string           `json:"rewards_goal"`
+	CreditTier      string           `json:"credit_tier"`
+	ExistingCardIDs []string         `json:"existing_card_ids"`
+	AddedCards      []OnboardingCard `json:"added_cards,omitempty"`
 	// DisplayName is captured at sign-up and saved with the plan, so the
 	// greeting is never a hardcoded placeholder.
 	DisplayName string `json:"display_name,omitempty"`

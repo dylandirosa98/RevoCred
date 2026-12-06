@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/revocred/revocred-api/internal/domain"
-	"github.com/revocred/revocred-api/internal/recommendation"
 	"github.com/revocred/revocred-api/internal/strategy"
 )
 
@@ -73,51 +72,9 @@ func (p *Postgres) completedIssuedRecommendations(ctx context.Context, userID, c
 	if err != nil {
 		return nil, err
 	}
-	// Supported old save paths selected the strategy from their immutable
-	// questionnaire. The provenance explicitly identifies this recovery;
-	// unsaved legacy Bootstrap suggestions cannot be reconstructed.
-	rows, err = p.pool.Query(ctx, `
-SELECT r.id::text,r.created_at,ri.catalog_card_id::text,q.credit_tier,q.rewards_goal,q.fee_tolerance_cents,q.travel_scope
-FROM revocred.recommendation_runs r
-JOIN revocred.recommendation_items ri ON ri.recommendation_run_id=r.id AND ri.rank=1
-JOIN revocred.questionnaire_responses q ON q.id=r.questionnaire_response_id AND q.user_id=r.user_id
-JOIN revocred.catalog_cards c ON c.id=ri.catalog_card_id AND c.owner_user_id IS NULL AND c.data_kind='issuer_snapshot'
-WHERE r.user_id=$1 AND r.engine_version=$2 ORDER BY r.created_at,r.id`, userID, recommendation.EngineVersion)
-	if err != nil {
-		return nil, err
-	}
-	type legacy struct {
-		runID  string
-		at     time.Time
-		cardID string
-		input  domain.RecommendationInput
-	}
-	pending := []legacy{}
-	for rows.Next() {
-		var item legacy
-		if err = rows.Scan(&item.runID, &item.at, &item.cardID, &item.input.CreditTier, &item.input.RewardsGoal, &item.input.FeeToleranceCents, &item.input.TravelScope); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		pending = append(pending, item)
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return nil, err
-	}
-	for _, old := range pending {
-		derived := onboardingStrategy(old.input)
-		if derived == "" || known[derived+":"+old.cardID] {
-			continue
-		}
-		item := domain.RecommendationItem{CardID: old.cardID}
-		if err = p.recordIssuedRecommendation(ctx, userID, derived, &item, old.at, "legacy_questionnaire_rank1", old.runID); err != nil {
-			return nil, err
-		}
-		issued = append(issued, issuedRecommendation{derived, old.cardID, old.at})
-		known[derived+":"+old.cardID] = true
-	}
+	// Rank-1 runs saved under the retired S01-S09 matrix are not recovered:
+	// that matrix no longer has playbooks, and the modeled rank-1 card was
+	// never the ladder's issued next card.
 	sort.SliceStable(issued, func(i, j int) bool {
 		if issued[i].IssuedAt.Equal(issued[j].IssuedAt) {
 			return issued[i].CardID < issued[j].CardID

@@ -49,8 +49,8 @@ func (p *Postgres) PreviewPlan(ctx context.Context, input domain.RecommendationI
 	wallet = append(wallet, previewWallet...)
 	result := recommendation.New().Recommend(input, catalog)
 	result.StrategyCode = onboardingStrategy(input)
-	categories, goal, target := questionnaireProfile(input, result)
-	profile := domain.Profile{DisplayName: "Your preview", CreditCardStrategy: result.StrategyCode, Goal: goal, TopSpendCategories: categories, NextApplicationTarget: target, RewardsGoal: input.RewardsGoal, TravelScope: input.TravelScope}
+	categories, goal := questionnaireProfile(input)
+	profile := domain.Profile{DisplayName: "Your preview", CreditCardStrategy: result.StrategyCode, Goal: goal, TopSpendCategories: categories, RewardsGoal: input.RewardsGoal, TravelScope: input.TravelScope}
 	playbook := strategy.Build(result.StrategyCode, walletNames(wallet), playbookPrefs(&input))
 	substitutions, err := p.Substitutions(ctx)
 	if err != nil {
@@ -58,7 +58,7 @@ func (p *Postgres) PreviewPlan(ctx context.Context, input domain.RecommendationI
 	}
 	applySubstitutions(&playbook, wallet, substitutions)
 	bindPlaybookProducts(&playbook, catalog, wallet)
-	applyRecommendation(&playbook, &result)
+	applyLadder(&playbook)
 	absorbFamilyRoles(&playbook)
 	profile.NextApplicationTarget = playbook.NextCard
 	return domain.Bootstrap{Catalog: catalog, Wallet: wallet, Profile: &profile, LatestRecommendations: &result, LatestQuestionnaire: &input, WalletMetrics: scoring.Metrics(wallet, input.MonthlyCategorySpend, input.TravelScope), Playbook: &playbook, QuickPrompts: []string{}}, nil
@@ -189,15 +189,10 @@ func previewReferenceCards(ctx context.Context, repo *Postgres, picks []domain.O
 	return shown, nil
 }
 
+// onboardingStrategy picks the ladder from the factoring answers: credit stage,
+// rewards goal and travel focus. Spending amounts never change the code.
 func onboardingStrategy(input domain.RecommendationInput) string {
-	goal := strategy.Goal(input.RewardsGoal)
-	if input.RewardsGoal == "hybrid" {
-		goal = strategy.GoalTravel
-		if input.TravelScope == "none" {
-			goal = strategy.GoalCashBack
-		}
-	}
-	code, err := strategy.SelectFromQuestionnaire(input.CreditTier, goal, input.FeeToleranceCents, strategy.Travel(input.TravelScope))
+	code, err := strategy.SelectFromQuestionnaire(input.CreditTier, input.RewardsGoal, input.TravelFocus, input.TravelScope)
 	if err != nil {
 		return ""
 	}

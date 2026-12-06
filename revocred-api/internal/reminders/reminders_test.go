@@ -182,7 +182,7 @@ func TestBuildWalletNudgesStrategyAndStateOverlay(t *testing.T) {
 		},
 	}
 	pb := &strategy.Playbook{
-		Code:     "S03",
+		Code:     "S14",
 		NextCard: "Chase Freedom Unlimited",
 	}
 
@@ -241,4 +241,58 @@ func TestBuildIsOrderIndependentAndDeterministic(t *testing.T) {
 			t.Fatalf("order mismatch at %d: %s vs %s", i, first.Reminders[i].Key, second.Reminders[i].Key)
 		}
 	}
+}
+
+func TestStrategyReminderUsesLadderSpacing(t *testing.T) {
+	now := time.Date(2026, time.November, 10, 12, 0, 0, 0, time.UTC)
+	opened := time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC)
+	wallet := []domain.WalletCard{{
+		ID: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", CatalogCardID: "double", Status: "active", OpenedOn: &opened,
+		Card: &domain.CatalogCard{ID: "double", Name: "Double Cash"},
+	}}
+	pb := strategy.Build(string(strategy.S14), []string{"Double Cash"}, nil)
+	strategy.Schedule(&pb)
+	if pb.NextCard != "Freedom Flex" {
+		t.Fatalf("next = %q", pb.NextCard)
+	}
+	reminder := findStrategyReminder(t, Build(now, wallet, &pb, nil))
+	want := time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC)
+	if reminder.DueAt == nil || !reminder.DueAt.Equal(want) {
+		t.Fatalf("due = %v, want card 2 four months after Double Cash opened", reminder.DueAt)
+	}
+	for _, part := range []string{"Apply at least 4 months after opening Double Cash.", "Earliest date: January 1, 2027.", "at least 4 months apart between card 1 and card 2, then at least 6 months apart"} {
+		if !strings.Contains(reminder.Detail, part) {
+			t.Fatalf("detail %q missing %q", reminder.Detail, part)
+		}
+	}
+
+	// Card 3 waits six months after card 2.
+	flexOpened := time.Date(2026, time.March, 15, 0, 0, 0, 0, time.UTC)
+	wallet = append(wallet, domain.WalletCard{ID: "ffffffff-ffff-4fff-8fff-ffffffffffff", CatalogCardID: "flex", Status: "active", OpenedOn: &flexOpened, Card: &domain.CatalogCard{ID: "flex", Name: "Freedom Flex"}})
+	pb = strategy.Build(string(strategy.S14), []string{"Double Cash", "Freedom Flex"}, nil)
+	strategy.Schedule(&pb)
+	reminder = findStrategyReminder(t, Build(now, wallet, &pb, nil))
+	want = time.Date(2026, time.September, 15, 0, 0, 0, 0, time.UTC)
+	if reminder.DueAt == nil || !reminder.DueAt.Equal(want) || !strings.Contains(reminder.Detail, "Apply at least 6 months after opening Freedom Flex. That wait has passed.") {
+		t.Fatalf("card 3 reminder = %+v", reminder)
+	}
+
+	// A beginner's first card points at the Chase checking pre-step instead.
+	pb = strategy.Build(string(strategy.S10), nil, nil)
+	strategy.Schedule(&pb)
+	reminder = findStrategyReminder(t, Build(now, nil, &pb, nil))
+	if reminder.DueAt != nil || !strings.Contains(reminder.Detail, "Open a Chase checking account first.") {
+		t.Fatalf("beginner reminder = %+v", reminder)
+	}
+}
+
+func findStrategyReminder(t *testing.T, feed Feed) Reminder {
+	t.Helper()
+	for _, reminder := range feed.Reminders {
+		if reminder.Kind == KindStrategy {
+			return reminder
+		}
+	}
+	t.Fatalf("no strategy reminder in %+v", feed.Reminders)
+	return Reminder{}
 }

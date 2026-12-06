@@ -1,29 +1,79 @@
 package strategy
 
+// Definition is one application ladder from the client's strategy spec. Cards
+// are in application order. PreStep is a non-card action (a bank account) that
+// comes before the first card; it is never a card, a "next card" or an
+// application that starts the spacing clock.
 type Definition struct {
-	Code                 Code
-	UserType             string
-	Goal                 string
-	AnnualFeeLevel       string
-	TravelScope          string
-	Ecosystem            string
-	RecommendedDebitCard string
-	Cards                []string
+	Code           Code
+	UserType       string
+	Goal           string
+	AnnualFeeLevel string
+	TravelScope    string
+	Ecosystem      string
+	PreStep        string
+	Cards          []string
 }
 
+// ChaseChecking is the beginner ladders' pre-step. It is a bank account, not a
+// credit card.
+const ChaseChecking = "Chase checking account"
+
+// BiltBlue is added to every ladder when the member pays any housing.
+const BiltBlue = "Bilt Blue"
+
 var definitions = map[Code]Definition{
-	S01: {Code: S01, UserType: "Low / no credit", Goal: "Cash back", AnnualFeeLevel: "Low", Ecosystem: "Capital One", RecommendedDebitCard: "Capital One 360 Checking", Cards: []string{"Savor for Students", "Quicksilver"}},
-	S02: {Code: S02, UserType: "Low / no credit", Goal: "Travel", AnnualFeeLevel: "Low", TravelScope: "Both", Ecosystem: "Chase", RecommendedDebitCard: "Chase Student Checking", Cards: []string{"Freedom Rise", "Freedom Flex", "Sapphire Preferred"}},
-	S03: {Code: S03, UserType: "650–720 credit score", Goal: "Cash back", AnnualFeeLevel: "Low", Ecosystem: "Capital One", Cards: []string{"SavorOne", "Quicksilver"}},
-	S04: {Code: S04, UserType: "650–720 credit score", Goal: "Travel", AnnualFeeLevel: "Low", TravelScope: "Both", Ecosystem: "Chase", Cards: []string{"Freedom Unlimited", "Freedom Flex", "Sapphire Preferred"}},
-	S05: {Code: S05, UserType: "720+ credit score", Goal: "Travel", AnnualFeeLevel: "High", TravelScope: "International", Ecosystem: "Amex", Cards: []string{"Venture X", "Gold", "Platinum"}},
-	S06: {Code: S06, UserType: "720+ credit score", Goal: "Travel", AnnualFeeLevel: "Low", TravelScope: "International", Ecosystem: "Capital One", Cards: []string{"SavorOne", "Venture X", "Amex Gold"}},
-	S07: {Code: S07, UserType: "720+ credit score", Goal: "Cash back", AnnualFeeLevel: "High", Ecosystem: "Chase", Cards: []string{"Freedom Unlimited", "Freedom Flex"}},
-	S08: {Code: S08, UserType: "720+ credit score", Goal: "Travel", AnnualFeeLevel: "High", TravelScope: "Domestic", Ecosystem: "Citi", Cards: []string{"Double Cash", "Strata", "Strata Elite"}},
-	S09: {Code: S09, UserType: "750+ credit score", Goal: "Travel", AnnualFeeLevel: "High", TravelScope: "Both", Ecosystem: "Chase", Cards: []string{"Freedom Unlimited", "Freedom Flex", "Sapphire Reserve"}},
+	S10: {Code: S10, UserType: "Beginner", Goal: "Cash back", AnnualFeeLevel: "None", Ecosystem: "Chase + Citi", PreStep: ChaseChecking,
+		Cards: []string{"Freedom Rise", "Freedom Flex", "Strata"}},
+	S11: {Code: S11, UserType: "Beginner", Goal: "Travel", AnnualFeeLevel: "Moderate", TravelScope: "Flights", Ecosystem: "Chase + Citi", PreStep: ChaseChecking,
+		Cards: []string{"Freedom Rise", "Double Cash", "Strata Premier"}},
+	S12: {Code: S12, UserType: "Beginner", Goal: "Travel", AnnualFeeLevel: "Premium", TravelScope: "Hotels", Ecosystem: "Chase", PreStep: ChaseChecking,
+		Cards: []string{"Freedom Rise", "Freedom Flex", "Sapphire Reserve"}},
+	S13: {Code: S13, UserType: "Beginner", Goal: "Travel", AnnualFeeLevel: "Premium", TravelScope: "Flights and hotels", Ecosystem: "Chase + Citi", PreStep: ChaseChecking,
+		Cards: []string{"Freedom Rise", "Freedom Flex", "Double Cash", "Sapphire Reserve", "Strata Premier"}},
+	S14: {Code: S14, UserType: "Established credit", Goal: "Cash back", AnnualFeeLevel: "None", Ecosystem: "Citi + Chase",
+		Cards: []string{"Double Cash", "Freedom Flex", "Strata"}},
+	S15: {Code: S15, UserType: "Established credit", Goal: "Travel", AnnualFeeLevel: "Moderate", TravelScope: "Flights", Ecosystem: "Citi",
+		Cards: []string{"Double Cash", "Strata Premier"}},
+	S16: {Code: S16, UserType: "Established credit", Goal: "Travel", AnnualFeeLevel: "Premium", TravelScope: "Hotels", Ecosystem: "Chase",
+		Cards: []string{"Freedom Unlimited", "Freedom Flex", "Sapphire Reserve"}},
+	S17: {Code: S17, UserType: "Established credit", Goal: "Travel", AnnualFeeLevel: "Premium", TravelScope: "Flights and hotels", Ecosystem: "Citi + Chase",
+		Cards: []string{"Double Cash", "Freedom Flex", "Strata Premier", "Sapphire Reserve"}},
 }
 
 func DefinitionFor(code Code) (Definition, bool) {
 	definition, ok := definitions[code]
 	return definition, ok
+}
+
+// CategoryPick is one row of the client's "best card per spending category"
+// table. It is reference guidance for where each card shines; it never changes
+// the application ladder.
+type CategoryPick struct {
+	Category string   `json:"category"`
+	Label    string   `json:"label"`
+	Cards    []string `json:"cards"`
+}
+
+// categoryTable mirrors the client's table column by column, in its order.
+// "Discover" is the catalog's Discover it Cash Back; "Amex Plat" is Platinum;
+// "Strata Card" is the no-fee Citi Strata.
+var categoryTable = []CategoryPick{
+	{Category: "beginner", Label: "Beginner", Cards: []string{"Freedom Rise", "Discover it Cash Back"}},
+	{Category: "dining", Label: "Dining", Cards: []string{"Amex Gold", "Freedom Flex", "Strata Premier", "Savor"}},
+	{Category: "groceries", Label: "Groceries", Cards: []string{"Amex Gold", "Strata Premier", "Savor"}},
+	{Category: "gas", Label: "Gas / EV", Cards: []string{"Sapphire Preferred", "Strata Premier"}},
+	{Category: "streaming", Label: "Streaming", Cards: []string{"Sapphire Preferred", "Strata", "Savor"}},
+	{Category: "other", Label: "Everything else", Cards: []string{"Double Cash", "Venture X", "Freedom Unlimited"}},
+	{Category: "travel", Label: "Travel", Cards: []string{"Sapphire Reserve", "Platinum", "Venture X"}},
+	{Category: "housing", Label: "Housing", Cards: []string{BiltBlue}},
+}
+
+// CategoryTable returns a copy of the category guidance table.
+func CategoryTable() []CategoryPick {
+	out := make([]CategoryPick, len(categoryTable))
+	for i, row := range categoryTable {
+		out[i] = CategoryPick{Category: row.Category, Label: row.Label, Cards: append([]string{}, row.Cards...)}
+	}
+	return out
 }

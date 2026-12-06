@@ -7,6 +7,7 @@ import (
 
 	"github.com/revocred/revocred-api/internal/carddata"
 	"github.com/revocred/revocred-api/internal/domain"
+	"github.com/revocred/revocred-api/internal/strategy"
 	"github.com/revocred/revocred-api/internal/valuation"
 )
 
@@ -34,6 +35,7 @@ type snapshot struct {
 	MonthlySpendUSD        map[string]float64  `json:"monthly_spend_usd,omitempty"`
 	CreditTier             string              `json:"credit_tier,omitempty"`
 	RewardsGoal            string              `json:"rewards_goal,omitempty"`
+	TravelFocus            string              `json:"travel_focus,omitempty"`
 	TravelScope            string              `json:"travel_scope,omitempty"`
 	FeeToleranceUSD        float64             `json:"annual_fee_comfort_usd,omitempty"`
 	Catalog                []map[string]any    `json:"catalog_for_reference,omitempty"`
@@ -56,23 +58,37 @@ type memberFacts struct {
 }
 
 type strategyFacts struct {
-	Code        string         `json:"code"`
-	Title       string         `json:"title,omitempty"`
-	Goal        string         `json:"goal,omitempty"`
-	FeeLevel    string         `json:"fee_level,omitempty"`
-	TravelScope string         `json:"travel_scope,omitempty"`
-	Ecosystem   string         `json:"ecosystem,omitempty"`
-	BankAccount string         `json:"suggested_bank_account,omitempty"`
-	Roadmap     []roadmapFacts `json:"roadmap,omitempty"`
-	Unused      []unusedFacts  `json:"cards_to_review,omitempty"`
+	Code        string `json:"code"`
+	Title       string `json:"title,omitempty"`
+	CreditStage string `json:"credit_stage,omitempty"`
+	Goal        string `json:"goal,omitempty"`
+	FeeLevel    string `json:"fee_level,omitempty"`
+	TravelFocus string `json:"travel_focus,omitempty"`
+	Ecosystem   string `json:"ecosystem,omitempty"`
+	// HowChosen and Spacing state the ladder rules so REVO explains them
+	// instead of inventing a ranking rationale.
+	HowChosen     string                  `json:"how_chosen,omitempty"`
+	Spacing       string                  `json:"application_spacing,omitempty"`
+	BeforeFirst   *strategy.PreStep       `json:"before_first_card,omitempty"`
+	Roadmap       []roadmapFacts          `json:"roadmap,omitempty"`
+	CategoryGuide []strategy.CategoryPick `json:"best_cards_by_spending_category,omitempty"`
+	Unused        []unusedFacts           `json:"cards_to_review,omitempty"`
 }
 
 type roadmapFacts struct {
-	Card   string `json:"card"`
-	Use    string `json:"use,omitempty"`
-	Status string `json:"status"`
-	Note   string `json:"note,omitempty"`
+	CardNumber int    `json:"card_number,omitempty"`
+	Card       string `json:"card"`
+	Use        string `json:"use,omitempty"`
+	Status     string `json:"status"`
+	Timing     string `json:"timing,omitempty"`
+	Note       string `json:"note,omitempty"`
 }
+
+// Ladder rules shared by the AI context and Basic mode.
+const (
+	ladderHowChosen = "A fixed card ladder chosen only from credit stage (beginner or established), rewards goal (travel or cash back) and, for travel, flights, hotels or both. Spending amounts do not change it, except that any rent or mortgage payment adds Bilt Blue at the end."
+	ladderSpacing   = "At least 4 months between card 1 and card 2, then at least 6 months before each later card. Timing is counted from the member's next application; opening dates were not collected."
+)
 
 type unusedFacts struct {
 	Card   string `json:"card"`
@@ -213,10 +229,19 @@ func Snapshot(input Context) snapshot {
 			names[card.ID] = card.Name
 		}
 		facts.StrategyCode = input.Recommendations.StrategyCode
+		// The strategy ladder owns the next application. The modeled ranking
+		// only names it when there is no ladder.
+		ladderNext := ""
+		if input.Playbook != nil {
+			ladderNext = input.Playbook.NextCard
+		}
 		for i, item := range input.Recommendations.Items {
-			if i == 0 {
+			if i == 0 && ladderNext == "" && input.Playbook == nil {
 				facts.NextCard = item.CardName
 				facts.Reasons = item.Reasons
+				facts.NextCardValueCents = int(item.OngoingEstimate)
+			}
+			if ladderNext != "" && item.CardName == ladderNext {
 				facts.NextCardValueCents = int(item.OngoingEstimate)
 			}
 			add(item.CardName)
@@ -241,19 +266,26 @@ func Snapshot(input Context) snapshot {
 		if facts.StrategyCode == "" {
 			facts.StrategyCode = string(pb.Code)
 		}
-		if facts.NextCard == "" {
+		if pb.NextCard != "" {
 			facts.NextCard = pb.NextCard
+			facts.Reasons = LadderReasons(*pb)
 		}
 		add(pb.NextCard)
 		plan := &strategyFacts{
-			Code: string(pb.Code), Title: pb.Title, Goal: pb.Goal, FeeLevel: pb.FeeLevel,
-			TravelScope: pb.TravelScope, Ecosystem: pb.Ecosystem, BankAccount: pb.DebitCard,
+			Code: string(pb.Code), Title: pb.Title, CreditStage: pb.UserType, Goal: pb.Goal, FeeLevel: pb.FeeLevel,
+			TravelFocus: pb.TravelScope, Ecosystem: pb.Ecosystem, BeforeFirst: pb.PreStep,
+			HowChosen: ladderHowChosen, Spacing: ladderSpacing, CategoryGuide: pb.CategoryGuide,
 		}
 		for _, step := range pb.Steps {
 			add(step.Name)
 			plan.Roadmap = append(plan.Roadmap, roadmapFacts{
-				Card: step.Name, Use: step.Use, Status: roadmapStatus(step.Status), Note: step.Note,
+				CardNumber: step.Position, Card: step.Name, Use: step.Use, Status: roadmapStatus(step.Status), Timing: step.Timing, Note: step.Note,
 			})
+		}
+		for _, row := range pb.CategoryGuide {
+			for _, name := range row.Cards {
+				add(name)
+			}
 		}
 		for _, card := range pb.Unused {
 			add(card.Name)
@@ -285,6 +317,7 @@ func Snapshot(input Context) snapshot {
 		}
 		facts.CreditTier = q.CreditTier
 		facts.RewardsGoal = q.RewardsGoal
+		facts.TravelFocus = q.TravelFocus
 		facts.TravelScope = q.TravelScope
 		facts.FeeToleranceUSD = dollars(int64(q.FeeToleranceCents))
 		facts.Member.LifeStage = q.LifeStage
@@ -421,6 +454,30 @@ func compact(entry map[string]any) map[string]any {
 		}
 	}
 	return entry
+}
+
+// LadderReasons explains the playbook's next card in the ladder's terms.
+func LadderReasons(pb strategy.Playbook) []string {
+	for _, step := range pb.Steps {
+		if step.Status != "next" {
+			continue
+		}
+		reasons := []string{}
+		if step.Position > 0 {
+			reasons = append(reasons, fmt.Sprintf("Card %d in the %s strategy ladder.", step.Position, pb.Title))
+		}
+		if step.Use != "" {
+			reasons = append(reasons, step.Use)
+		}
+		if step.AddedFor == "housing" {
+			reasons = append(reasons, "Added because the member pays rent or a mortgage.")
+		}
+		if step.Timing != "" {
+			reasons = append(reasons, "Timing: "+step.Timing+".")
+		}
+		return reasons
+	}
+	return nil
 }
 
 func roadmapStatus(status string) string {

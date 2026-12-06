@@ -329,10 +329,11 @@ func TestRecommendationUsesPersistedActiveWalletForExclusions(t *testing.T) {
 	if len(repository.savedInput.ExistingCardIDs) != 1 || repository.savedInput.ExistingCardIDs[0] != "active-card" {
 		t.Fatalf("saved exclusions = %#v", repository.savedInput.ExistingCardIDs)
 	}
-	if repository.savedResult.StrategyCode != "S03" {
-		t.Fatalf("saved strategy = %q, want S03", repository.savedResult.StrategyCode)
+	// Established credit + cash back is the S14 ladder.
+	if repository.savedResult.StrategyCode != "S14" {
+		t.Fatalf("saved strategy = %q, want S14", repository.savedResult.StrategyCode)
 	}
-	if !strings.Contains(response.Body.String(), `"strategy_code":"S03"`) {
+	if !strings.Contains(response.Body.String(), `"strategy_code":"S14"`) {
 		t.Fatalf("response missing strategy code: %s", response.Body.String())
 	}
 }
@@ -351,12 +352,63 @@ func TestRecommendationHandlerRejectsUnknownFields(t *testing.T) {
 
 func TestPutStrategyAssignsPlaybook(t *testing.T) {
 	handler := testHandler(&fakeAuthenticator{user: auth.User{ID: "11111111-1111-4111-8111-111111111111"}})
+	request := httptest.NewRequest(http.MethodPut, "/v1/strategy", strings.NewReader(`{"strategy_code":"S17"}`))
+	request.Header.Set("Authorization", "Bearer token")
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"code":"S17"`) {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
+	}
+}
+
+func TestPutStrategyRejectsRetiredMatrixCodes(t *testing.T) {
+	handler := testHandler(&fakeAuthenticator{user: auth.User{ID: "11111111-1111-4111-8111-111111111111"}})
 	request := httptest.NewRequest(http.MethodPut, "/v1/strategy", strings.NewReader(`{"strategy_code":"S04"}`))
 	request.Header.Set("Authorization", "Bearer token")
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"code":"S04"`) {
+	if response.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("retired code status = %d, body = %s", response.Code, response.Body.String())
+	}
+}
+
+func TestRecommendationStrategyIgnoresSpendingAmounts(t *testing.T) {
+	codes := map[string]bool{}
+	for _, spend := range []string{`{"dining":100}`, `{"dining":900000,"groceries":500000,"gas":1}`, `{"other":50000000}`} {
+		repository := &fakeRepository{}
+		handler := New(
+			repository,
+			&fakeAuthenticator{user: auth.User{ID: "11111111-1111-4111-8111-111111111111"}},
+			fakeRecommender{}, fakeChatProvider{},
+			slog.New(slog.NewTextHandler(io.Discard, nil)), []string{"https://app.example.test"}, time.Second,
+		)
+		body := `{"monthly_category_spend":` + spend + `,"fee_tolerance_cents":0,"travel_scope":"both","travel_focus":"flights","rewards_goal":"travel","credit_tier":"building","existing_card_ids":[]}`
+		request := httptest.NewRequest(http.MethodPost, "/v1/recommendations", strings.NewReader(body))
+		request.Header.Set("Authorization", "Bearer token")
+		request.Header.Set("Content-Type", "application/json")
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusCreated {
+			t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
+		}
+		codes[repository.savedResult.StrategyCode] = true
+	}
+	if len(codes) != 1 || !codes["S11"] {
+		t.Fatalf("spending amounts changed the ladder: %v", codes)
+	}
+}
+
+func TestRecommendationRejectsUnknownTravelFocus(t *testing.T) {
+	handler := testHandler(&fakeAuthenticator{user: auth.User{ID: "11111111-1111-4111-8111-111111111111"}})
+	body := `{"monthly_category_spend":{"dining":100},"fee_tolerance_cents":0,"travel_scope":"both","travel_focus":"cruises","rewards_goal":"travel","credit_tier":"good","existing_card_ids":[]}`
+	request := httptest.NewRequest(http.MethodPost, "/v1/recommendations", strings.NewReader(body))
+	request.Header.Set("Authorization", "Bearer token")
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusUnprocessableEntity || !strings.Contains(response.Body.String(), "travel_focus") {
 		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
 	}
 }

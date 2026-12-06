@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -91,6 +92,17 @@ func (p *Postgres) Bootstrap(ctx context.Context, userID string) (domain.Bootstr
 	if profile != nil {
 		code = profile.CreditCardStrategy
 	}
+	// A profile saved under the retired S01-S09 matrix (or with no strategy)
+	// is re-derived from its latest answers. Nothing is written here; retaking
+	// the questionnaire persists the ladder code.
+	if _, ok := strategy.DefinitionFor(strategy.Code(code)); !ok && questionnaire != nil {
+		if derived := onboardingStrategy(*questionnaire); derived != "" {
+			code = derived
+			if profile != nil {
+				profile.CreditCardStrategy = derived
+			}
+		}
+	}
 	if recommendations != nil {
 		recommendations.StrategyCode = code
 	}
@@ -108,7 +120,7 @@ func (p *Postgres) Bootstrap(ctx context.Context, userID string) (domain.Bootstr
 	restoreCompletedRecommendations(&playbook, completed, wallet)
 	detachIssuedFamilyCoverage(&playbook, completed)
 	bindPlaybookProducts(&playbook, catalog, wallet)
-	selected := applyRecommendation(&playbook, recommendations)
+	selected := applyLadder(&playbook)
 	absorbFamilyRoles(&playbook)
 	if err = p.recordIssuedRecommendation(ctx, userID, code, selected, issuedAt, "bootstrap_next", ""); err != nil {
 		return domain.Bootstrap{}, err
@@ -495,16 +507,28 @@ func (p *Postgres) SaveRecommendation(ctx context.Context, userID string, input 
 	err = tx.QueryRow(ctx, `
 INSERT INTO revocred.questionnaire_responses (
     user_id, monthly_category_spend, fee_tolerance_cents, travel_scope,
-    rewards_goal, credit_tier, existing_card_ids, life_stage, ideal_card_count
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    rewards_goal, credit_tier, existing_card_ids, life_stage, ideal_card_count, travel_focus
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING id::text`, userID, spendJSON, input.FeeToleranceCents, input.TravelScope,
 		input.RewardsGoal, input.CreditTier, input.ExistingCardIDs, input.LifeStage,
-		input.IdealCardCount).Scan(&questionnaireID)
+		input.IdealCardCount, input.TravelFocus).Scan(&questionnaireID)
 	if err != nil {
 		return domain.RecommendationResult{}, fmt.Errorf("save questionnaire: %w", err)
 	}
 
-	categories, goal, target := questionnaireProfile(input, result)
+	// The ladder, not the modeled rank, decides the next application. Build it
+	// on this transaction so the saved target and issued card match what the
+	// next Bootstrap shows.
+	recorder := &Postgres{pool: transactionDB{tx}}
+	next, err := recorder.ladderNext(ctx, userID, result.StrategyCode, input)
+	if err != nil {
+		return domain.RecommendationResult{}, err
+	}
+	categories, goal := questionnaireProfile(input)
+	target := ""
+	if next != nil {
+		target = next.CardName
+	}
 	_, err = tx.Exec(ctx, `
 INSERT INTO revocred.profiles (
 	user_id, credit_card_strategy, goal, top_spend_categories, next_application_target, rewards_goal, travel_scope, display_name
@@ -556,9 +580,8 @@ INSERT INTO revocred.recommendation_items (
 			return domain.RecommendationResult{}, fmt.Errorf("save recommendation item: %w", err)
 		}
 	}
-	if len(result.Items) > 0 {
-		recorder := &Postgres{pool: transactionDB{tx}}
-		if err = recorder.recordIssuedRecommendation(ctx, userID, result.StrategyCode, &result.Items[0], result.CreatedAt, "saved_rank1", result.RunID); err != nil {
+	if next != nil {
+		if err = recorder.recordIssuedRecommendation(ctx, userID, result.StrategyCode, next, result.CreatedAt, "saved_next", result.RunID); err != nil {
 			return domain.RecommendationResult{}, err
 		}
 	}
@@ -611,7 +634,7 @@ func applySubstitutions(playbook *strategy.Playbook, wallet []domain.WalletCard,
 	}
 }
 
-func questionnaireProfile(input domain.RecommendationInput, result domain.RecommendationResult) ([]string, string, string) {
+func questionnaireProfile(input domain.RecommendationInput) ([]string, string) {
 	type categorySpend struct {
 		category string
 		spend    int64
@@ -636,63 +659,73 @@ func questionnaireProfile(input domain.RecommendationInput, result domain.Recomm
 		categories[i] = item.category
 	}
 	goal := "Build a stronger " + strings.ReplaceAll(input.RewardsGoal, "_", " ") + " wallet"
-	target := ""
-	if len(result.Items) > 0 {
-		target = result.Items[0].CardName
-	}
-	return categories, goal, target
+	return categories, goal
 }
 
-// The same ranked server result supplies profile, playbook and chat guidance.
-func applyRecommendation(playbook *strategy.Playbook, result *domain.RecommendationResult) *domain.RecommendationItem {
-	var selected *domain.RecommendationItem
+// ladderNext builds the member's ladder against their current wallet and
+// returns its next card, exactly as Bootstrap would issue it.
+func (p *Postgres) ladderNext(ctx context.Context, userID, code string, input domain.RecommendationInput) (*domain.RecommendationItem, error) {
+	if _, ok := strategy.DefinitionFor(strategy.Code(code)); !ok {
+		return nil, nil
+	}
+	wallet, err := p.ListWallet(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	catalog, err := p.ListCatalog(ctx)
+	if err != nil {
+		return nil, err
+	}
+	substitutions, err := p.Substitutions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	playbook := strategy.Build(code, walletNames(wallet), playbookPrefs(&input))
+	applySubstitutions(&playbook, wallet, substitutions)
+	bindPlaybookProducts(&playbook, catalog, wallet)
+	return applyLadder(&playbook), nil
+}
+
+// applyLadder makes the strategy ladder, not the modeled ranking, choose the
+// next application: the first ladder card the member does not hold. Spending
+// amounts never reorder or remove ladder cards. The returned item is the
+// issued next card, or nil when every ladder card is held or the next card is
+// missing from the catalog.
+func applyLadder(playbook *strategy.Playbook) *domain.RecommendationItem {
 	playbook.NextCard = ""
-	// A card outside a thematic playbook may still be best for some spending.
+	// A card outside the ladder may still be best for some spending.
 	playbook.Unused = []strategy.UnusedCard{}
-	eligible := map[string]bool{}
-	eligibleIDs := map[string]bool{}
-	covered := map[string]bool{}
-	for _, step := range playbook.Steps {
-		if step.Status == "have" {
-			covered[normalizeCardName(step.Name)] = true
-			covered[normalizeCardName(step.CoveredBy)] = true
-		}
-	}
-	if result != nil {
-		for i := range result.Items {
-			item := &result.Items[i]
-			eligible[item.CardName] = true
-			if item.CardID != "" {
-				eligibleIDs[item.CardID] = true
-			}
-			if playbook.NextCard == "" && !covered[normalizeCardName(item.CardName)] {
-				playbook.NextCard = item.CardName
-				selected = item
-			}
-		}
-	}
-	found := false
+	var selected *domain.RecommendationItem
 	for i := range playbook.Steps {
 		step := &playbook.Steps[i]
 		if step.Status == "have" {
 			continue
 		}
-		step.Status = "later"
-		if (step.CardID != "" && !eligibleIDs[step.CardID]) || (step.CardID == "" && !eligible[step.Name]) {
-			step.Status = "unavailable"
-			step.Note = "Not currently eligible or no positive modeled wallet improvement."
-		}
-		if selected != nil && ((step.CardID != "" && step.CardID == selected.CardID) || (step.CardID == "" && step.Name == playbook.NextCard)) {
+		if playbook.NextCard == "" {
 			step.Status = "next"
-			step.CardID = selected.CardID
-			found = true
+			playbook.NextCard = step.Name
+			if step.CardID != "" {
+				selected = &domain.RecommendationItem{CardID: step.CardID, CardName: step.Name, Reasons: ladderReasons(*playbook, *step)}
+			}
+			continue
 		}
+		step.Status = "later"
 	}
-	if selected != nil && !found {
-		playbook.Steps = append(playbook.Steps, strategy.PlaybookStep{CardID: selected.CardID, Name: playbook.NextCard, Status: "next", Use: "Highest-ranked eligible improvement for your current wallet."})
-	}
+	strategy.RefreshPreStep(playbook)
 	strategy.Schedule(playbook)
 	return selected
+}
+
+// ladderReasons explains the next card in the ladder's own terms.
+func ladderReasons(playbook strategy.Playbook, step strategy.PlaybookStep) []string {
+	reasons := []string{"Card " + strconv.Itoa(step.Position) + " in your " + playbook.Title + " strategy ladder."}
+	if step.Use != "" {
+		reasons = append(reasons, step.Use)
+	}
+	if step.AddedFor == "housing" {
+		reasons = append(reasons, "Added because you pay rent or a mortgage.")
+	}
+	return reasons
 }
 
 func normalizeCardName(value string) string {
@@ -720,11 +753,16 @@ func playbookPrefs(input *domain.RecommendationInput) *strategy.Preferences {
 		return nil
 	}
 	return &strategy.Preferences{
-		CreditTier:        input.CreditTier,
-		Goal:              strategy.Goal(input.RewardsGoal),
-		FeeToleranceCents: input.FeeToleranceCents,
-		Travel:            strategy.Travel(input.TravelScope),
+		CreditTier:   input.CreditTier,
+		Goal:         strategy.Goal(input.RewardsGoal),
+		TravelFocus:  strategy.TravelFocus(input.TravelFocus),
+		HousingCents: housingCents(input.MonthlyCategorySpend),
 	}
+}
+
+// housingCents is the monthly rent or mortgage. Both questionnaire keys count.
+func housingCents(spend map[string]int64) int64 {
+	return max(0, spend["housing"]) + max(0, spend["rent"])
 }
 
 func (p *Postgres) latestQuestionnaire(ctx context.Context, userID string) (*domain.RecommendationInput, error) {
@@ -732,12 +770,12 @@ func (p *Postgres) latestQuestionnaire(ctx context.Context, userID string) (*dom
 	var spendJSON []byte
 	err := p.pool.QueryRow(ctx, `
 SELECT monthly_category_spend, fee_tolerance_cents, travel_scope, rewards_goal,
-       credit_tier, existing_card_ids, life_stage, ideal_card_count
+       credit_tier, existing_card_ids, life_stage, ideal_card_count, travel_focus
 FROM revocred.questionnaire_responses
 WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`, userID).Scan(
 		&spendJSON, &input.FeeToleranceCents, &input.TravelScope, &input.RewardsGoal,
 		&input.CreditTier, &input.ExistingCardIDs, &input.LifeStage,
-		&input.IdealCardCount,
+		&input.IdealCardCount, &input.TravelFocus,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
