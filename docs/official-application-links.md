@@ -27,6 +27,15 @@ verified:
   `go run ./cmd/offers -publish` with `"kind": "official"`. Issuer pages change
   product URLs without notice.
 
+**2026-12-06 refresh (migration 38).** Migration 32's new catalog versions had
+hidden all 14 offers in production (no Apply buttons showed). Migration 38
+retires them and republishes 17 official links (the 14 plus Strata Premier,
+Savor and Bilt Blue) on each card's newest catalog version, valid until
+2027-03-06. Capital One now uses stable product pages
+(`/credit-cards/<card>/`) instead of rotating `marketableOfferId` links. Any
+future migration that publishes a new catalog version for a card must
+republish that card's offer in the same release.
+
 When an affiliate partner is approved, revoke the card's official offer and
 publish the partner link with `"kind": "affiliate"`; the disclosure switches
 automatically. See [affiliate operations](affiliate-operations.md).
