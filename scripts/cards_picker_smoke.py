@@ -41,7 +41,7 @@ def main():
             'rewards_goal': 'travel', 'credit_tier': 'excellent',
             'existing_card_ids': [],
         }, headers)
-        request(api + '/v1/strategy', 'PUT', {'strategy_code': 'S04'}, headers)
+        request(api + '/v1/strategy', 'PUT', {'strategy_code': 'S17'}, headers)
         _, response = request(api + '/v1/bootstrap', headers=headers)
         data = response['data']
         step = next(s for s in data['playbook']['steps'] if s['status'] == 'next')

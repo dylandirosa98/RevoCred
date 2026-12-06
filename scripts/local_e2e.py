@@ -105,7 +105,7 @@ def run_flow(api, headers):
     )
     if status != 201 or not recommendation["data"]["items"]:
         raise AssertionError("recommendation did not return ranked cards")
-    if recommendation["data"]["strategy_code"] != "S04":
+    if recommendation["data"]["strategy_code"] != "S17":
         raise AssertionError("recommendation did not select the expected strategy")
 
     _, refreshed = request(f"{api}/v1/bootstrap", headers=headers)
@@ -116,9 +116,9 @@ def run_flow(api, headers):
         raise AssertionError("wallet score was not computed")
     if not data["profile"]["next_application_target"]:
         raise AssertionError("profile target was not updated")
-    if data["profile"]["credit_card_strategy"] != "S04":
+    if data["profile"]["credit_card_strategy"] != "S17":
         raise AssertionError("strategy was not saved to the profile")
-    if data["latest_recommendations"]["strategy_code"] != "S04":
+    if data["latest_recommendations"]["strategy_code"] != "S17":
         raise AssertionError("strategy was not restored with the recommendation")
 
     status, chat = request(

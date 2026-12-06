@@ -93,17 +93,14 @@ def main():
 
             # 5. Finish the questionnaire and check the report is coherent.
             next_step(page)
-            answer(page, '2–4 cards')
-            next_step(page)
-            answer(page, 'Domestic and international')
-            next_step(page)
-            answer(page, 'Good')
+            answer(page, 'Good credit')
             next_step(page)
             expect(page.get_by_text('Estimate your monthly spending')).to_be_visible()
             page.wait_for_timeout(400)
-            set_spending_sliders(page, [400, 500, 100, 250, 50, 300])
+            set_spending_sliders(page, [0, 400, 500, 100, 250, 50, 300])
             next_step(page)
-            answer(page, 'Flexible travel points')
+            answer(page, 'Travel rewards')
+            answer(page, 'Both flights and hotels')
             page.get_by_role('button', name='Build my strategy', exact=True).click()
             expect(page).to_have_url(re.compile(r'.*#/strategy-report$'), timeout=40000)
             # The redesigned report mirrors the reference roadmap and does not

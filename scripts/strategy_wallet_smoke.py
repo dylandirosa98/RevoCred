@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare Strategy and Cards with an S03 two-card wallet, then add/remove next."""
+"""Compare Strategy and Cards with an S14 two-card wallet, then add/remove next."""
 import json
 import os
 from pathlib import Path
@@ -35,7 +35,7 @@ def main():
     def bootstrap():
         _, result = request(api + '/v1/bootstrap', headers=headers)
         data = result['data']
-        assert data['profile']['credit_card_strategy'] == 'S03'
+        assert data['profile']['credit_card_strategy'] == 'S14'
         assert data['profile']['next_application_target'] == data['playbook']['next_card']
         return data
 
@@ -46,10 +46,11 @@ def main():
         for card_id in ('20000000-0000-4000-8000-000000000018', '20000000-0000-4000-8000-000000000021'):
             request(api + '/v1/wallet', 'POST', {'catalog_card_id': card_id, 'nickname': '', 'status': 'active'}, headers)
         request(api + '/v1/recommendations', 'POST', {'monthly_category_spend': dict.fromkeys(['gas', 'other', 'dining', 'travel', 'groceries', 'streaming'], 20000), 'fee_tolerance_cents': 0, 'travel_scope': 'none', 'rewards_goal': 'cash_back', 'credit_tier': 'good', 'life_stage': 'student', 'ideal_card_count': '', 'existing_card_ids': []}, headers)
-        request(api + '/v1/strategy', 'PUT', {'strategy_code': 'S03'}, headers)
+        request(api + '/v1/strategy', 'PUT', {'strategy_code': 'S14'}, headers)
         before = bootstrap()
         first_next = before['playbook']['next_card']
-        assert first_next == 'Savor for Students'
+        # Ladder S14: Double Cash (held) > Freedom Flex > Strata.
+        assert first_next == 'Freedom Flex'
         record(before, 'initial')
         _, build = request(web + '/preview-build.json')
         fresh = web + '/?v=' + build['build_id']

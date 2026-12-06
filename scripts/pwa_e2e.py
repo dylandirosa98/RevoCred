@@ -261,46 +261,55 @@ class LocalHarnessState:
             score += 10
         return min(98, score)
 
-    def _build_playbook(self, wallet: list[dict], strategy_code: str = 'S04') -> dict:
+    def _build_playbook(self, wallet: list[dict], strategy_code: str = 'S16') -> dict:
+        """Mirror of the API's ladder for S16 (travel: hotels), with spacing."""
         owned_names = {w['card']['name']: w['card']['id'] for w in wallet}
         plan_cards = [
-            ('Freedom Unlimited', 'Everyday catch-all in the Chase ecosystem', '20000000-0000-4000-8000-000000000002'),
-            ('Freedom Flex', 'Rotating categories and dining', '20000000-0000-4000-8000-000000000003'),
-            ('Sapphire Preferred', 'Travel portal and transfer partners', '20000000-0000-4000-8000-000000000001'),
+            ('Freedom Unlimited', 'Everyday catch-all in the Chase ecosystem.', '20000000-0000-4000-8000-000000000002'),
+            ('Freedom Flex', 'Rotating quarterly categories and dining.', '20000000-0000-4000-8000-000000000003'),
+            ('Sapphire Reserve', 'Premium Chase travel card for flights and hotels.', ''),
         ]
         steps = []
         next_card = ''
-        for name, use, cid in plan_cards:
+        last_held = ''
+        last_planned = ''
+        month = 0
+        for index, (name, use, cid) in enumerate(plan_cards):
+            position = index + 1
+            gap = 0 if position == 1 else 4 if position == 2 else 6
+            step = {'name': name, 'use': use, 'position': position, 'min_months_after_previous': gap}
+            if cid:
+                step['card_id'] = cid
             if name in owned_names:
-                steps.append({
-                    'name': name,
-                    'use': use,
-                    'status': 'have',
-                    'covered_by': name,
-                    'card_id': cid,
-                })
+                last_held = name
+                step.update(status='have', covered_by=name, timing='Already covered', timing_note='No new application needed.')
             elif not next_card:
                 next_card = name
-                steps.append({
-                    'name': name,
-                    'use': use,
-                    'status': 'next',
-                    'card_id': cid,
-                    'timing': 'Consider now, after checks',
-                    'timing_note': 'Verify eligibility and budget first.',
-                })
+                last_planned = name
+                wait_from_held = gap > 0 and last_held
+                step.update(
+                    status='next',
+                    earliest_month=0,
+                    timing=f'Apply {gap}+ months after opening {last_held}' if wait_from_held else 'Apply first',
+                    timing_note='Confirm the opening date of your previous card and issuer rules before applying.',
+                )
+                if wait_from_held:
+                    step['after_card'] = last_held
             else:
-                steps.append({
-                    'name': name,
-                    'use': use,
-                    'status': 'later',
-                    'card_id': cid,
-                    'timing': 'Wait 3-6 months',
-                    'timing_note': 'Re-evaluate after your previous application.',
-                })
+                month += gap
+                after = last_planned or last_held
+                last_planned = name
+                step.update(
+                    status='later',
+                    earliest_month=month,
+                    after_card=after,
+                    timing=f'Month {month}: {gap}+ months after {after}',
+                    timing_note='Planning estimate counted from your next application.',
+                )
+            steps.append(step)
         return {
             'code': strategy_code,
-            'title': 'Flexible travel foundation',
+            'title': 'Travel: hotels',
             'ecosystem': 'Chase',
             'next_card': next_card,
             'steps': steps,
@@ -350,7 +359,7 @@ class LocalHarnessState:
         }
 
     def build_plan_payload(self, answers: dict, wallet: list[dict], profile_name: str, email: str) -> dict:
-        playbook = self._build_playbook(wallet, 'S04')
+        playbook = self._build_playbook(wallet, 'S16')
         next_card_name = playbook['next_card'] or 'Freedom Unlimited'
         next_card = next((c for c in self.catalog if c['name'] == next_card_name), self.catalog[1])
         score = self._wallet_score(wallet)
@@ -358,8 +367,8 @@ class LocalHarnessState:
         return {
             'profile': {
                 'display_name': profile_name,
-                'credit_card_strategy': 'S04',
-                'goal': 'Flexible travel points',
+                'credit_card_strategy': 'S16',
+                'goal': 'Travel',
                 'top_spend_categories': 'Dining, Groceries, Other',
                 'next_application_target': next_card['name'],
                 'email': email,
@@ -370,7 +379,7 @@ class LocalHarnessState:
             'latest_questionnaire': answers,
             'latest_recommendations': {
                 'run_id': str(uuid.uuid4()),
-                'strategy_code': 'S04',
+                'strategy_code': 'S16',
                 'engine_version': 'v1-e2e',
                 'dataset_version': '2026-11',
                 'items': [
@@ -379,7 +388,7 @@ class LocalHarnessState:
                         'card_name': next_card['name'],
                         'ongoing_annual_estimate_cents': yearly * 100,
                         'first_year_estimate_cents': yearly * 100,
-                        'reasons': ['Fills the next open slot in your S04 strategy.'],
+                        'reasons': ['Modeled value for comparison; the S16 ladder decides the order.'],
                     }
                 ],
             },
@@ -708,7 +717,7 @@ def start_self_contained_harness(
                                 'wallet': user['wallet'],
                                 'questionnaire': user['questionnaire'],
                                 'chat_messages': user['messages'],
-                                'recommendation_runs': [{'strategy_code': 'S04'}] if user['questionnaire'] else [],
+                                'recommendation_runs': [{'strategy_code': 'S16'}] if user['questionnaire'] else [],
                             },
                         }
                     })
@@ -961,13 +970,13 @@ def start_self_contained_harness(
                 }
                 if use_ai:
                     reply_text = (
-                        'AI guidance for your S04 plan: pair your Chase cards for dining and everyday spend. '
+                        'AI guidance for your S16 plan: pair your Chase cards for dining and everyday spend. '
                         'Review issuer terms at [Chase terms](https://www.chase.com/personal/credit-cards).'
                     )
                     mode = 'ai'
                 else:
                     reply_text = (
-                        'Basic plan summary: your current strategy is S04. '
+                        'Basic plan summary: your current strategy is S16. '
                         'Confirm current card terms at [Official issuer guide](https://www.chase.com/personal/credit-cards).'
                     )
                     mode = 'basic'
@@ -1214,23 +1223,17 @@ def run_e2e_suite(*, web: str, api: str, auth: str, mailpit: str, anon_key: str)
             page.get_by_role('checkbox', name=re.compile('^Sapphire Preferred')).first.click()
             click_next(page)
 
-            click_choice(page, '2–4 cards')
-            click_choice(page, 'Up to $300')
-            click_next(page)
-
-            click_choice(page, 'Domestic and international')
-            click_next(page)
-
-            click_choice(page, 'Good')
+            click_choice(page, 'Good credit')
             click_next(page)
 
             expect(page.get_by_text('Estimate your monthly spending')).to_be_visible()
             page.wait_for_timeout(300)
-            set_spending_sliders(page, [400, 500, 100, 250, 50, 300])
+            set_spending_sliders(page, [0, 400, 500, 100, 250, 50, 300])
             click_next(page)
 
             expect(page.get_by_text('What is your primary rewards goal?')).to_be_visible()
-            click_choice(page, 'Flexible travel points')
+            click_choice(page, 'Travel rewards')
+            click_choice(page, 'Hotels')
             page.get_by_role('button', name='Build my strategy', exact=True).click()
 
             expect(page).to_have_url(re.compile(r'.*#/strategy-report$'), timeout=30000)
@@ -1446,12 +1449,12 @@ def run_e2e_suite(*, web: str, api: str, auth: str, mailpit: str, anon_key: str)
             expect(page).to_have_url(re.compile(r'.*#/revo$'))
 
             # Agree to AI -> renders AI answer without basic label
-            type_revo('Explain my S04 roadmap')
+            type_revo('Explain my S16 roadmap')
             send_btn.click()
             expect(page.get_by_text('Let REVO use AI?', exact=False)).to_be_visible(timeout=15000)
             page.get_by_role('button', name='Agree and continue', exact=True).click()
             expect(
-                page.get_by_role('group', name=re.compile(r'AI guidance for your S04 plan'))
+                page.get_by_role('group', name=re.compile(r'AI guidance for your S16 plan'))
             ).to_be_visible(timeout=30000)
 
             # Clear chat -> returns to empty state

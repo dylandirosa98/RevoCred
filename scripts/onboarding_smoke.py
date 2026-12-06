@@ -80,18 +80,17 @@ def main():
             select_card(page, 'Sapphire Preferred')
             expect(page.get_by_role('checkbox', name=re.compile('^Sapphire Preferred')).first).to_be_checked()
             next_step(page)
-            answer(page, '2–4 cards')
-            next_step(page)
-            answer(page, 'Domestic and international')
-            next_step(page)
-            answer(page, 'Good')
+            # Credit stage, spending (rent or mortgage first), then the goal
+            # with its flights / hotels / both follow-up.
+            answer(page, 'Good credit')
             next_step(page)
             expect(page.get_by_text('Estimate your monthly spending')).to_be_visible()
             page.wait_for_timeout(400)
-            set_spending_sliders(page, [400, 500, 100, 250, 50, 300])
+            set_spending_sliders(page, [0, 400, 500, 100, 250, 50, 300])
             next_step(page)
             expect(page.get_by_text('What is your primary rewards goal?')).to_be_visible()
-            answer(page, 'Flexible travel points')
+            answer(page, 'Travel rewards')
+            answer(page, 'Both flights and hotels')
             page.get_by_role('button', name='Build my strategy', exact=True).click()
 
             # 3. A personal plan is shown without an account, and it is not demo data.
@@ -99,7 +98,7 @@ def main():
             expect(page.get_by_text('Your personal strategy preview')).to_have_count(0)
             expect(page.get_by_role('button', name='Create an account to save my plan')).to_have_count(0)
             report = page.inner_text('body')
-            assert re.search(r'S0[1-9] STRATEGY', report), 'strategy code missing from preview'
+            assert re.search(r'S1[0-7] · ', report), 'strategy code missing from preview'
             next_move = re.search(r'Consider next: ([^\n—]+)', report)
             assert next_move, 'preview does not name a recommended next move'
             recommended = next_move.group(1).strip()
