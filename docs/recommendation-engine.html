@@ -65,7 +65,19 @@
 <body>
 <div class="wrap">
   <h1>How a card becomes “next apply”</h1>
-  <p class="sub">Application ranking only — engine v2.0.0-conservative. Not the Home 22–95 score, not S01–S09, not “which card to use at the store.”</p>
+  <p class="sub">Since the 2026-12-05 client strategy, the <b>strategy ladder</b> decides the next application, not this ranking. Three answers pick one of eight fixed ladders (S10–S17; see <code>strategy-select.html</code>); the next card is the first ladder card the member does not hold. Spending amounts never change the ladder; housing of $1+ adds Bilt Blue at the end. Cards are spaced at least 4 months apart between card 1 and card 2, then at least 6 months.</p>
+
+  <div class="pipe">
+    <div class="step"><b>1 Answers</b> Credit stage, travel vs cash back, flights / hotels / both.</div>
+    <div class="step"><b>2 Ladder</b> S10–S17 card order. Beginners: Chase checking first.</div>
+    <div class="step"><b>3 Housing</b> Rent or mortgage $1+ adds Bilt Blue last.</div>
+    <div class="step"><b>4 Wallet</b> Held cards (and approved substitutes) are done.</div>
+    <div class="step"><b>5 Next</b> First card not held. Recorded as issued.</div>
+    <div class="step"><b>6 Spacing</b> 4 months to card 2, then 6 months each.</div>
+  </div>
+
+  <h1>Modeled value (comparison only)</h1>
+  <p class="sub">The conservative ranking below — engine v2.0.0-conservative — still runs and is shown as value context next to the ladder. It never reorders, removes or replaces ladder cards. Not the Home 22–95 score, not “which card to use at the store.”</p>
 
   <div class="pipe">
     <div class="step"><b>1 Wallet</b> Active cards only. Client IDs thrown out.</div>

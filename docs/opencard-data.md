@@ -78,7 +78,7 @@ with a stated reason.
 - **Recommendations are unchanged.** `recommendation.Engine` drops owned cards
   with `terms_source = community` from its inputs and never ranks one as a
   candidate. `SaveOnboarding` keeps them out of `existing_card_ids`. The
-  strategy playbooks (S01–S09) are untouched. Tests assert identical ranked
+  strategy ladders (S10–S17) are untouched. Tests assert identical ranked
   items and exclusions with and without community-scored cards.
 - Search results (`GET /v1/public/card-index`) include `community_terms` for
   non-catalog rows, for information only. The terms sheet's pre-fill still

@@ -13,3 +13,6 @@ savorone,SavorOne,Capital One,39.0,,,,False,3,3,,,,,3,1,0,conservative-2026-09-2
 strata,Strata,Citi,0.0,,,,True,2,3,3,,,,,1,0,conservative-2026-09-23-v1
 strata-elite,Strata Elite,Citi,595.0,,,,True,3,,,,,,,1.5,0,conservative-2026-09-23-v1
 venture-x,Venture X,Capital One,395.0,,,,True,,,,,,,,2,0,conservative-2026-09-23-v1
+strata-premier,Strata Premier,Citi,95.0,good,both,travel,True,3,3,3,,3,3,,1,0,conservative-2026-12-05-v1
+savor,Savor,Capital One,0.0,excellent,none,cash_back,False,3,3,,,,,3,1,0,conservative-2026-12-05-v1
+bilt-blue,Bilt Blue,Bilt,0.0,good,both,travel,True,,,,,,,,1,0,conservative-2026-12-05-v1

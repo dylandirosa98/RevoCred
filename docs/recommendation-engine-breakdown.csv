@@ -1,6 +1,6 @@
 section,order,item,detail,formula_or_value,source,notes
 identity,1,Engine version,Conservative ranking engine. Pure Go. No LLM in selection.,v2.0.0-conservative,revocred-api/internal/recommendation/engine.go:14,Affiliate package is never imported.
-identity,2,What it ranks,"Public issuer-snapshot catalog cards as next applications, not wallet-use picks and not S01–S09 playbook assignment.",,httpapi/api.go:276-312; store ListCatalog,Strategy code is attached after ranking via strategy.SelectFromQuestionnaire.
+identity,2,What it ranks,"Public issuer-snapshot catalog cards for modeled value only. The strategy ladder (S10–S17), not this ranking, decides the next application.",,httpapi/api.go:276-312; store ListCatalog,Strategy code is chosen from the questionnaire via strategy.SelectFromQuestionnaire; spending amounts never change it.
 identity,3,HTTP entry,POST /v1/recommendations. Bootstrap also re-evaluates the current wallet.,,httpapi/api.go:276,Client-supplied existing_card_ids are discarded and rebuilt from the active wallet.
 pipeline,10,1. Load wallet,Active wallet rows become ExistingCardIDs and OwnedCards.,,httpapi/api.go:286-298,Only status=active. Client cannot inject owned IDs.
 pipeline,11,2. Load catalog,Active public issuer_snapshot cards only.,owner_user_id IS NULL AND data_kind='issuer_snapshot' AND is_active,store/postgres.go:152-155,Custom/user-owned cards and demo rows never enter ranking.
@@ -13,7 +13,7 @@ inputs,20,monthly_category_spend,Integer cents per month per category.,"allowed:
 inputs,21,fee_tolerance_cents,Maximum annual fee the member will consider.,0 to 1000000,validation.go:113,Compared to card.AnnualFeeCents.
 inputs,22,credit_tier,Self-reported credit band.,"building=0, fair=1, good=2, excellent=3",engine.go:16-21,Card excluded if member rank < card.MinimumCreditTier rank.
 inputs,23,travel_scope,"none, domestic, international, both.",,validation.go:121; engine.go:142-147,none matches none or both. Otherwise offered must equal wanted or both.
-inputs,24,rewards_goal,"cash_back, travel, or hybrid.",,validation.go:124; engine.go:138-140,hybrid matches any rewards type.
+inputs,24,rewards_goal,cash_back or travel (hybrid accepted for older answers).,,validation.go:124; engine.go:138-140,hybrid matches any rewards type.
 inputs,25,life_stage,Used only for student-slug gating.,"student required if slug contains ""student""",engine.go:95-97,Empty life_stage blocks student cards.
 inputs,26,existing_card_ids / owned cards,Rebuilt from wallet; used for already-owned exclusion and incremental Gross.,,api.go:291-297,OwnedCards JSON is not accepted from the client.
 inputs,27,ideal_card_count / display_name / added_cards,Validated on the request; not used inside Recommend().,,domain.go; engine.go,Playbook/onboarding consume some of these elsewhere.
@@ -41,11 +41,18 @@ outputs,60,items[],"Ranked eligible cards with score, ongoing/first-year cents, 
 outputs,61,exclusions[],Skipped cards with machine/human reason strings.,,domain.go:159-163,Sorted by slug.
 outputs,62,engine_version / dataset_version,Engine constant plus max catalog dataset_version seen.,,engine.go:34-42,
 outputs,63,catalog_snapshot,Input catalog plus owned cards copied onto the result.,,engine.go:34,For audit of the run.
-outputs,64,strategy_code,"Assigned after Recommend() from the questionnaire, not from ranking.",,api.go:306,Playbook names are separate from this ranked list.
+outputs,64,strategy_code,"Assigned from the questionnaire (credit stage, goal, travel focus), not from ranking.",,api.go:306,The playbook ladder names the next card; this ranked list is value context.
 not_used,70,AI / OpenCard prose,Community card text never changes ranking.,,domain CatalogCard comment; docs/opencard-data.md,
 not_used,71,Affiliate offers,Compensation cannot affect ranking by construction.,,docs/affiliate-operations.md,
 not_used,72,Purchase guide,"Home “use this card now” is purchaseguide, wallet-only.",,docs/purchase-guide.md,"Highest category rate among owned cards, not this engine."
-not_used,73,S01–S09 playbook,Assigned from questionnaire bands; ranking may still append one catalog card as next.,,revocred skill / strategy package,A ranked outside-template card is not a picker accident.
+not_used,73,Strategy ladder (S10–S17),"Chosen by credit stage, travel vs cash back and travel focus. The ladder's first card not held is the next application; ranking never reorders or removes ladder cards.",,"internal/strategy (selector.go, matrix.go, playbook.go); store.applyLadder",Retired S01–S09 profiles are re-derived from the latest questionnaire at read time.
 worked_example,80,Test: incremental 3% over 2% wallet,"Monthly other $1000, wallet 2%, candidate 3% and $95 fee.",12000*0.01 - 95 = $25 => 2500 cents,engine_test.go:88-99,1.5% card is excluded as no improvement.
 worked_example,81,Test: food split,Monthly food $100 + everyday $100; dining 4 / groceries 3 / other 2.,100*12*0.03 + 100*12*0.02 = $60 => 6000 cents,engine_test.go:38-56,everyday uses other=2.
 worked_example,82,Test: dining vs flat,Dining $500 + other $200 / month; dining card 4% dining 1% other $95 fee vs 2% flat $0.,Dining incremental wins and ranks 1; bonus cents ignored,engine_test.go:10-35,Goal travel +20 and travel scope both +10 apply to dining card.
+ladder,90,Selection,Three answers pick one of eight ladders.,beginner = credit_tier building; goal cash_back|travel; travel_focus flights|hotels|both (empty = both),strategy/selector.go,"Spending amounts, fee comfort, wallet size and life stage never choose the ladder."
+ladder,91,Beginner ladders,S10 cash back; S11 flights; S12 hotels; S13 flights and hotels.,S10 Freedom Rise > Freedom Flex > Strata; S11 Freedom Rise > Double Cash > Strata Premier; S12 Freedom Rise > Freedom Flex > Sapphire Reserve; S13 Freedom Rise > Freedom Flex > Double Cash > Sapphire Reserve > Strata Premier,strategy/matrix.go,"Each starts with the non-card pre-step ""Open a Chase checking account first""."
+ladder,92,Established ladders,S14 cash back; S15 flights; S16 hotels; S17 flights and hotels.,S14 Double Cash > Freedom Flex > Strata; S15 Double Cash > Strata Premier; S16 Freedom Unlimited > Freedom Flex > Sapphire Reserve; S17 Double Cash > Freedom Flex > Strata Premier > Sapphire Reserve,strategy/matrix.go,
+ladder,93,Housing rule,Rent or mortgage of $1 or more adds Bilt Blue at the end of any ladder.,housing_cents + rent_cents >= 100,strategy/playbook.go IncludesBilt; store.housingCents,Any Bilt card in the wallet covers the step. Housing still earns 0 in modeled value.
+ladder,94,Spacing,"At least 4 months between card 1 and card 2, then at least 6 months before each later card.","gap(position) = 0, 4, 6, 6, ...",strategy/playbook.go Schedule; reminders.strategyDueAt,Next card waits from the previous held card; later cards are months from the next application. Reminders use the wallet opening date when known.
+ladder,95,Next card,First ladder card the member does not hold (or cover with an approved substitute).,,store.applyLadder,Recorded in issued_recommendations as saved_next or bootstrap_next.
+ladder,96,Category guide,"Client best-card-per-category table, reference only.","Dining, Groceries, Gas / EV, Streaming, Everything else, Travel, Housing, Beginner",strategy.CategoryTable,Shown in the app and REVO AI facts; never changes the ladder.
