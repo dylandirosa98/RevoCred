@@ -517,29 +517,30 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
 
     final events = StreamController<ChatStreamEvent>(onCancel: cancel);
     Future<void> run() async {
-      final token = _accessTokenProvider();
-      final request = http.AbortableRequest(
-        'POST',
-        _chatUri(token == null ? '/v1/public/explain' : '/v1/chat/messages'),
-        abortTrigger: abort.future,
-      );
-      request.headers.addAll({
-        'Authorization': ?(token == null ? null : 'Bearer $token'),
-        'Accept': 'text/event-stream, application/json',
-        'Content-Type': 'application/json',
-      });
-      request.body = jsonEncode({
-        'content': prompt,
-        'ai_consent_version': ?aiConsentVersion,
-      });
-      // The server answers within 45 seconds; keep-alives arrive every 10.
-      final response = await _http
-          .send(request)
-          .timeout(const Duration(seconds: 55));
-      if (response.statusCode == 401 && token != null) {
-        if (token == _accessTokenProvider()) await signOut();
-        throw const SessionExpiredException();
+      Future<http.StreamedResponse> send(String? token) {
+        final request = http.AbortableRequest(
+          'POST',
+          _chatUri(token == null ? '/v1/public/explain' : '/v1/chat/messages'),
+          abortTrigger: abort.future,
+        );
+        request.headers.addAll({
+          'Authorization': ?(token == null ? null : 'Bearer $token'),
+          'Accept': 'text/event-stream, application/json',
+          'Content-Type': 'application/json',
+        });
+        request.body = jsonEncode({
+          'content': prompt,
+          'ai_consent_version': ?aiConsentVersion,
+        });
+        // The server answers within 45 seconds; keep-alives arrive every 10.
+        return _http.send(request).timeout(const Duration(seconds: 55));
       }
+
+      final response = await _sendAuthorized(
+        _accessTokenProvider(),
+        send,
+        (response) => response.statusCode,
+      );
       final type = response.headers['content-type'] ?? '';
       if (response.statusCode >= 200 &&
           response.statusCode < 300 &&
@@ -648,20 +649,24 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
         'Create an account to let REVO discuss your personal plan.',
       );
     }
-    final request = http.Request(method, _chatUri(path))
-      ..headers.addAll({
-        'Authorization': 'Bearer $token',
-        'Accept': 'application/json',
-        if (body != null) 'Content-Type': 'application/json',
-      });
-    if (body != null) request.body = jsonEncode(body);
-    final response = await http.Response.fromStream(
-      await _http.send(request).timeout(const Duration(seconds: 20)),
-    );
-    if (response.statusCode == 401) {
-      if (token == _accessTokenProvider()) await signOut();
-      throw const SessionExpiredException();
+    Future<http.Response> send(String? token) async {
+      final request = http.Request(method, _chatUri(path))
+        ..headers.addAll({
+          'Authorization': 'Bearer $token',
+          'Accept': 'application/json',
+          if (body != null) 'Content-Type': 'application/json',
+        });
+      if (body != null) request.body = jsonEncode(body);
+      return http.Response.fromStream(
+        await _http.send(request).timeout(const Duration(seconds: 20)),
+      );
     }
+
+    final response = await _sendAuthorized(
+      token,
+      send,
+      (response) => response.statusCode,
+    );
     Object? json;
     try {
       json = response.body.isEmpty ? null : jsonDecode(response.body);
@@ -752,29 +757,34 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
     final uri = absolute
         ? Uri.parse(path)
         : Uri.parse('${baseUrl.replaceFirst(RegExp(r'/$'), '')}$path');
-    final headers = {
-      if (!anonymous && token != null) 'Authorization': 'Bearer $token',
-      'Accept': 'application/json',
-      if (body != null) 'Content-Type': 'application/json',
-    };
-    final response = await switch (method) {
-      'GET' => _http.get(uri, headers: headers),
-      'POST' => _http.post(uri, headers: headers, body: jsonEncode(body)),
-      'PUT' => _http.put(uri, headers: headers, body: jsonEncode(body)),
-      'DELETE' => _http.delete(
-        uri,
-        headers: headers,
-        body: body == null ? null : jsonEncode(body),
-      ),
-      _ => throw ArgumentError.value(method, 'method'),
-    }.timeout(timeout);
+    Future<http.Response> send(String? token) {
+      final headers = {
+        'Authorization': ?(token == null ? null : 'Bearer $token'),
+        'Accept': 'application/json',
+        if (body != null) 'Content-Type': 'application/json',
+      };
+      return switch (method) {
+        'GET' => _http.get(uri, headers: headers),
+        'POST' => _http.post(uri, headers: headers, body: jsonEncode(body)),
+        'PUT' => _http.put(uri, headers: headers, body: jsonEncode(body)),
+        'DELETE' => _http.delete(
+          uri,
+          headers: headers,
+          body: body == null ? null : jsonEncode(body),
+        ),
+        _ => throw ArgumentError.value(method, 'method'),
+      }.timeout(timeout);
+    }
+
+    final response = await _sendAuthorized(
+      anonymous ? null : token,
+      send,
+      (response) => response.statusCode,
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      if (response.statusCode == 401) {
-        if (!anonymous && token == _accessTokenProvider()) {
-          await signOut();
-        }
-        throw const SessionExpiredException();
-      }
+      // Only a request sent without a token gets here with a 401; a signed-in
+      // request's 401 is settled by _sendAuthorized.
+      if (response.statusCode == 401) throw const SessionExpiredException();
       String message = 'The request could not be completed. Please try again.';
       try {
         final error = (jsonDecode(response.body) as Map)['error'] as Map?;
@@ -786,5 +796,74 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
     }
     if (response.body.isEmpty) return const {};
     return (jsonDecode(response.body) as Map).cast<String, dynamic>();
+  }
+
+  /// Sends a request carrying [token] without letting a stale access token end
+  /// a live session.
+  ///
+  /// A phone that resumes a backgrounded app can still hold an access token
+  /// that expired while it slept, and its first requests race GoTrue's own
+  /// refresh. Signing out on that 401 discarded a refresh token that was still
+  /// good and logged people out of the PWA. So an expired token is refreshed
+  /// before sending, and a 401 is retried once with a refreshed token for the
+  /// same account. The session ends only when GoTrue rejects the refresh token
+  /// or the API refuses the refreshed one too.
+  ///
+  /// Requests without a token are sent once and returned as they are.
+  Future<T> _sendAuthorized<T>(
+    String? token,
+    Future<T> Function(String? token) send,
+    int Function(T response) statusOf,
+  ) async {
+    if (token == null) return send(null);
+    final userId = _supabase?.auth.currentUser?.id;
+    var current = token;
+    final session = _supabase?.auth.currentSession;
+    if (session != null &&
+        session.accessToken == current &&
+        session.isExpired) {
+      current =
+          await _replacementToken(current, userId) ??
+          (throw const SessionExpiredException());
+    }
+    final response = await send(current);
+    if (statusOf(response) != 401) return response;
+    final replacement = await _replacementToken(current, userId);
+    if (replacement != null) {
+      final retried = await send(replacement);
+      if (statusOf(retried) != 401) return retried;
+      current = replacement;
+    }
+    // Sign out only if the refused token is still this device's session; a
+    // sign-in that replaced it while the request was in flight stays.
+    if (current == _accessTokenProvider()) await signOut();
+    throw const SessionExpiredException();
+  }
+
+  /// A newer access token for [userId]'s session once [stale] has expired or
+  /// been refused, refreshing unless GoTrue already has. Null when the refresh
+  /// token was rejected (GoTrue then signs out) or the session now belongs to
+  /// another account, whose token must never carry this request.
+  Future<String?> _replacementToken(String stale, String? userId) async {
+    final auth = _supabase?.auth;
+    if (auth == null || userId == null) return null;
+    String? sameAccountToken() => auth.currentUser?.id == userId
+        ? auth.currentSession?.accessToken
+        : null;
+    final current = sameAccountToken();
+    if (current == null) return null;
+    if (current == stale) {
+      try {
+        // Joins GoTrue's auto-refresh when one is already in flight.
+        await auth.refreshSession();
+      } on AuthRetryableFetchException {
+        // Offline: keep the session and report a connection problem.
+        throw http.ClientException('Could not refresh the session.');
+      } on AuthException {
+        return null;
+      }
+    }
+    final next = sameAccountToken();
+    return next == stale ? null : next;
   }
 }

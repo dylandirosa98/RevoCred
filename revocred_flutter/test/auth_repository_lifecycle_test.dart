@@ -325,6 +325,181 @@ void main() {
       expect(auth.auth.currentSession?.accessToken, 'token-refreshed');
     },
   );
+  group('stale access token on resume', () {
+    // An access token whose JWT has long expired, as a phone holds after a
+    // backgrounded PWA sleeps past the token lifetime.
+    String segment(Object json) =>
+        base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
+    final expired = [
+      segment({'alg': 'HS256', 'typ': 'JWT'}),
+      segment({'sub': 'a', 'exp': 1700000000}),
+      'signature',
+    ].join('.');
+    String bearer(http.BaseRequest request) =>
+        request.headers['Authorization'] ?? '';
+
+    /// Signs user `a` in with [first], then answers refreshes via [refresh].
+    Future<SupabaseClient> signedIn(
+      String first,
+      Future<http.Response> Function() refresh,
+    ) async {
+      final auth = authClient((request) async {
+        if (request.url.path.endsWith('/logout')) return http.Response('', 204);
+        if (request.url.queryParameters['grant_type'] == 'refresh_token') {
+          return refresh();
+        }
+        return jsonResponse({...session('a'), 'access_token': first});
+      });
+      await auth.auth.signInWithPassword(
+        email: 'a@example.test',
+        password: 'password',
+      );
+      return auth;
+    }
+
+    test('an expired token is refreshed before the API sees it', () async {
+      var refreshes = 0;
+      final auth = await signedIn(expired, () async {
+        refreshes++;
+        return jsonResponse({...session('a'), 'access_token': 'token-fresh'});
+      });
+      addTearDown(auth.dispose);
+      final seen = <String>[];
+      final repo = ApiAppRepository(
+        baseUrl: 'https://api.example.test',
+        supabaseClient: auth,
+        httpClient: MockClient((request) async {
+          seen.add(bearer(request));
+          return bearer(request) == 'Bearer $expired'
+              ? http.Response('', 401)
+              : jsonResponse({});
+        }),
+      );
+      await repo.addCard('card');
+      expect(seen, ['Bearer token-fresh']);
+      expect(refreshes, 1);
+      expect(repo.isAuthenticated, isTrue);
+    });
+
+    test('a 401 racing the refresh retries instead of signing out', () async {
+      // The device clock still trusts the token; the API already refuses it.
+      final auth = await signedIn(
+        'token-a',
+        () async => jsonResponse({...session('a'), 'access_token': 'token-a2'}),
+      );
+      addTearDown(auth.dispose);
+      final seen = <String>[];
+      final repo = ApiAppRepository(
+        baseUrl: 'https://api.example.test',
+        supabaseClient: auth,
+        httpClient: MockClient((request) async {
+          seen.add(bearer(request));
+          return bearer(request) == 'Bearer token-a'
+              ? http.Response('', 401)
+              : jsonResponse({});
+        }),
+      );
+      await repo.addCard('card');
+      expect(seen, ['Bearer token-a', 'Bearer token-a2']);
+      expect(auth.auth.currentSession?.accessToken, 'token-a2');
+      expect(repo.isAuthenticated, isTrue);
+    });
+
+    test('a rejected refresh token ends the session', () async {
+      final auth = await signedIn(
+        'token-a',
+        () async => jsonResponse({
+          'code': 'refresh_token_not_found',
+          'msg': 'Invalid Refresh Token: Refresh Token Not Found',
+        }, 400),
+      );
+      addTearDown(auth.dispose);
+      final repo = ApiAppRepository(
+        baseUrl: 'https://api.example.test',
+        supabaseClient: auth,
+        httpClient: MockClient((_) async => http.Response('', 401)),
+      );
+      await expectLater(
+        repo.addCard('card'),
+        throwsA(isA<SessionExpiredException>()),
+      );
+      expect(repo.isAuthenticated, isFalse);
+    });
+
+    test('an unreachable auth server keeps the session', () async {
+      final auth = await signedIn(
+        'token-a',
+        () async => http.Response('', 503),
+      );
+      addTearDown(auth.dispose);
+      final repo = ApiAppRepository(
+        baseUrl: 'https://api.example.test',
+        supabaseClient: auth,
+        httpClient: MockClient((_) async => http.Response('', 401)),
+      );
+      await expectLater(
+        repo.addCard('card'),
+        throwsA(isA<http.ClientException>()),
+      );
+      expect(repo.isAuthenticated, isTrue);
+    });
+
+    test('the API refusing the refreshed token too ends the session', () async {
+      final auth = await signedIn(
+        'token-a',
+        () async => jsonResponse({...session('a'), 'access_token': 'token-a2'}),
+      );
+      addTearDown(auth.dispose);
+      var calls = 0;
+      final repo = ApiAppRepository(
+        baseUrl: 'https://api.example.test',
+        supabaseClient: auth,
+        httpClient: MockClient((_) async {
+          calls++;
+          return http.Response('', 401);
+        }),
+      );
+      await expectLater(
+        repo.addCard('card'),
+        throwsA(isA<SessionExpiredException>()),
+      );
+      expect(calls, 2);
+      expect(repo.isAuthenticated, isFalse);
+    });
+
+    test('a streamed chat reply survives a stale token too', () async {
+      final auth = await signedIn(
+        'token-a',
+        () async => jsonResponse({...session('a'), 'access_token': 'token-a2'}),
+      );
+      addTearDown(auth.dispose);
+      final seen = <String>[];
+      final repo = ApiAppRepository(
+        baseUrl: 'https://api.example.test',
+        supabaseClient: auth,
+        httpClient: MockClient((request) async {
+          seen.add(bearer(request));
+          if (bearer(request) == 'Bearer token-a') {
+            return http.Response('', 401);
+          }
+          return jsonResponse({
+            'data': [
+              {
+                'id': 'm1',
+                'role': 'assistant',
+                'content': 'Hi',
+                'created_at': '2026-01-01T00:00:00Z',
+              },
+            ],
+          });
+        }),
+      );
+      await repo.streamMessage('hello').drain<void>();
+      expect(seen, ['Bearer token-a', 'Bearer token-a2']);
+      expect(repo.isAuthenticated, isTrue);
+    });
+  });
+
   test(
     'confirm-required and privacy-obfuscated duplicate signup match',
     () async {
