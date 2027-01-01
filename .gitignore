@@ -18,3 +18,8 @@ backups/
 
 # Client handoff material (private; not for the public repo)
 references/explore-rewards-handoff-*/
+
+# Client feedback: private texts, screenshots and recordings (this repo is public)
+docs/javed-feedback-*/
+exports/
+revocred-revision-checklist-*.md

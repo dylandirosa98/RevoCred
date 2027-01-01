@@ -18,10 +18,14 @@ func (p *Postgres) SearchReferenceCards(ctx context.Context, query string, limit
 	}
 	tokens := SearchTokens(query)
 	phrase := strings.Join(tokens, " ")
-	// Every token must start a word somewhere in issuer, name or slug, so
-	// "discover miles" and "amex gold" both work while "att" does not match
-	// "Hyatt". Punctuation is ignored on both sides,
-	// which is why "us bank" finds "U.S. Bank" and "att" finds "AT&T".
+	// Every meaningful token must start a word somewhere in issuer, name or
+	// slug, so "discover miles" and "amex gold" both work while "att" does not
+	// match "Hyatt". Punctuation is ignored on both sides, which is why "us
+	// bank" finds "U.S. Bank" and "att" finds "AT&T". Filler words from
+	// marketing names ("the", "card") are not required, so "the platinum card"
+	// still finds the curated card named "Platinum".
+	required := RequiredSearchTokens(tokens)
+	key := SearchProductKey(tokens)
 	rows, err := p.pool.Query(ctx, `
 WITH candidates AS (
     SELECT r.*, regexp_replace(regexp_replace(lower(r.issuer || ' ' || r.name || ' ' || r.slug),
@@ -68,13 +72,17 @@ WHERE NOT EXISTS (
     SELECT 1 FROM unnest($1::text[]) AS token WHERE position(' ' || token IN ' ' || r.haystack) = 0
 )
 ORDER BY (r.plain_name = $2) DESC,
+         -- "amex platinum", "the platinum card" and "capital one venture x"
+         -- name a product the same way its product_key does.
+         ($4 <> '' AND r.product_key = $4) DESC,
          (r.plain_name LIKE $2 || '%') DESC,
+         ($4 <> '' AND r.product_key LIKE $4 || '%') DESC,
          (r.plain_issuer = $2 AND NOT r.partner_card) DESC,
          CASE WHEN r.plain_issuer = $2 THEN r.core_rank ELSE 100 END,
          (position($2 IN r.haystack) > 0) DESC,
          (r.terms_status = 'verified') DESC,
          r.issuer, r.name
-LIMIT $3`, tokens, phrase, limit)
+LIMIT $3`, required, phrase, limit, key)
 	if err != nil {
 		return nil, fmt.Errorf("search reference cards: %w", err)
 	}
@@ -103,6 +111,56 @@ func productKey(name, issuer string) string {
 		expr = "regexp_replace(" + expr + ", " + words + ", ' ', 'g')"
 	}
 	return "trim(" + expr + ")"
+}
+
+// searchFillerWords are generic words in card marketing names. They match
+// when present but never exclude a card, unless the query has nothing else.
+var searchFillerWords = map[string]bool{
+	"the": true, "card": true, "cards": true, "credit": true, "from": true, "rewards": true,
+}
+
+// productKeyIssuers mirrors the issuer names productKey strips in SQL.
+var productKeyIssuers = []string{
+	"amex", "american express", "capital one", "citi", "chase", "discover",
+	"wells fargo", "bank of america", "us bank",
+}
+
+// RequiredSearchTokens drops filler words from tokens, keeping them all when
+// the query is only filler (a search for "card" is still a search).
+func RequiredSearchTokens(tokens []string) []string {
+	required := make([]string, 0, len(tokens))
+	for _, token := range tokens {
+		if !searchFillerWords[token] {
+			required = append(required, token)
+		}
+	}
+	if len(required) == 0 {
+		return tokens
+	}
+	return required
+}
+
+// SearchProductKey reduces normalised search tokens to the same product
+// identity productKey builds for a card: issuer names and filler words
+// removed, so "amex platinum" and "the platinum card" both give "platinum".
+func SearchProductKey(tokens []string) string {
+	phrase := " " + strings.Join(tokens, " ") + " "
+	// Repeat until stable: adjacent matches share a space.
+	for changed := true; changed; {
+		changed = false
+		for _, issuer := range productKeyIssuers {
+			if next := strings.ReplaceAll(phrase, " "+issuer+" ", " "); next != phrase {
+				phrase, changed = next, true
+			}
+		}
+	}
+	words := make([]string, 0, len(tokens))
+	for _, word := range strings.Fields(phrase) {
+		if !searchFillerWords[word] {
+			words = append(words, word)
+		}
+	}
+	return strings.Join(words, " ")
 }
 
 // issuerAliases maps what people type to the issuer names the index stores.

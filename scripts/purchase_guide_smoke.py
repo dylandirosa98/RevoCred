@@ -50,6 +50,9 @@ def main():
             assert current[category]['options'][0]['card_id'] == ids[name] and current[category]['options'][0]['rate'] == rate
             verified.append(f'{category}: {name} at {rate}')
         assert not current['rent']['options']
+        # Category bonuses and catch-all base rates are labeled differently on Home.
+        assert current['dining']['options'][0]['base_rate'] is False
+        assert current['online-shopping']['options'][0]['base_rate'] is True
         assert all(o['card_id'] in {ids['gold'], ids['reserve'], ids['quick']} for c in current.values() for o in c['options'])
         assert guide('?travel_mode=chase-portal')['travel']['options'][0]['rate'] == 8
         assert guide('?travel_mode=flights-direct')['travel']['options'][0]['rate'] == 4
@@ -70,10 +73,17 @@ def main():
             enable_accessibility(page)
             expect(page.get_by_text('Make the next swipe count.', exact=True)).to_be_attached(timeout=30000)
 
+            # Gold earns a category bonus on dining and groceries; elsewhere this
+            # wallet's best card only wins on its base rate.
+            bonus = {'Dining', 'Groceries'}
+
+            def use_now_label(label):
+                return 'Best in your wallet for ' + label if label in bonus else 'Your best option: base rate'
+
             def select_category(label):
                 page.get_by_text(label, exact=True).click()
-                expect(page.get_by_text('Best known for ' + label, exact=True)).to_be_attached()
-                expect(page.get_by_text('Best cards for ' + label, exact=True)).to_have_count(0)
+                expect(page.get_by_text(use_now_label(label), exact=True)).to_be_attached()
+                expect(page.get_by_text('Your cards for ' + label, exact=True)).to_have_count(0)
 
             # The fast path never opens a comparison or booking form.
             for label in ('Dining', 'Groceries', 'Travel', 'Gas', 'Transit', 'Online shopping'):
@@ -85,8 +95,8 @@ def main():
             page.get_by_label('1. Quicksilver', exact=True).scroll_into_view_if_needed()
             page.screenshot(path=str(screenshots / 'online-shopping-wallet-comparison.png'))
             page.mouse.click(8, 8)
-            expect(page.get_by_text('Best known for Online shopping', exact=True)).to_be_attached()
-            page.get_by_text('Best known for Online shopping', exact=True).scroll_into_view_if_needed()
+            expect(page.get_by_text(use_now_label('Online shopping'), exact=True)).to_be_attached()
+            page.get_by_text(use_now_label('Online shopping'), exact=True).scroll_into_view_if_needed()
             page.screenshot(path=str(screenshots / 'online-shopping-home.png'))
             select_category('Groceries')
             page.get_by_role('button', name='Compare & options', exact=True).click()

@@ -1,0 +1,127 @@
+package store
+
+import (
+	"context"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// Migration 39 gives Venture X, The Platinum Card and Bilt Blue their own
+// cell phone protection line without changing anything that is scored, and
+// keeps each card's official Apply link live on the new catalog version.
+func TestCellPhoneProtectionCatalogVersions(t *testing.T) {
+	url := os.Getenv("REVOCRED_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("run make database-test for disposable PostgreSQL tests")
+	}
+	if !strings.Contains(url, "@127.0.0.1:") || !strings.Contains(url, "/revocred_test?") {
+		t.Fatal("integration tests require disposable loopback revocred_test database")
+	}
+	ctx := context.Background()
+	admin, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+
+	cards, err := NewPostgres(admin).ListCatalog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"venture-x":     "up to 2 claims and $1,600 per 12 months",
+		"amex-platinum": "up to 2 approved claims per 12 months",
+		"bilt-blue":     "$1,000 per 12 months",
+	}
+	seen := map[string]bool{}
+	for _, card := range cards {
+		var protection []string
+		for _, benefit := range card.Benefits {
+			if strings.Contains(strings.ToLower(benefit), "cell phone protection") {
+				protection = append(protection, benefit)
+			}
+		}
+		detail, listed := want[card.Slug]
+		if !listed {
+			continue
+		}
+		seen[card.Slug] = true
+		if card.DatasetVersion != "conservative-2026-12-19-v1" {
+			t.Errorf("%s dataset=%s", card.Slug, card.DatasetVersion)
+		}
+		if len(protection) != 1 || !strings.HasPrefix(protection[0], "Cell phone protection (insurance, not a credit): up to $800 per claim") ||
+			!strings.Contains(protection[0], "$50 deductible") || !strings.Contains(protection[0], detail) {
+			t.Errorf("%s protection lines=%q", card.Slug, protection)
+		}
+		if last := card.Benefits[len(card.Benefits)-1]; !strings.HasPrefix(last, "Verify current terms") {
+			t.Errorf("%s last benefit=%q", card.Slug, last)
+		}
+		if card.AnnualBenefitValue != 0 || card.FirstYearBonusCents != 0 {
+			t.Errorf("%s protection gained modeled value: %d/%d", card.Slug, card.AnnualBenefitValue, card.FirstYearBonusCents)
+		}
+		if !strings.Contains(card.SourceDisclaimer, "2026-12-19") {
+			t.Errorf("%s source disclaimer lacks verification date", card.Slug)
+		}
+	}
+	if len(seen) != len(want) {
+		t.Fatalf("cards with new versions=%v", seen)
+	}
+
+	// Everything except benefits, summary and source matches the superseded
+	// version, so recommendations and scores cannot move.
+	rows, err := admin.Query(ctx, `
+SELECT c.slug, n.annual_fee_cents = p.annual_fee_cents AND n.reward_rates = p.reward_rates
+       AND n.transferable_points = p.transferable_points AND n.travel_scope = p.travel_scope
+       AND n.minimum_credit_tier = p.minimum_credit_tier AND n.rewards_type = p.rewards_type
+       AND n.best_use = p.best_use
+       AND n.first_year_bonus_estimate_cents = p.first_year_bonus_estimate_cents
+       AND n.annual_benefit_estimate_cents = p.annual_benefit_estimate_cents,
+       jsonb_array_length(n.benefits) - jsonb_array_length(p.benefits),
+       (SELECT count(*) FROM revocred.affiliate_offers o
+        WHERE o.catalog_version_id = n.id AND o.kind = 'official'
+          AND o.reviewed_by LIKE 'Republished for cell phone protection%')
+FROM revocred.card_catalog_versions n
+JOIN revocred.catalog_cards c ON c.id = n.catalog_card_id
+JOIN LATERAL (
+    SELECT * FROM revocred.card_catalog_versions p
+    WHERE p.catalog_card_id = n.catalog_card_id AND p.id <> n.id
+    ORDER BY p.created_at DESC, p.id DESC LIMIT 1
+) p ON true
+WHERE n.dataset_version = 'conservative-2026-12-19-v1'
+ORDER BY c.slug`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	got := map[string][2]int64{}
+	for rows.Next() {
+		var slug string
+		var same bool
+		var added, liveOffers int64
+		if err := rows.Scan(&slug, &same, &added, &liveOffers); err != nil {
+			t.Fatal(err)
+		}
+		if !same {
+			t.Errorf("%s scored terms changed", slug)
+		}
+		got[slug] = [2]int64{added, liveOffers}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	// Venture X's combined Global Entry line is split, not duplicated, so each
+	// card gains exactly one line. The republished Apply link is pinned to the
+	// new version (the integration test checks all 17 links are live; it may
+	// retire them afterwards, so approval is not asserted here).
+	for slug, counts := range got {
+		if counts[0] != 1 || counts[1] != 1 {
+			t.Errorf("%s added %d benefit lines, %d republished offers", slug, counts[0], counts[1])
+		}
+	}
+	if len(got) != len(want) {
+		t.Fatalf("versions=%v", got)
+	}
+}

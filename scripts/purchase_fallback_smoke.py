@@ -78,7 +78,7 @@ def main():
                 page.get_by_text('More categories', exact=True).click()
                 page.get_by_text('Rent', exact=True).click()
                 expect(page.get_by_text('Base-rate option for Rent', exact=True)).to_be_attached()
-                expect(page.get_by_text('Best cards for Rent', exact=True)).to_have_count(0)
+                expect(page.get_by_text('Your cards for Rent', exact=True)).to_have_count(0)
                 expect(page.get_by_text('No supported earning rule', exact=False)).to_have_count(0)
 
             page.goto(fresh_url)

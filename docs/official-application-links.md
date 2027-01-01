@@ -36,6 +36,32 @@ Savor and Bilt Blue) on each card's newest catalog version, valid until
 future migration that publishes a new catalog version for a card must
 republish that card's offer in the same release.
 
+**2026-12-19 cell phone protection (migration 39).** Venture X, The Platinum
+Card and Bilt Blue get a new catalog version (`conservative-2026-12-19-v1`)
+that adds a cell phone protection line, so the migration also retires each
+card's 2026-12-06 offer and republishes the same link on the new version
+(same window, ends 2027-03-06). Scoring inputs are copied unchanged. Terms
+checked on 2026-12-19:
+
+- Venture X: product page ("reimbursed up to $800") and the Visa Infinite
+  Guide to Benefits it links to
+  (`ecm.capitalone.com/WCM/card/benefits-guide/visa-benefits-guides/visa-infinite-english.pdf`):
+  $800 per claim, 2 claims and $1,600 per 12 months, $50 deductible, bill paid
+  with the card.
+- Platinum: product page and the Amex Cell Phone Protection Guide to Benefits
+  (`americanexpress.com/.../CPP_GTB_3f1bed_a11y.pdf`): $800 per claim, $50
+  deductible, 2 approved claims per 12 months, prior month's wireless bill paid
+  with the card.
+- Bilt Blue: product page and the Blue Card Guide to Benefits
+  (`bilt.com/terms/blue-card-guide-to-benefits`): $800 per claim, $1,000 and 2
+  claims per 12 months, $50 deductible.
+- Not listed on the official page or current guide, so no row was added:
+  Freedom Flex (Chase guide in effect 09/20/2026 has no cell phone
+  protection), Sapphire Preferred, Sapphire Reserve, Amex Gold (not an
+  eligible account in the Amex guide), Strata Premier, Strata Elite, Savor.
+  The Citi and Capital One Savor guides are not linked from their product
+  pages; confirm with the issuer if this comes up again.
+
 When an affiliate partner is approved, revoke the card's official offer and
 publish the partner link with `"kind": "affiliate"`; the disclosure switches
 automatically. See [affiliate operations](affiliate-operations.md).

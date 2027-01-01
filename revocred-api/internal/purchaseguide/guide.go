@@ -29,6 +29,9 @@ type Option struct {
 	Source             string   `json:"source"`
 	SourceURL          string   `json:"source_url,omitempty"`
 	LastVerified       string   `json:"last_verified,omitempty"`
+	// BaseRate marks a card's catch-all rate: no category rule for this
+	// purchase applied. Clients label it as a base rate, not a category pick.
+	BaseRate bool `json:"base_rate"`
 }
 type Category struct {
 	ID              string   `json:"id"`
@@ -121,7 +124,7 @@ func Build(wallet []domain.WalletCard, settings Settings) []Category {
 				g.addUnknown(*card, "base earning rate unknown")
 				continue
 			}
-			option := Option{CardID: card.ID, CardName: card.Name, Rate: rate, EarnLabel: fmt.Sprintf("%g%s %s", rate, unit, currency), Reason: "Base earning rate for a purchase without a matching category bonus.", Conditions: []string{}, Source: source, SourceURL: url, LastVerified: date}
+			option := Option{CardID: card.ID, CardName: card.Name, Rate: rate, EarnLabel: fmt.Sprintf("%g%s %s", rate, unit, currency), Reason: "Base earning rate for a purchase without a matching category bonus.", Conditions: []string{}, Source: source, SourceURL: url, LastVerified: date, BaseRate: !explicitOnly}
 			option, conditional, applicable := applyRules(*card, cat[0], settings, option)
 			if explicitOnly && applicable && cat[0] != "rent" {
 				option.Reason = "Supplied earning rule for this category; no missing catch-all rate was assumed."
