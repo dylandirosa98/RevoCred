@@ -12,6 +12,7 @@ class PurchaseOption {
     this.source = '',
     this.sourceUrl = '',
     this.lastVerified = '',
+    this.isBaseRate = false,
   });
   factory PurchaseOption.fromJson(Map<String, dynamic> j) => PurchaseOption(
     cardId: (j['card_id'] ?? '').toString(),
@@ -24,6 +25,7 @@ class PurchaseOption {
     source: (j['source'] ?? '').toString(),
     sourceUrl: (j['source_url'] ?? '').toString(),
     lastVerified: (j['last_verified'] ?? '').toString(),
+    isBaseRate: j['base_rate'] == true,
   );
   final String cardId,
       cardName,
@@ -36,6 +38,9 @@ class PurchaseOption {
   final double? cashEquivalentRate;
   double get comparisonRate => cashEquivalentRate ?? rate;
   final List<String> conditions;
+
+  /// The card's catch-all rate: no category rule applied to this purchase.
+  final bool isBaseRate;
 }
 
 class PurchaseCategory {

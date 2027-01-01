@@ -148,7 +148,11 @@ void main() {
     appRouter.go('/home');
     await tester.pumpAndSettle();
     expect(
-      find.text('Review Freedom Flex', skipOffstage: false),
+      find.textContaining(
+        'Next: Freedom Flex',
+        findRichText: true,
+        skipOffstage: false,
+      ),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);

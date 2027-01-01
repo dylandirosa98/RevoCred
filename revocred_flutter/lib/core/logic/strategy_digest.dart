@@ -55,18 +55,17 @@ String strategyCreditStage(AppData data) {
   return StrategyPlan.isBeginnerTier(tier) ? 'Beginner' : 'Established credit';
 }
 
-/// Annual fees across the ladder. The questionnaire no longer asks for a fee
-/// comfort level; the ladder decides the cards.
-String strategyFeePreference(AppData data) =>
-    switch (data.strategyPlan?.feeLevel) {
-      'None' => 'No annual fee cards',
-      'Moderate' => 'Includes a moderate annual-fee card',
-      'Premium' => 'Includes a premium annual-fee card',
-      _ => 'Check each card\'s annual fee',
-    };
+/// Whether the report should show a travel focus at all. Cash-back ladders
+/// never asked the flights / hotels / both follow-up.
+bool strategyShowsTravelFocus(AppData data) {
+  final plan = data.strategyPlan;
+  if (plan != null) return plan.goal != 'Cash back';
+  return data.questionnaireAnswers?.rewardsGoal != 'cash_back';
+}
 
-/// The member's own travel answer, not the strategy's travel profile, so the
-/// summary repeats what they told us.
+/// The member's own flights / hotels / both answer, not the strategy's travel
+/// profile, so the summary repeats what they told us. The questionnaire no
+/// longer asks domestic vs international, so that legacy answer is never shown.
 String strategyTravelFocus(AppData data) {
   final answers = data.questionnaireAnswers;
   final focus = answers?.travelFocus.isNotEmpty == true
@@ -438,7 +437,7 @@ StrategyDigest strategyDigest(AppData data) {
       questionnaireName.isNotEmpty ? questionnaireName : data.profile.name,
     ),
     goal:
-        '${plan?.goal ?? 'Rewards'} • ${strategyCreditStage(data)} • ${strategyTravelFocus(data)}',
+        '${plan?.goal ?? 'Rewards'} • ${strategyCreditStage(data)}${strategyShowsTravelFocus(data) ? ' • ${strategyTravelFocus(data)}' : ''}',
     currentCards: data.wallet
         .map(
           (card) => card.termsUnknown

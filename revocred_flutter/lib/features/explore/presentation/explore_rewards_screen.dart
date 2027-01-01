@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,18 +9,76 @@ import '../../../core/logic/friendly_error.dart';
 import '../../../core/models/explore_rewards.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
+import 'explore_rewards_entry.dart';
 
 final exploreRewardsProvider = FutureProvider.autoDispose<ExploreRewards>(
   (ref) => ref.watch(appRepositoryProvider).loadExploreRewards(),
 );
 
-/// Shows what the member's own points could unlock, using illustrative flight
-/// and hotel examples. Nothing here selects or ranks cards.
+/// The client's simulator mockup uses a bolder violet, a white page and plain
+/// grey result cards. Scoped here so the rest of the app keeps its palette.
+/// On this screen `subtle` is the lavender fill and `raised` the grey one.
+ThemeData _simulatorTheme(ThemeData base) {
+  final dark = base.brightness == Brightness.dark;
+  final app = base.extension<ProductTheme>()!;
+  final product = dark
+      ? app.copyWith(
+          action: const Color(0xFFA476FF),
+          subtle: const Color(0xFF2B2042),
+          raised: const Color(0xFF211E29),
+        )
+      : app.copyWith(
+          canvas: Colors.white,
+          action: const Color(0xFF6F35DB),
+          subtle: const Color(0xFFF3EDFF),
+          raised: const Color(0xFFF4F4F7),
+          border: const Color(0xFFE4E4EB),
+        );
+  return base.copyWith(
+    extensions: [product],
+    colorScheme: base.colorScheme.copyWith(primary: product.action),
+    // Unstyled text is body copy in muted grey elsewhere; here it is the
+    // mockup's near-black titles, airport codes and prices.
+    textTheme: base.textTheme.copyWith(
+      bodyMedium: base.textTheme.bodyMedium?.copyWith(color: product.ink),
+    ),
+    scaffoldBackgroundColor: product.canvas,
+    appBarTheme: base.appBarTheme.copyWith(
+      backgroundColor: product.canvas,
+      surfaceTintColor: Colors.transparent,
+      shape: Border(bottom: BorderSide(color: product.border)),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: product.action),
+    ),
+    sliderTheme: base.sliderTheme.copyWith(
+      activeTrackColor: product.action,
+      inactiveTrackColor: product.border,
+      activeTickMarkColor: Colors.transparent,
+      inactiveTickMarkColor: Colors.transparent,
+      thumbColor: Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      thumbShape: const RoundSliderThumbShape(elevation: 3),
+      overlayColor: product.action.withValues(alpha: .12),
+      valueIndicatorColor: product.action,
+    ),
+  );
+}
+
+/// The Points Simulator: what the member's own cards earn in a year, then
+/// illustrative flight and hotel examples of where those points can go.
+/// Laid out after the client's simulator handoff. Nothing here selects or
+/// ranks cards.
 class ExploreRewardsScreen extends ConsumerWidget {
   const ExploreRewardsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) => Theme(
+    data: _simulatorTheme(Theme.of(context)),
+    child: Builder(builder: (context) => _screen(context, ref)),
+  );
+
+  Widget _screen(BuildContext context, WidgetRef ref) {
     final state = ref.watch(appControllerProvider);
     final data = state.data;
     final rewards = ref.watch(exploreRewardsProvider);
@@ -35,11 +95,11 @@ class ExploreRewardsScreen extends ConsumerWidget {
         leading: !canPop && router != null
             ? BackButton(onPressed: () => router.go('/home'))
             : null,
-        title: const Text('Explore Rewards'),
+        title: const _Wordmark(),
         actions: [
           IconButton(
             key: const ValueKey('explore-help'),
-            tooltip: 'How this works',
+            tooltip: 'How the $pointsSimulatorTitle works',
             icon: const Icon(Icons.help_outline),
             onPressed: () => showExploreRewardsHelp(context),
           ),
@@ -117,7 +177,7 @@ Future<void> showExploreRewardsHelp(BuildContext context) {
                   children: [
                     Expanded(
                       child: Text(
-                        'How Explore Rewards works',
+                        'How $pointsSimulatorTitle works',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
@@ -142,7 +202,7 @@ Future<void> showExploreRewardsHelp(BuildContext context) {
                 point(
                   Icons.trending_up,
                   'Travel can be worth more',
-                  'Booking flights or hotels with points often gets more than 1¢ per point. “Each point is worth” shows how much this example gets.',
+                  'Booking flights or hotels with points often gets more than 1¢ per point. “Redemption value” shows how much each point gets in this example.',
                 ),
                 point(
                   Icons.check_circle_outline,
@@ -178,6 +238,10 @@ class _ExploreBodyState extends State<_ExploreBody> {
   static const _spendStep = 250;
   static const _minSpend = 250;
 
+  /// The handoff opens on Europe, San Francisco → Paris and Park Hyatt Paris.
+  static const _startRegion = 'Europe';
+  static const _startDestination = 'CDG';
+
   late int spend;
 
   /// Null means "use the starting wallet's average rate".
@@ -185,7 +249,7 @@ class _ExploreBodyState extends State<_ExploreBody> {
   var tab = _Tab.flights;
   late String region;
   late String airport;
-  String? destination;
+  String? destination = _startDestination;
   String? hotel;
 
   WalletEarning get wallet => widget.wallet;
@@ -219,10 +283,10 @@ class _ExploreBodyState extends State<_ExploreBody> {
     EarningSource.example => 'a typical card',
   };
 
-  String get _walletChipLabel => switch (wallet.source) {
-    EarningSource.wallet => 'My cards',
-    EarningSource.sample => 'Sample wallet',
-    EarningSource.example => 'Typical',
+  String get _walletRateLabel => switch (wallet.source) {
+    EarningSource.wallet => 'your cards',
+    EarningSource.sample => 'sample wallet',
+    EarningSource.example => 'typical',
   };
 
   ExploreRegion get activeRegion =>
@@ -234,7 +298,7 @@ class _ExploreBodyState extends State<_ExploreBody> {
     spend = _startSpend;
     region = rewards.regions
         .firstWhere(
-          (r) => r.name == 'Europe',
+          (r) => r.name == _startRegion,
           orElse: () => rewards.regions.first,
         )
         .name;
@@ -250,89 +314,114 @@ class _ExploreBodyState extends State<_ExploreBody> {
   Widget build(BuildContext context) {
     final product = context.product;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final textTheme = Theme.of(context).textTheme;
     return SingleChildScrollView(
       key: const ValueKey('explore-rewards'),
-      padding: EdgeInsets.fromLTRB(18, 8, 18, 32 + safeBottom),
+      padding: EdgeInsets.fromLTRB(18, 18, 18, 32 + safeBottom),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
+          constraints: const BoxConstraints(maxWidth: 640),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _Eyebrow(
+                cash
+                    ? 'YOUR CASH BACK. MORE POSSIBILITIES.'
+                    : 'YOUR POINTS. MORE POSSIBILITIES.',
+                color: product.action,
+              ),
+              const SizedBox(height: 7),
+              Semantics(
+                header: true,
+                child: const Text(
+                  pointsSimulatorTitle,
+                  style: TextStyle(
+                    fontSize: 27,
+                    height: 1.25,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.7,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 7),
               Text(
-                !wallet.personalized
-                    ? 'See how many points cards can earn in a year, then what those points could book.'
-                    : cash
-                    ? 'See how much cash back your cards earn in a year, and the trips it could pay for.'
-                    : 'See how many points your cards earn in a year, then what those points could book.',
-                style: TextStyle(color: product.muted, fontSize: 15),
+                pointsSimulatorSubheading,
+                key: const ValueKey('explore-subheading'),
+                style: TextStyle(
+                  color: product.muted,
+                  fontSize: 15,
+                  height: 1.45,
+                ),
               ),
               const SizedBox(height: 18),
-              _StepTitle(
-                number: 1,
-                title: cash ? 'Your yearly cash back' : 'Your yearly points',
-              ),
-              const SizedBox(height: 10),
               _simulator(context),
-              const SizedBox(height: 26),
-              const _StepTitle(number: 2, title: 'Pick a trip'),
-              const SizedBox(height: 10),
-              SegmentedButton<_Tab>(
-                key: const ValueKey('explore-tab'),
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
-                    value: _Tab.flights,
-                    label: Text('Flights'),
-                    icon: Icon(Icons.flight_takeoff),
-                  ),
-                  ButtonSegment(
-                    value: _Tab.hotels,
-                    label: Text('Hotels'),
-                    icon: Icon(Icons.hotel_outlined),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  _Sparkle(color: product.action, size: 11, filled: true),
+                  const SizedBox(width: 9),
+                  const Expanded(
+                    child: Text(
+                      'This is why your credit card strategy matters.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
-                selected: {tab},
-                onSelectionChanged: (value) =>
-                    setState(() => tab = value.first),
+              ),
+              Divider(height: 34, color: product.border),
+              Text(
+                cash
+                    ? 'Explore What Your Cash Back Can Unlock'
+                    : 'Explore What Your Points Can Unlock',
+                style: textTheme.titleLarge,
+              ),
+              const SizedBox(height: 7),
+              Text(
+                'Now see how rewards can translate into flights and hotel stays around the world.',
+                style: TextStyle(color: product.muted, fontSize: 14),
+              ),
+              const SizedBox(height: 16),
+              _SegmentedTrack<_Tab>(
+                key: const ValueKey('explore-tab'),
+                label: 'Reward type',
+                selected: tab,
+                options: const [
+                  (_Tab.flights, 'Flights'),
+                  (_Tab.hotels, 'Hotels'),
+                ],
+                keyFor: (value) => 'explore-tab-${value.name}',
+                onSelected: (value) => setState(() => tab = value),
               ),
               if (tab == _Tab.flights) ...[
-                const SizedBox(height: 16),
-                _label(context, 'Flying from'),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final item in rewards.airports)
-                      ChoiceChip(
-                        key: ValueKey('explore-airport-${item.code}'),
-                        label: Text('${item.city} (${item.code})'),
-                        selected: airport == item.code,
-                        onSelected: (_) => setState(() => airport = item.code),
-                      ),
+                const SizedBox(height: 18),
+                _SectionHeader(title: 'Choose your departure airport'),
+                const SizedBox(height: 11),
+                _SegmentedTrack<String>(
+                  label: 'Departure airport',
+                  selected: airport,
+                  options: [
+                    for (final item in rewards.airports) (item.code, item.code),
                   ],
+                  keyFor: (code) => 'explore-airport-$code',
+                  onSelected: (code) => setState(() => airport = code),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  rewards.airports.firstWhere((a) => a.code == airport).city,
+                  style: TextStyle(color: product.muted, fontSize: 12),
                 ),
               ],
-              const SizedBox(height: 16),
-              _label(context, 'Region'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final item in rewards.regions)
-                    ChoiceChip(
-                      key: ValueKey('explore-region-${item.name}'),
-                      label: Text(item.name),
-                      selected: region == item.name,
-                      onSelected: (_) => setState(() {
-                        region = item.name;
-                        destination = null;
-                        hotel = null;
-                      }),
-                    ),
-                ],
+              const SizedBox(height: 18),
+              _SectionHeader(
+                title: 'Explore by Region',
+                trailing: '${rewards.regions.length} regions',
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 11),
+              _regionGrid(context),
+              const SizedBox(height: 18),
               if (tab == _Tab.flights)
                 ..._flights(context)
               else
@@ -357,69 +446,70 @@ class _ExploreBodyState extends State<_ExploreBody> {
       EarningSource.example =>
         'Example numbers. Add your spending and cards to see your own.',
     };
+    final rateText = fixedMultiplier != null
+        ? (cash ? '$fixedMultiplier%' : '${fixedMultiplier}x')
+        : '${_rate(wallet.multiplier)}${cash ? '%' : 'x'} · $_walletRateLabel';
+    // Few cash-back wallets average more than 3% across all spending.
+    final rates = cash ? const [1, 2, 3] : const [1, 2, 3, 4, 5];
+    final valueStyle = TextStyle(
+      fontWeight: FontWeight.w800,
+      fontSize: 15,
+      color: product.ink,
+    );
     return _Panel(
       key: const ValueKey('explore-simulator'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            children: [
+              Icon(Icons.drag_indicator, color: product.action, size: 20),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  cash ? 'Simulate your cash back' : 'Simulate your points',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
           Text(
             basis,
             key: const ValueKey('explore-basis'),
-            style: TextStyle(color: product.muted, fontSize: 13, height: 1.35),
+            style: TextStyle(color: product.muted, fontSize: 12, height: 1.35),
           ),
-          const SizedBox(height: 14),
-          _Metric(
-            label: cash ? 'Cash back a year' : 'Points a year',
-            value: cash
-                ? _money((annualPoints / 100).round())
-                : _count(annualPoints),
-            valueKey: const ValueKey('explore-annual-points'),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            key: const ValueKey('explore-value-range'),
-            cash
-                ? 'Cash back is worth its face value toward any trip.'
-                : 'Worth about ${_money(annualPoints * .01)} at 1¢ each, and often more when booked as travel.',
-            style: TextStyle(
-              color: product.action,
-              fontWeight: FontWeight.w700,
+          if (isStartingView)
+            const SizedBox(height: 16)
+          else
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('explore-reset-wallet'),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                onPressed: _reset,
+                icon: const Icon(Icons.restart_alt, size: 18),
+                label: Text(
+                  wallet.personalized ? 'Back to my numbers' : 'Reset',
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            cash
-                ? '${_money((annualPoints / 1200).round())} a month · Estimated from your spending; actual cash back depends on each card\'s terms.'
-                : '${_count(monthlyPoints)} points a month · ${rewards.estimateDisclaimer}',
-            style: TextStyle(color: product.muted, fontSize: 12),
-          ),
-          const Divider(height: 28),
           Row(
             children: [
               Expanded(
                 child: Text(
-                  'Try different numbers',
-                  style: Theme.of(context).textTheme.titleSmall,
+                  'Monthly card spending',
+                  style: TextStyle(color: product.muted, fontSize: 13),
                 ),
               ),
-              if (!isStartingView)
-                TextButton.icon(
-                  key: const ValueKey('explore-reset-wallet'),
-                  onPressed: _reset,
-                  icon: const Icon(Icons.restart_alt, size: 18),
-                  label: Text(
-                    wallet.personalized ? 'Back to my numbers' : 'Reset',
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              const Expanded(child: Text('Monthly card spending')),
               Text(
                 _money(spend == _startSpend ? wallet.monthlySpend : spend),
-                style: const TextStyle(fontWeight: FontWeight.w800),
+                style: valueStyle,
               ),
             ],
           ),
@@ -436,42 +526,187 @@ class _ExploreBodyState extends State<_ExploreBody> {
                 '${_money(value.round() == _startSpend ? wallet.monthlySpend : value.round())} a month',
             onChanged: (value) => setState(() => spend = value.round()),
           ),
-          Text(
-            cash ? 'Cash back per \$1 (average)' : 'Points per \$1 (average)',
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          Row(
             children: [
-              ChoiceChip(
-                key: const ValueKey('explore-mult-wallet'),
-                label: Text(
-                  '$_walletChipLabel · ${_rate(wallet.multiplier)}${cash ? '%' : 'x'}',
+              Expanded(
+                child: Text(
+                  cash
+                      ? 'Average cash back rate'
+                      : 'Average rewards multiplier',
+                  style: TextStyle(color: product.muted, fontSize: 13),
                 ),
-                selected: fixedMultiplier == null,
-                onSelected: (_) => setState(() => fixedMultiplier = null),
               ),
-              // Few wallets average more than 3x across all spending.
-              for (final value in const [1, 2, 3])
-                ChoiceChip(
-                  key: ValueKey('explore-mult-$value'),
-                  label: Text(cash ? '$value%' : '${value}x'),
-                  selected: fixedMultiplier == value,
-                  onSelected: (_) => setState(() => fixedMultiplier = value),
-                ),
+              Text(
+                rateText,
+                key: const ValueKey('explore-rate'),
+                style: valueStyle,
+              ),
             ],
+          ),
+          const SizedBox(height: 10),
+          Semantics(
+            container: true,
+            label: cash
+                ? 'Average cash back rate'
+                : 'Average rewards multiplier',
+            child: Row(
+              children: [
+                for (final (index, value) in rates.indexed) ...[
+                  if (index > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: _Pill(
+                      key: ValueKey('explore-mult-$value'),
+                      label: cash ? '$value%' : '${value}x',
+                      selected: fixedMultiplier == value,
+                      onTap: () => setState(() => fixedMultiplier = value),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            key: const ValueKey('explore-estimate'),
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              color: product.subtle,
+              borderRadius: BorderRadius.circular(product.radius),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Eyebrow(
+                  cash ? 'YOUR ESTIMATED CASH BACK' : 'YOUR ESTIMATED REWARDS',
+                  color: product.muted,
+                ),
+                const SizedBox(height: 12),
+                _Metric(
+                  label: cash ? 'Annual cash back' : 'Annual points',
+                  value: cash
+                      ? _money((annualPoints / 100).round())
+                      : _count(annualPoints),
+                  valueKey: const ValueKey('explore-annual-points'),
+                ),
+                if (!cash) ...[
+                  Divider(height: 26, color: product.border),
+                  _Metric(
+                    label: 'Potential annual points value',
+                    value:
+                        '${_money((annualPoints * .01).round())}–${_money((annualPoints * .03).round())}+',
+                    valueKey: const ValueKey('explore-value-range'),
+                    color: product.action,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    rewards.estimateDisclaimer,
+                    style: TextStyle(
+                      color: product.muted,
+                      fontSize: 12,
+                      height: 1.45,
+                    ),
+                  ),
+                ] else ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Estimated from your spending; actual cash back depends on each card\'s terms. Cash back is worth its face value toward any trip.',
+                    style: TextStyle(
+                      color: product.muted,
+                      fontSize: 12,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+                Divider(height: 26, color: product.border),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        cash ? 'Monthly cash back' : 'Monthly points earned',
+                        style: TextStyle(color: product.muted, fontSize: 13),
+                      ),
+                    ),
+                    Text(
+                      cash
+                          ? _money((annualPoints / 1200).round())
+                          : _count(monthlyPoints),
+                      key: const ValueKey('explore-monthly-points'),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
+  Widget _regionGrid(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      const gap = 9.0;
+      final columns = constraints.maxWidth >= 520 ? 3 : 2;
+      final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final item in rewards.regions)
+            SizedBox(
+              width: width,
+              child: _ChoiceTile(
+                key: ValueKey('explore-region-${item.name}'),
+                selected: region == item.name,
+                padding: const EdgeInsets.all(13),
+                onTap: () => setState(() {
+                  region = item.name;
+                  destination = null;
+                  hotel = null;
+                }),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 40),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        item.name,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        tab == _Tab.flights
+                            ? _plural(
+                                rewards.destinations(item, airport).length,
+                                'destination',
+                              )
+                            : _plural(item.hotels.length, 'hotel'),
+                        style: TextStyle(
+                          color: context.product.muted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
   List<Widget> _flights(BuildContext context) {
     final product = context.product;
     final options = rewards.destinations(activeRegion, airport);
     if (options.isEmpty) {
       return [
+        _SectionHeader(title: region),
+        const SizedBox(height: 11),
         Text(
           'No examples from $airport in this region yet.',
           style: TextStyle(color: product.muted),
@@ -485,58 +720,106 @@ class _ExploreBodyState extends State<_ExploreBody> {
     final fare = rewards.fare(airport, selected.code)!;
     final origin = rewards.airports.firstWhere((a) => a.code == airport);
     return [
-      _label(context, 'Destination'),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final item in options)
-            ChoiceChip(
-              key: ValueKey('explore-destination-${item.code}'),
-              label: Text(item.name),
-              selected: item.code == selected.code,
-              onSelected: (_) => setState(() => destination = item.code),
-            ),
-        ],
-      ),
-      const SizedBox(height: 16),
+      _SectionHeader(title: region, trailing: 'Select destination'),
+      const SizedBox(height: 11),
+      for (final item in options) ...[
+        _ChoiceTile(
+          key: ValueKey('explore-destination-${item.code}'),
+          selected: item.code == selected.code,
+          onTap: () => setState(() => destination = item.code),
+          child: Row(
+            children: [
+              _Sparkle(color: product.muted, size: 12),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(item.name, style: const TextStyle(fontSize: 13)),
+              ),
+              Text(
+                item.code,
+                style: TextStyle(color: product.muted, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+      const SizedBox(height: 8),
       _Panel(
         key: const ValueKey('explore-flight-result'),
+        filled: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const _ResultHeader(title: 'ONE-WAY FLIGHT EXAMPLE'),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Row(
               children: [
-                _Endpoint(code: airport, caption: origin.city),
+                _Endpoint(code: airport, caption: 'Departure'),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Row(
+                  child: Column(
                     children: [
-                      Expanded(child: Divider(color: product.border)),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Icon(Icons.flight, color: product.action),
+                      Row(
+                        children: [
+                          Expanded(child: Divider(color: product.border)),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            // The glyph points up; fly it toward arrival.
+                            child: Transform.rotate(
+                              angle: math.pi / 2,
+                              child: Icon(
+                                Icons.flight,
+                                key: const ValueKey('explore-plane'),
+                                size: 26,
+                                color: product.action,
+                              ),
+                            ),
+                          ),
+                          Expanded(child: Divider(color: product.border)),
+                        ],
                       ),
-                      Expanded(child: Divider(color: product.border)),
+                      Text(
+                        'ONE WAY',
+                        style: TextStyle(
+                          color: product.muted,
+                          fontSize: 10,
+                          letterSpacing: .4,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                _Endpoint(
-                  code: selected.code,
-                  caption: selected.name.split(',').first,
-                  end: true,
+                const SizedBox(width: 10),
+                _Endpoint(code: selected.code, caption: 'Arrival', end: true),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${origin.city} → ${selected.name}',
+              key: const ValueKey('explore-route'),
+              style: TextStyle(color: product.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            // Label left, airline right; stacks when large text won't fit.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 10,
+              runSpacing: 2,
+              children: [
+                Text(
+                  'Airline / rewards program',
+                  style: TextStyle(color: product.muted, fontSize: 13),
+                ),
+                Text(
+                  fare.airline,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Text(
-              cash
-                  ? 'Example ${fare.airline} fare'
-                  : 'Booked through ${fare.airline}’s rewards program',
-              style: TextStyle(color: product.muted, fontSize: 13),
-            ),
-            const Divider(height: 24),
+            Divider(height: 26, color: product.border),
             if (cash) ...[
               _CashPrice(cash: fare.cash),
               _Affordability(
@@ -554,7 +837,7 @@ class _ExploreBodyState extends State<_ExploreBody> {
               _Comparison(
                 cashLabel: 'Pay cash',
                 cash: fare.cash,
-                pointsLabel: 'Or use points',
+                pointsLabel: 'Use points',
                 points: fare.points,
                 fees: fare.fees,
               ),
@@ -581,36 +864,61 @@ class _ExploreBodyState extends State<_ExploreBody> {
       orElse: () => options.first,
     );
     return [
-      _label(context, 'Hotel'),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final item in options)
-            ChoiceChip(
-              key: ValueKey('explore-hotel-${item.name}'),
-              label: Text(item.name),
-              selected: item.name == selected.name,
-              onSelected: (_) => setState(() => hotel = item.name),
-            ),
-        ],
-      ),
-      const SizedBox(height: 16),
+      _SectionHeader(title: region, trailing: 'Select hotel'),
+      const SizedBox(height: 11),
+      for (final item in options) ...[
+        _ChoiceTile(
+          key: ValueKey('explore-hotel-${item.name}'),
+          selected: item.name == selected.name,
+          onTap: () => setState(() => hotel = item.name),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      item.place,
+                      style: TextStyle(color: product.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: item.name == selected.name
+                    ? product.action
+                    : product.muted,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+      const SizedBox(height: 8),
       _Panel(
         key: const ValueKey('explore-hotel-result'),
+        filled: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _ResultHeader(title: 'ONE-NIGHT HOTEL EXAMPLE'),
-            const SizedBox(height: 10),
-            Text(selected.name, style: Theme.of(context).textTheme.titleMedium),
-            Text(
-              '${selected.place} · ${selected.program}',
-              style: TextStyle(color: product.muted, fontSize: 13),
+            _ResultHeader(
+              title: 'HOTEL REWARDS EXAMPLE',
+              heading: selected.name,
+              caption: selected.program,
             ),
-            const Divider(height: 24),
+            Divider(height: 26, color: product.border),
             if (cash) ...[
-              _CashPrice(cash: selected.cash),
+              _CashPrice(cash: selected.cash, label: 'Cash price / night'),
               _Affordability(
                 points: selected.cash * 100,
                 annualPoints: annualPoints,
@@ -621,9 +929,9 @@ class _ExploreBodyState extends State<_ExploreBody> {
               _TravelCardTip(cash: selected.cash, points: selected.points),
             ] else ...[
               _Comparison(
-                cashLabel: 'Pay cash',
+                cashLabel: 'Cash price / night',
                 cash: selected.cash,
-                pointsLabel: 'Or use points',
+                pointsLabel: 'Points / night',
                 points: selected.points,
               ),
               _Summary(cash: selected.cash, points: selected.points),
@@ -638,84 +946,358 @@ class _ExploreBodyState extends State<_ExploreBody> {
         ),
       ),
       const SizedBox(height: 12),
-      if (!cash)
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.lightbulb_outline, color: product.action, size: 20),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Eligible credit card points may also transfer to this hotel’s loyalty program, depending on the card and program.',
-                style: TextStyle(color: product.muted, fontSize: 13),
+      if (!cash) ...[
+        Container(
+          key: const ValueKey('explore-hotel-tip'),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: product.subtle,
+            borderRadius: BorderRadius.circular(product.radius),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.lightbulb, color: Color(0xFFE9B41F), size: 20),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Eligible credit card points may also transfer to this hotel’s loyalty program, depending on the card and program.',
+                  style: TextStyle(fontSize: 13, height: 1.45),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      const SizedBox(height: 12),
+        const SizedBox(height: 12),
+      ],
       _Disclaimer(rewards.hotelDisclaimer),
     ];
   }
+}
 
-  Widget _label(BuildContext context, String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(
-      text,
-      style: Theme.of(
-        context,
-      ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+/// "RevoCred" in the app bar, as in the client's mockup.
+class _Wordmark extends StatelessWidget {
+  const _Wordmark();
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      text: 'Revo',
+      children: [
+        TextSpan(
+          text: 'Cred',
+          style: TextStyle(color: context.product.action),
+        ),
+      ],
+    ),
+    style: const TextStyle(
+      fontSize: 23,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -.9,
     ),
   );
 }
 
-class _StepTitle extends StatelessWidget {
-  const _StepTitle({required this.number, required this.title});
-  final int number;
+/// The mockup's small four-pointed star: an outline beside destinations,
+/// filled beside the strategy line.
+class _Sparkle extends StatelessWidget {
+  const _Sparkle({
+    required this.color,
+    required this.size,
+    this.filled = false,
+  });
+  final Color color;
+  final double size;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size),
+    painter: _SparklePainter(color: color, filled: filled),
+  );
+}
+
+class _SparklePainter extends CustomPainter {
+  const _SparklePainter({required this.color, required this.filled});
+  final Color color;
+  final bool filled;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final path = Path();
+    for (var i = 0; i < 8; i++) {
+      final radius = size.width / 2 * (i.isEven ? 1 : .42);
+      final point =
+          center + Offset.fromDirection(math.pi / 4 * i - math.pi / 2, radius);
+      i == 0
+          ? path.moveTo(point.dx, point.dy)
+          : path.lineTo(point.dx, point.dy);
+    }
+    canvas.drawPath(
+      path..close(),
+      Paint()
+        ..color = color
+        ..strokeWidth = 1.1
+        ..strokeJoin = StrokeJoin.round
+        ..style = filled ? PaintingStyle.fill : PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SparklePainter old) =>
+      old.color != color || old.filled != filled;
+}
+
+/// Small letter-spaced caption, like the handoff's eyebrows.
+class _Eyebrow extends StatelessWidget {
+  const _Eyebrow(this.text, {required this.color});
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(
+      color: color,
+      fontSize: 11,
+      fontWeight: FontWeight.w800,
+      letterSpacing: .9,
+    ),
+  );
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, this.trailing});
   final String title;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          title,
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+        ),
+      ),
+      if (trailing != null)
+        Text(
+          trailing!,
+          style: TextStyle(color: context.product.muted, fontSize: 12),
+        ),
+    ],
+  );
+}
+
+/// A grey track of equal-width options with the selected one raised, like
+/// the handoff's Flights/Hotels and airport switchers.
+class _SegmentedTrack<T> extends StatelessWidget {
+  const _SegmentedTrack({
+    required this.label,
+    required this.selected,
+    required this.options,
+    required this.keyFor,
+    required this.onSelected,
+    super.key,
+  });
+
+  final String label;
+  final T selected;
+
+  /// Value and label for each option.
+  final List<(T, String)> options;
+  final String Function(T) keyFor;
+  final ValueChanged<T> onSelected;
 
   @override
   Widget build(BuildContext context) {
     final product = context.product;
-    return Row(
-      children: [
-        Container(
-          width: 26,
-          height: 26,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: product.action,
-            shape: BoxShape.circle,
-          ),
-          child: Text(
-            '$number',
-            style: TextStyle(
-              color: product.actionInk,
-              fontWeight: FontWeight.w800,
+    final radius = BorderRadius.circular(9);
+    return Semantics(
+      container: true,
+      label: label,
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: product.raised,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            for (final (value, text) in options)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: value == selected,
+                  inMutuallyExclusiveGroup: true,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    decoration: BoxDecoration(
+                      color: value == selected
+                          ? product.surface
+                          : Colors.transparent,
+                      borderRadius: radius,
+                      boxShadow: value == selected
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: .08),
+                                blurRadius: 4,
+                                offset: const Offset(0, 1),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        key: ValueKey(keyFor(value)),
+                        borderRadius: radius,
+                        onTap: () => onSelected(value),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 11,
+                            horizontal: 6,
+                          ),
+                          child: Text(
+                            text,
+                            maxLines: 1,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: value == selected
+                                  ? product.ink
+                                  : product.muted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Rounded multiplier option, like the handoff's 1x–5x pills.
+class _Pill extends StatelessWidget {
+  const _Pill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final product = context.product;
+    final shape = StadiumBorder(
+      side: BorderSide(
+        color: selected ? product.action : product.border,
+        width: selected ? 1.5 : 1,
+      ),
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Material(
+        color: selected ? product.subtle : product.surface,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: selected ? product.action : product.ink,
+              ),
             ),
           ),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+      ),
+    );
+  }
+}
+
+/// A selectable card: region, destination or hotel. Selected ones get a
+/// thicker accent border and a light tint, as in the handoff.
+class _ChoiceTile extends StatelessWidget {
+  const _ChoiceTile({
+    required this.selected,
+    required this.onTap,
+    required this.child,
+    this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+    super.key,
+  });
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final product = context.product;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(11),
+      side: BorderSide(
+        color: selected ? product.action : product.border,
+        width: selected ? 2 : 1,
+      ),
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Material(
+        color: selected ? product.subtle : product.surface,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          // Keep the content in place when the border thickens.
+          child: Padding(
+            padding: selected ? padding - const EdgeInsets.all(1) : padding,
+            child: child,
+          ),
         ),
-      ],
+      ),
     );
   }
 }
 
 class _Panel extends StatelessWidget {
-  const _Panel({required this.child, super.key});
+  const _Panel({required this.child, this.filled = false, super.key});
   final Widget child;
+
+  /// Borderless grey card, used for the flight and hotel results.
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
     final product = context.product;
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: product.surface,
+        color: filled ? product.raised : product.surface,
         borderRadius: BorderRadius.circular(product.radius),
-        border: Border.all(color: product.border),
+        border: filled ? null : Border.all(color: product.border),
       ),
       child: child,
     );
@@ -723,10 +1305,16 @@ class _Panel extends StatelessWidget {
 }
 
 class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value, this.valueKey});
+  const _Metric({
+    required this.label,
+    required this.value,
+    this.valueKey,
+    this.color,
+  });
   final String label;
   final String value;
   final Key? valueKey;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -736,13 +1324,18 @@ class _Metric extends StatelessWidget {
       children: [
         Text(label, style: TextStyle(color: product.muted, fontSize: 13)),
         const SizedBox(height: 2),
-        Text(
-          value,
-          key: valueKey,
-          style: TextStyle(
-            fontSize: 32,
-            fontWeight: FontWeight.w800,
-            color: product.ink,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            key: valueKey,
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.6,
+              color: color ?? product.ink,
+            ),
           ),
         ),
       ],
@@ -751,34 +1344,52 @@ class _Metric extends StatelessWidget {
 }
 
 class _ResultHeader extends StatelessWidget {
-  const _ResultHeader({required this.title});
+  const _ResultHeader({required this.title, this.heading, this.caption});
   final String title;
+  final String? heading;
+  final String? caption;
 
   @override
   Widget build(BuildContext context) {
     final product = context.product;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: Text(
-            title,
-            style: TextStyle(
-              color: product.muted,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Eyebrow(title, color: product.muted),
+              if (heading != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  heading!,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+              if (caption != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  caption!,
+                  style: TextStyle(color: product.muted, fontSize: 12),
+                ),
+              ],
+            ],
           ),
         ),
+        const SizedBox(width: 8),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           decoration: BoxDecoration(
-            color: product.subtle,
+            color: product.surface,
+            border: Border.all(color: product.border),
             borderRadius: BorderRadius.circular(99),
           ),
           child: Text(
-            'Example',
-            style: TextStyle(color: product.muted, fontSize: 12),
+            'Illustrative',
+            style: TextStyle(color: product.muted, fontSize: 11),
           ),
         ),
       ],
@@ -806,7 +1417,11 @@ class _Endpoint extends StatelessWidget {
       children: [
         Text(
           code,
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -.6,
+          ),
         ),
         Text(
           caption,
@@ -819,6 +1434,7 @@ class _Endpoint extends StatelessWidget {
   );
 }
 
+/// Cash price, an "OR" marker, then the points price, as in the handoff.
 class _Comparison extends StatelessWidget {
   const _Comparison({
     required this.cashLabel,
@@ -838,21 +1454,45 @@ class _Comparison extends StatelessWidget {
     final product = context.product;
     final small = TextStyle(color: product.muted, fontSize: 12);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(cashLabel, style: small),
-              Text(
-                _money(cash),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
+              const SizedBox(height: 5),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _money(cash),
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.6,
+                  ),
                 ),
               ),
             ],
+          ),
+        ),
+        Container(
+          width: 35,
+          height: 35,
+          margin: const EdgeInsets.symmetric(horizontal: 6),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: product.surface,
+            shape: BoxShape.circle,
+            border: Border.all(color: product.border),
+          ),
+          child: Text(
+            'OR',
+            style: TextStyle(
+              color: product.muted,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
         Expanded(
@@ -860,19 +1500,37 @@ class _Comparison extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(pointsLabel, style: small),
-              Text(
-                '${_count(points)} pts',
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                ),
+              const SizedBox(height: 5),
+              Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: 5,
+                children: [
+                  Text(
+                    _count(points),
+                    key: const ValueKey('explore-points-price'),
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.5,
+                      color: product.action,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(
+                      '(${_money(pointsBaselineDollars(points))})',
+                      style: small,
+                    ),
+                  ),
+                ],
               ),
               if (fees != null && fees! > 0)
-                Text('+ ${_money(fees!)} taxes & fees', style: small),
-              Text(
-                '≈ ${_money(pointsBaselineDollars(points))} at 1¢ each',
-                style: small,
-              ),
+                Text(
+                  '+ ${_money(fees!)} taxes & fees',
+                  textAlign: TextAlign.right,
+                  style: small,
+                ),
             ],
           ),
         ),
@@ -911,24 +1569,25 @@ class _Summary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Divider(height: 24),
+        Divider(height: 26, color: product.border),
         Row(
           children: [
             Expanded(
               child: Text(
-                'Each point is worth',
-                style: TextStyle(color: product.muted),
+                'Redemption value',
+                style: TextStyle(color: product.muted, fontSize: 13),
               ),
             ),
             Text(
-              '${cents.toStringAsFixed(2)}¢',
+              '${cents.toStringAsFixed(2)}¢ / point',
               key: const ValueKey('explore-redemption-value'),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Container(
+          key: const ValueKey('explore-savings-box'),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: (good ? product.success : product.warning).withValues(
@@ -952,7 +1611,7 @@ class _Summary extends StatelessWidget {
                     Text(
                       message,
                       key: const ValueKey('explore-savings'),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -970,7 +1629,8 @@ class _Summary extends StatelessWidget {
   }
 }
 
-/// Ties the example back to the wallet's own earning.
+/// Ties the example back to the wallet's own earning: how many of these
+/// trips or nights a year, and how long one takes to earn.
 class _Affordability extends StatelessWidget {
   const _Affordability({
     required this.points,
@@ -1004,10 +1664,10 @@ class _Affordability extends StatelessWidget {
         ? 'With $whose, you earn $earn for this $unit in $timing — about $perYear $plural a year.'
         : 'With $whose, this $unit takes $timing of earning${cashBack ? ' cash back' : ''}.';
     return Container(
-      margin: const EdgeInsets.only(top: 12),
+      margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: product.action.withValues(alpha: .08),
+        color: product.subtle,
         borderRadius: BorderRadius.circular(product.radius),
       ),
       child: Row(
@@ -1030,17 +1690,15 @@ class _Affordability extends StatelessWidget {
 
 /// The cash price of an example, for a cash-back wallet.
 class _CashPrice extends StatelessWidget {
-  const _CashPrice({required this.cash});
+  const _CashPrice({required this.cash, this.label = 'Cash price'});
   final int cash;
+  final String label;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: Text(
-          'Cash price',
-          style: TextStyle(color: context.product.muted),
-        ),
+        child: Text(label, style: TextStyle(color: context.product.muted)),
       ),
       Text(
         _money(cash),
@@ -1098,9 +1756,12 @@ class _Disclaimer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: TextStyle(color: context.product.muted, fontSize: 12, height: 1.4),
+    style: TextStyle(color: context.product.muted, fontSize: 12, height: 1.5),
   );
 }
+
+String _plural(int count, String noun) =>
+    '$count ${count == 1 ? noun : '${noun}s'}';
 
 /// A blended rate for display, e.g. `1.8`.
 String _rate(double value) =>

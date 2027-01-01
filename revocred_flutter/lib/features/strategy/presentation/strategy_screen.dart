@@ -15,6 +15,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/credit_card_view.dart';
 import '../../../shared/widgets/issuer_mark.dart';
+import '../../explore/presentation/explore_rewards_entry.dart';
 import 'strategy_checklist.dart';
 
 class StrategyScreen extends ConsumerStatefulWidget {
@@ -75,6 +76,11 @@ class _StrategyScreenState extends ConsumerState<StrategyScreen> {
               ],
             ),
           ),
+        // Points Simulator: what the plan's cards earn and where it goes.
+        SizedBox(height: product.sectionGap),
+        const SectionLabel('Your rewards'),
+        const SizedBox(height: 10),
+        const ExploreRewardsEntry(panel: true),
         if (playbook != null && playbook.unused.isNotEmpty) ...[
           SizedBox(height: product.sectionGap),
           const SectionLabel('Cards to de-emphasize'),

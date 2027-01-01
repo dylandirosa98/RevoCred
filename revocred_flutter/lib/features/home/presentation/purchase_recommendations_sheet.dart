@@ -87,7 +87,7 @@ class _PurchaseRecommendationsSheetState
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
               children: [
                 Text(
-                  'Best cards for ${widget.categoryLabel}',
+                  'Your cards for ${widget.categoryLabel}',
                   key: const ValueKey('category-recommendations-title'),
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),

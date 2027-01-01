@@ -252,7 +252,7 @@ void main() {
     }
   });
 
-  testWidgets('Home opens Explore Rewards with the member’s own numbers', (
+  testWidgets('Home opens the Points Simulator with the member’s own numbers', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1170, 2532);
@@ -287,7 +287,26 @@ void main() {
     await tester.tap(entry);
     await tester.pumpAndSettle();
 
-    expect(find.text('Explore Rewards'), findsWidgets);
+    expect(find.text('Points Simulator'), findsWidgets);
+    expect(find.text('Explore Rewards'), findsNothing);
+    expect(
+      find.text(
+        'See how many points your cards can earn you, and see where those points can take you.',
+      ),
+      findsOneWidget,
+    );
+    // The handoff's estimate box: the 1¢–3¢ value range.
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('explore-value-range')))
+          .data,
+      '\$${_grouped((earning.annualPoints * .01).round())}–'
+      '\$${_grouped((earning.annualPoints * .03).round())}+',
+    );
+    expect(
+      find.text('This is why your credit card strategy matters.'),
+      findsOneWidget,
+    );
     expect(
       tester
           .widget<Text>(find.byKey(const ValueKey('explore-annual-points')))
@@ -317,13 +336,42 @@ void main() {
       _grouped(earning.annualPoints),
     );
 
-    // Default flight: SFO → London in Europe ($552, 21,000 + $5).
+    // Default flight, as in the handoff: SFO → Paris ($603, 21,000 + $5).
     final savings = find.byKey(const ValueKey('explore-savings'));
     await tester.ensureVisible(savings);
     await tester.pumpAndSettle();
     expect(
       tester.widget<Text>(savings).data,
-      'Save \$337 by booking with points',
+      'Save \$388 by booking with points',
+    );
+    expect(find.text('San Francisco → Paris, France'), findsOneWidget);
+    // The client asked to keep the green savings box and the trips-a-year box,
+    // and for a plane that flies from departure toward arrival.
+    expect(find.byKey(const ValueKey('explore-savings-box')), findsOneWidget);
+    expect(
+      find.textContaining('the value of using points as 1¢ cash back'),
+      findsOneWidget,
+    );
+    final plane = find.byKey(const ValueKey('explore-plane'));
+    final turn = tester.widget<Transform>(
+      find.ancestor(of: plane, matching: find.byType(Transform)).first,
+    );
+    expect(turn.transform.storage[1], closeTo(1, .001), reason: 'faces right');
+    // Every accent on the screen uses the mockup's bolder violet.
+    const violet = Color(0xFF6F35DB);
+    expect(tester.widget<Icon>(plane).color, violet);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('explore-points-price')))
+          .style
+          ?.color,
+      violet,
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('explore-redemption-value')))
+          .data,
+      '2.85¢ / point',
     );
     expect(find.byKey(const ValueKey('explore-affordability')), findsOneWidget);
 
@@ -377,10 +425,73 @@ void main() {
     // The help sheet explains points value in plain language.
     await tester.tap(find.byKey(const ValueKey('explore-help')));
     await tester.pumpAndSettle();
-    expect(find.text('How Explore Rewards works'), findsOneWidget);
+    expect(find.text('How Points Simulator works'), findsOneWidget);
     expect(
       find.textContaining('not money added to your account'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Strategy has a Points Simulator section that opens it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final examples = (await tester.runAsync(loadBundledExploreRewards))!;
+    final repository = _MemberRepository(examples);
+    await tester.pumpWidget(
+      RevoCredBootstrap(
+        config: const AppConfig(useMocks: true),
+        repository: repository,
+        preferences: preferences,
+      ),
+    );
+    await tester.pumpAndSettle();
+    appRouter.go('/strategy');
+    await tester.pumpAndSettle();
+
+    final data = await repository.loadAppData();
+    final earning = walletEarning(data);
+    final entry = find.byKey(const ValueKey('strategy-points-simulator'));
+    await tester.ensureVisible(entry);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: entry, matching: find.text('Points Simulator')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: entry,
+        matching: find.text(
+          'See how many points your cards can earn you, and see where those points can take you.',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: entry,
+        matching: find.textContaining(
+          '${_grouped(earning.annualPoints)} points a year',
+        ),
+      ),
+      findsOneWidget,
+    );
+    // It sits after the plan, before the catalog search.
+    final entryTop = tester.getTopLeft(entry).dy;
+    final search = find.byKey(const ValueKey('card-search-field'));
+    expect(entryTop, lessThan(tester.getTopLeft(search).dy));
+    final share = find.byKey(const ValueKey('strategy-open-share-report'));
+    if (share.evaluate().isNotEmpty) {
+      expect(entryTop, greaterThan(tester.getTopLeft(share).dy));
+    }
+
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('explore-simulator')), findsOneWidget);
+    expect(find.text('Points Simulator'), findsWidgets);
   });
 }

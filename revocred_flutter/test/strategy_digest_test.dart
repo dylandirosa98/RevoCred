@@ -202,8 +202,25 @@ void main() {
       ),
     );
     expect(strategyTravelFocus(data), 'Flights');
+    expect(strategyShowsTravelFocus(data), isTrue);
     expect(strategyCreditStage(data), 'Beginner');
-    expect(strategyFeePreference(data), 'Includes a moderate annual-fee card');
+  });
+
+  test('cash-back ladders hide the travel focus', () {
+    final data = createDemoAppData().copyWith(
+      strategyPlan: StrategyPlan.maybeForCode('S14'),
+      questionnaireAnswers: const QuestionnaireAnswers(
+        lifeStage: 'adult-learning',
+        existingCardIds: [],
+        feeTolerance: 'none',
+        travelScope: 'none',
+        creditTier: 'good',
+        monthlySpend: {},
+        rewardsGoal: 'cash_back',
+      ),
+    );
+    expect(strategyShowsTravelFocus(data), isFalse);
+    expect(strategyDigest(data).goal, 'Cash back • Established credit');
   });
 
   test('owned approved substitute replaces its roadmap role', () {

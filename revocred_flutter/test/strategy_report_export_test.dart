@@ -5,6 +5,7 @@ import 'package:revocred_flutter/core/data/demo_seed.dart';
 import 'package:revocred_flutter/core/models/affiliate_offer.dart';
 import 'package:revocred_flutter/core/services/strategy_report_export.dart';
 import 'package:revocred_flutter/core/logic/playbook.dart';
+import 'package:revocred_flutter/core/models/app_models.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +21,45 @@ void main() {
     );
     final previewPath = Platform.environment['REVOCRED_REPORT_PREVIEW'];
     if (previewPath != null) await File(previewPath).writeAsBytes(bytes);
+  });
+
+  test('report title and file name never show the ladder code', () async {
+    final data = createDemoAppData();
+    expect(data.strategyPlan?.code, 'S16');
+    final pdf = String.fromCharCodes(await buildStrategyReportPdf(data));
+    expect(pdf.contains('S16'), isFalse);
+    expect(pdf.contains('RevoCred Personalized Strategy Report'), isTrue);
+    expect(strategyReportFileName(data), isNot(contains('s16')));
+    expect(
+      strategyReportFileName(
+        data.copyWith(
+          profile: const UserProfile(
+            name: 'Alex Rivera',
+            strategy: 'S16',
+            goal: 'Travel',
+            topSpendCategories: 'dining',
+            nextTarget: 'Freedom Flex',
+            email: '',
+          ),
+        ),
+      ),
+      'revocred-alex-strategy-report.pdf',
+    );
+    expect(
+      strategyReportFileName(
+        data.copyWith(
+          profile: const UserProfile(
+            name: 'Member',
+            strategy: 'S16',
+            goal: 'Travel',
+            topSpendCategories: 'dining',
+            nextTarget: 'Freedom Flex',
+            email: '',
+          ),
+        ),
+      ),
+      'revocred-personal-strategy-report.pdf',
+    );
   });
 
   test('larger personalized strategies remain a single portrait page', () async {

@@ -370,12 +370,11 @@ class _StrategyHero extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                // The client refers to strategies by number; the title says
-                // what the number means.
+                // Ladder codes (S10-S17) are internal; members see the title.
                 _HeroPill(
                   label: plan.title.isEmpty
-                      ? '${plan.code} STRATEGY'
-                      : '${plan.code} · ${plan.title.toUpperCase()}',
+                      ? 'YOUR STRATEGY'
+                      : plan.title.toUpperCase(),
                 ),
               ],
             ),
@@ -483,10 +482,13 @@ class _OverviewGrid extends StatelessWidget {
     final spending =
         data.monthlySpend.entries.where((entry) => entry.value > 0).toList()
           ..sort((a, b) => b.value.compareTo(a.value));
+    // Only answers the questionnaire still asks. Cash-back ladders have no
+    // travel follow-up, so they show three tiles instead of four.
     final items = [
       (Icons.track_changes, 'Your goal', plan.goal),
       (Icons.insights_outlined, 'Credit stage', strategyCreditStage(data)),
-      (Icons.flight_takeoff, 'Travel focus', strategyTravelFocus(data)),
+      if (strategyShowsTravelFocus(data))
+        (Icons.flight_takeoff, 'Travel focus', strategyTravelFocus(data)),
       (
         Icons.shopping_cart_outlined,
         'Top spending',
@@ -498,19 +500,24 @@ class _OverviewGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 760
-            ? 4
+            ? items.length
             : constraints.maxWidth >= 480
             ? 2
             : 1;
         const gap = 10.0;
         final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        // A lone tile on the last row spans it, so an odd count leaves no gap.
+        final orphan = items.length % columns == 1 && columns > 1;
         return Wrap(
+          key: const ValueKey('strategy-overview-grid'),
           spacing: gap,
           runSpacing: gap,
           children: [
-            for (final item in items)
+            for (final (index, item) in items.indexed)
               SizedBox(
-                width: width,
+                width: orphan && index == items.length - 1
+                    ? constraints.maxWidth
+                    : width,
                 child: _OverviewTile(
                   icon: item.$1,
                   label: item.$2,
@@ -1184,13 +1191,6 @@ class _StrategyResult extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final targetCards = strategyTargetCards(data);
-    final totalFees = targetCards.fold<int>(
-      0,
-      (sum, card) => sum + _money(card.annualFee),
-    );
-    final feesKnown =
-        targetCards.length == strategyRoadmapSlots(data).length &&
-        targetCards.every((card) => !card.termsUnknown);
     return _ReportPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1208,11 +1208,6 @@ class _StrategyResult extends StatelessWidget {
             label: 'Target wallet cards',
             value: '${targetCards.length}',
             icon: Icons.credit_card_outlined,
-          ),
-          _ResultLine(
-            label: 'Target annual fees',
-            value: feesKnown ? '\$$totalFees' : 'Not fully verified',
-            icon: Icons.account_balance_wallet_outlined,
           ),
           _ResultLine(
             label: 'Primary goal',
@@ -1411,9 +1406,6 @@ String _title(String value) => value
     .where((part) => part.isNotEmpty)
     .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
     .join(' ');
-
-int _money(String value) =>
-    int.tryParse(value.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
 IconData _useIcon(String use) {
   final text = use.toLowerCase();

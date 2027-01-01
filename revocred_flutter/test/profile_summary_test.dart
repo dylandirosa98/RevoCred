@@ -39,6 +39,31 @@ void main() {
     }
   });
 
+  testWidgets('account summary never shows the internal strategy code', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    appRouter.go('/profile');
+    await tester.pumpWidget(
+      RevoCredBootstrap(
+        config: const AppConfig(useMocks: true),
+        repository: MockAppRepository(),
+        preferences: preferences,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Strategy number'), findsNothing);
+    expect(find.textContaining(RegExp(r'\bS\d\d\b')), findsNothing);
+    expect(find.text('Your strategy report'), findsOneWidget);
+    expect(find.textContaining('fee,'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('profile links to a credit card expert', (tester) async {
     tester.view.physicalSize = const Size(390, 1000);
     tester.view.devicePixelRatio = 1;

@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:revocred_flutter/core/data/demo_seed.dart';
+import 'package:revocred_flutter/core/models/app_models.dart';
 import 'package:revocred_flutter/core/theme/app_theme.dart';
 import 'package:revocred_flutter/features/strategy/presentation/report_branding.dart';
 import 'package:revocred_flutter/features/strategy/presentation/strategy_roadmap_view.dart';
@@ -49,11 +50,9 @@ void main() {
       closeTo(195, .1),
     );
     expect(tester.getCenter(find.byType(ReportScore)).dx, closeTo(195, .1));
-    const labels = [
-      'Target wallet cards',
-      'Target annual fees',
-      'Primary goal',
-    ];
+    // The ladder has no fee question, so there is no target-fee row.
+    const labels = ['Target wallet cards', 'Primary goal'];
+    expect(find.text('Target annual fees'), findsNothing);
     final labelStarts = labels
         .map(
           (label) =>
@@ -78,6 +77,55 @@ void main() {
       tester.getTopLeft(find.byKey(const ValueKey('strategy-net-value'))).dy,
       greaterThan(goalBottom),
     );
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('summary tiles leave no gap for three or four answers', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(600, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Finder tile(String label) => find.ancestor(
+      of: find.text(label),
+      matching: find.byWidgetPredicate(
+        (widget) => widget.runtimeType.toString() == '_OverviewTile',
+      ),
+    );
+    for (final code in ['S16', 'S14']) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.decisionFlow,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: StrategyRoadmapView(
+                  data: createDemoAppData().copyWith(
+                    strategyPlan: StrategyPlan.maybeForCode(code),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final grid = tester.getRect(
+        find.byKey(const ValueKey('strategy-overview-grid')),
+      );
+      expect(find.text('ANNUAL FEE PREFERENCE'), findsNothing);
+      final last = tester.getRect(tile('TOP SPENDING'));
+      if (code == 'S14') {
+        // Cash back: no travel tile; the third tile spans the last row.
+        expect(find.text('TRAVEL FOCUS'), findsNothing);
+        expect(last.width, closeTo(grid.width, .1));
+      } else {
+        expect(find.text('TRAVEL FOCUS'), findsOneWidget);
+        expect(last.right, closeTo(grid.right, .1));
+        expect(last.width, lessThan(grid.width / 2));
+      }
+    }
     expect(tester.takeException(), isNull);
   });
   testWidgets('portrait report renders the reference visual hierarchy', (

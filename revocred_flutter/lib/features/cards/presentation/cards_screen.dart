@@ -15,6 +15,7 @@ import '../../../shared/widgets/card_terms_sheet.dart';
 import '../../../shared/widgets/issuer_mark.dart';
 import '../../../shared/widgets/custom_card_form.dart';
 import '../../../shared/widgets/send_revo_message.dart';
+import 'card_details_sheet.dart';
 
 class CardsScreen extends ConsumerStatefulWidget {
   const CardsScreen({super.key});
@@ -58,6 +59,10 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _openCardPicker();
+        // Consume the request. The Cards tab keeps its state while another tab
+        // is shown, so leaving `?search=1` in place would stop the Home search
+        // icon from opening search a second time after the user closed it.
+        GoRouter.of(context).go('/cards');
       });
     } else if (!openSearch) {
       _handledRouteSearch = false;
@@ -65,7 +70,15 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
     final query = _searchController.text.trim();
     final next = strategyNextCard(data);
     final nextCard = available.where((card) => card.id == next?.id).firstOrNull;
-    final matching = query.isEmpty ? available : searchCards(available, query);
+    // Browsing with no query suggests cards to add. A search covers the whole
+    // catalog so a user can look up a card they already own; owned results
+    // carry an "In your wallet" badge instead of Add.
+    final matching = query.isEmpty
+        ? available
+        : searchCards(data.catalog, query);
+    final walletIdentities = data.wallet
+        .map((card) => '${card.issuer}|${card.name}'.toLowerCase())
+        .toSet();
     // Display the existing server-owned plan first, not a new recommendation.
     // A search must still match; never insert an unrelated suggested product.
     final matches = [
@@ -124,194 +137,242 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
           const SizedBox(height: 14),
           AppPanel(
             key: _pickerAnchor,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.search),
-                    const SizedBox(width: 9),
-                    const Expanded(
-                      child: Text(
-                        'Find a card to add',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
+            // Results are tappable ListTiles; they need a Material above them
+            // but below the panel's painted background to show ink.
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.search),
+                      const SizedBox(width: 9),
+                      const Expanded(
+                        child: Text(
+                          'Search cards',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Close card search',
-                      onPressed: _closeCardPicker,
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Add cards you already own. See Strategy before applying for a new one.',
-                  style: TextStyle(color: product.muted, fontSize: 12),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const ValueKey('wallet-card-search'),
-                  controller: _searchController,
-                  focusNode: _searchFocus,
-                  textInputAction: TextInputAction.search,
-                  onChanged: _searchChanged,
-                  decoration: InputDecoration(
-                    hintText: 'Search by issuer or card name',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: query.isEmpty
-                        ? null
-                        : IconButton(
-                            key: const ValueKey('wallet-clear-search'),
-                            tooltip: 'Clear search',
-                            onPressed: () {
-                              _searchController.clear();
-                              _searchChanged('');
-                              _searchFocus.requestFocus();
-                            },
-                            icon: const Icon(Icons.close),
-                          ),
+                      IconButton(
+                        tooltip: 'Close card search',
+                        onPressed: _closeCardPicker,
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 16),
-                SectionLabel(query.isEmpty ? 'Cards to add' : 'Matching cards'),
-                if (query.isEmpty && nextCard != null) ...[
                   const SizedBox(height: 6),
                   Text(
-                    'Other results are catalog cards, not additional recommendations.',
+                    'Look up any card to see its rewards and benefits, add one you own, or apply. Your Strategy shows which card to get next.',
                     style: TextStyle(color: product.muted, fontSize: 12),
                   ),
-                ],
-                if (_indexSearching)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: LinearProgressIndicator(minHeight: 2),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('wallet-card-search'),
+                    controller: _searchController,
+                    focusNode: _searchFocus,
+                    textInputAction: TextInputAction.search,
+                    onChanged: _searchChanged,
+                    decoration: InputDecoration(
+                      hintText: 'Search by issuer or card name',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: query.isEmpty
+                          ? null
+                          : IconButton(
+                              key: const ValueKey('wallet-clear-search'),
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _searchController.clear();
+                                _searchChanged('');
+                                _searchFocus.requestFocus();
+                              },
+                              icon: const Icon(Icons.close),
+                            ),
+                    ),
                   ),
-                const SizedBox(height: 8),
-                if (available.isEmpty && query.isEmpty)
-                  const Text('All catalog cards are already in your wallet.')
-                else if (matches.isEmpty &&
-                    indexOnly.isEmpty &&
-                    !_indexSearching)
-                  Text(
-                    'No cards match “$query”. Check the spelling or add it manually.',
-                    style: TextStyle(color: product.muted),
-                  )
-                else
-                  for (final card in matches)
+                  const SizedBox(height: 16),
+                  SectionLabel(
+                    query.isEmpty ? 'Cards to add' : 'Matching cards',
+                  ),
+                  if (query.isEmpty && nextCard != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Other results are catalog cards, not additional recommendations.',
+                      style: TextStyle(color: product.muted, fontSize: 12),
+                    ),
+                  ],
+                  if (_indexSearching)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: LinearProgressIndicator(minHeight: 2),
+                    ),
+                  const SizedBox(height: 8),
+                  if (available.isEmpty && query.isEmpty)
+                    const Text('All catalog cards are already in your wallet.')
+                  else if (matches.isEmpty &&
+                      indexOnly.isEmpty &&
+                      !_indexSearching)
+                    Text(
+                      'No cards match “$query”. Check the spelling or add it manually.',
+                      style: TextStyle(color: product.muted),
+                    )
+                  else
+                    for (final card in matches)
+                      ListTile(
+                        key: ValueKey('wallet-search-result-${card.id}'),
+                        contentPadding: EdgeInsets.zero,
+                        minVerticalPadding: 10,
+                        onTap: () => _showCardDetails(card),
+                        leading: IssuerMark(issuer: card.issuer, size: 44),
+                        title: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (card.id == nextCard?.id)
+                              Text(
+                                'Next in your strategy',
+                                style: TextStyle(
+                                  color: product.action,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            Text(
+                              card.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            // In the title, not the trailing slot, so the
+                            // badge wraps with the name on narrow phones.
+                            if (activeIds.contains(card.id))
+                              _InWalletBadge(
+                                key: ValueKey('wallet-search-owned-${card.id}'),
+                              ),
+                          ],
+                        ),
+                        subtitle: Text(
+                          '${card.issuer} | ${card.annualFee} | ${card.bestUse}',
+                        ),
+                        trailing: activeIds.contains(card.id)
+                            ? const Icon(Icons.chevron_right)
+                            : FilledButton(
+                                onPressed: state.isLoading
+                                    ? null
+                                    : () async {
+                                        final added = await ref
+                                            .read(
+                                              appControllerProvider.notifier,
+                                            )
+                                            .addCard(card.id);
+                                        if (!context.mounted) return;
+                                        if (added) {
+                                          _closeCardPicker();
+                                        } else {
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                ref
+                                                        .read(
+                                                          appControllerProvider,
+                                                        )
+                                                        .error ??
+                                                    'Could not add this card.',
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                child: const Text('Add'),
+                              ),
+                      ),
+                  for (final card in indexOnly)
                     ListTile(
-                      key: ValueKey('wallet-search-result-${card.id}'),
+                      key: ValueKey('wallet-index-result-${card.id}'),
                       contentPadding: EdgeInsets.zero,
                       minVerticalPadding: 10,
+                      onTap: () => _showReferenceDetails(
+                        card,
+                        owned: walletIdentities.contains(
+                          '${card.issuer}|${card.name}'.toLowerCase(),
+                        ),
+                      ),
                       leading: IssuerMark(issuer: card.issuer, size: 44),
                       title: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (card.id == nextCard?.id)
-                            Text(
-                              'Next in your strategy',
-                              style: TextStyle(
-                                color: product.action,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
                           Text(
                             card.name,
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
+                          if (walletIdentities.contains(
+                            '${card.issuer}|${card.name}'.toLowerCase(),
+                          ))
+                            _InWalletBadge(
+                              key: ValueKey('wallet-index-owned-${card.id}'),
+                            ),
                         ],
                       ),
                       subtitle: Text(
-                        '${card.issuer} | ${card.annualFee} | ${card.bestUse}',
+                        card.hasTerms
+                            ? '${card.issuer} | issuer terms on file'
+                            : '${card.issuer} | add your card terms or skip scoring',
                       ),
-                      trailing: FilledButton(
-                        onPressed: state.isLoading
-                            ? null
-                            : () async {
-                                final added = await ref
-                                    .read(appControllerProvider.notifier)
-                                    .addCard(card.id);
-                                if (!context.mounted) return;
-                                if (added) {
-                                  _closeCardPicker();
-                                } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        ref.read(appControllerProvider).error ??
-                                            'Could not add this card.',
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                        child: const Text('Add'),
-                      ),
-                    ),
-                for (final card in indexOnly)
-                  ListTile(
-                    key: ValueKey('wallet-index-result-${card.id}'),
-                    contentPadding: EdgeInsets.zero,
-                    minVerticalPadding: 10,
-                    leading: IssuerMark(issuer: card.issuer, size: 44),
-                    title: Text(
-                      card.name,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      card.hasTerms
-                          ? '${card.issuer} | issuer terms on file'
-                          : '${card.issuer} | add your card terms or skip scoring',
-                    ),
-                    trailing: FilledButton(
-                      onPressed: state.isLoading
-                          ? null
-                          : () => _addReferenceCard(card),
-                      child: const Text('Add'),
-                    ),
-                  ),
-                if (_indexError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      _indexError!,
-                      style: TextStyle(color: product.muted, fontSize: 12),
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    key: const ValueKey('add-custom-card-button'),
-                    onPressed: () async {
-                      final draft = await showCustomCardSheet(context);
-                      if (draft == null || !context.mounted) return;
-                      final added = await ref
-                          .read(appControllerProvider.notifier)
-                          .addCustomCard(draft);
-                      if (!context.mounted) return;
-                      if (added) {
-                        _closeCardPicker();
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              ref.read(appControllerProvider).error ??
-                                  'Could not add this card.',
+                      trailing:
+                          walletIdentities.contains(
+                            '${card.issuer}|${card.name}'.toLowerCase(),
+                          )
+                          ? const Icon(Icons.chevron_right)
+                          : FilledButton(
+                              onPressed: state.isLoading
+                                  ? null
+                                  : () => _addReferenceCard(card),
+                              child: const Text('Add'),
                             ),
-                          ),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text("Can't find it? Add it manually"),
+                    ),
+                  if (_indexError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        _indexError!,
+                        style: TextStyle(color: product.muted, fontSize: 12),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const ValueKey('add-custom-card-button'),
+                      onPressed: () async {
+                        final draft = await showCustomCardSheet(context);
+                        if (draft == null || !context.mounted) return;
+                        final added = await ref
+                            .read(appControllerProvider.notifier)
+                            .addCustomCard(draft);
+                        if (!context.mounted) return;
+                        if (added) {
+                          _closeCardPicker();
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                ref.read(appControllerProvider).error ??
+                                    'Could not add this card.',
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text("Can't find it? Add it manually"),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -347,6 +408,21 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
       }
       if (mounted && showPicker) _searchFocus.requestFocus();
     });
+  }
+
+  Future<void> _showCardDetails(CreditCard card) async {
+    _searchFocus.unfocus();
+    final added = await showCatalogCardDetails(context, card);
+    if (added && mounted) _closeCardPicker();
+  }
+
+  Future<void> _showReferenceDetails(
+    ReferenceCard card, {
+    required bool owned,
+  }) async {
+    _searchFocus.unfocus();
+    final add = await showReferenceCardDetails(context, card, owned: owned);
+    if (add && mounted) await _addReferenceCard(card);
   }
 
   void _closeCardPicker() {
@@ -473,4 +549,21 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
     'discover' => 'Discover',
     _ => 'Other',
   };
+}
+
+class _InWalletBadge extends StatelessWidget {
+  const _InWalletBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 4),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: StatusPill(
+        label: 'IN YOUR WALLET',
+        icon: Icons.check_circle_outline,
+        color: context.product.success,
+      ),
+    ),
+  );
 }

@@ -33,6 +33,7 @@ const demoCatalog = <CreditCard>[
       r'$300 travel portal credit',
       'Lounge access',
       '10k anniversary miles',
+      r'Cell phone protection up to $800 per claim',
       '2x everywhere',
     ],
     pointMultipliers: [
@@ -72,7 +73,9 @@ const demoCatalog = <CreditCard>[
     benefits: [
       '5x rotating categories',
       '3x dining',
-      'Cell phone protection',
+      // Chase's Freedom Flex Guide to Benefits (in effect 09/20/2026) no
+      // longer lists cell phone protection.
+      '5% on Chase Travel',
       'No annual fee',
     ],
     pointMultipliers: ['5x rotating categories', '3x dining', '1x everywhere'],

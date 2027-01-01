@@ -118,14 +118,16 @@ PurchaseGuide demoPurchaseGuide(
         );
         continue;
       }
-      var rate = known[entry.key] ?? known['other']!;
-      if (entry.key == 'travel' && travelMode != 'general') {
-        rate = known[travelMode] ?? known['other']!;
-      }
+      final key = entry.key == 'travel' && travelMode != 'general'
+          ? travelMode
+          : entry.key;
+      var rate = known[key] ?? known['other']!;
+      var isBaseRate = known[key] == null;
       if (!capsAvailable &&
           card.id == 'amex-gold' &&
           (entry.key == 'dining' || entry.key == 'groceries')) {
         rate = 1;
+        isBaseRate = true;
       }
       options.add(
         PurchaseOption(
@@ -137,6 +139,7 @@ PurchaseGuide demoPurchaseGuide(
               '${rate == rate.roundToDouble() ? rate.toInt() : rate}x demo rate',
           reason: 'Applicable demo fixture rate for ${entry.value}',
           source: 'Unverified offline demo data',
+          isBaseRate: isBaseRate,
         ),
       );
     }

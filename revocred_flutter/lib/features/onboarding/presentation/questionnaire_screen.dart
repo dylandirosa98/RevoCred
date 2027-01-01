@@ -9,6 +9,7 @@ import '../../../core/models/app_models.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/card_terms_sheet.dart';
+import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/custom_card_form.dart';
 import '../../../shared/widgets/issuer_mark.dart';
 import '../../../core/logic/friendly_error.dart';
@@ -459,6 +460,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
                   'hotels': 'Hotels',
                   'both': 'Both flights and hotels',
                 },
+                recommended: const {'both'},
               ),
             ],
           ],
@@ -471,6 +473,8 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     required String value,
     required ValueChanged<String> onChanged,
     required Map<String, String> options,
+    // Options shown with a "Recommended" pill. The answer value is unchanged.
+    Set<String> recommended = const {},
   }) {
     final product = context.product;
     final choiceRadius = switch (product.panelTreatment) {
@@ -538,6 +542,18 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
                           ),
                         ),
                       ),
+                      if (recommended.contains(option.key)) ...[
+                        const SizedBox(width: 10),
+                        StatusPill(
+                          key: ValueKey('choice-recommended-${option.key}'),
+                          label: 'Recommended',
+                          // The selected fill is the action color, so the
+                          // pill switches to the ink drawn on top of it.
+                          color: value == option.key && strongSelection
+                              ? product.actionInk
+                              : product.action,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -938,7 +954,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     'housing' => 'Rent or mortgage',
     'dining' => 'Dining and takeout',
     'groceries' => 'Groceries',
-    'gas' => 'Gas and fuel',
+    'gas' => 'Gas & EV charging',
     'travel' => 'Travel',
     'streaming' => 'Streaming subscriptions',
     _ => 'Other everyday spend',

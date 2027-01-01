@@ -59,7 +59,10 @@ void main() {
       expect(find.text('Ultimate Rewards points'), findsOneWidget);
       expect(find.textContaining('The Edit credit'), findsOneWidget);
       expect(find.text('8x — Travel through Chase Travel'), findsOneWidget);
-      expect(find.textContaining('two-night minimum'), findsOneWidget);
+      // The dollar credit is summarised at the top of the details.
+      expect(find.text('The Edit credit'), findsOneWidget);
+      expect(find.text(r'$500/yr'), findsOneWidget);
+      expect(find.text('Two-night minimum'), findsOneWidget);
       expect(find.textContaining('Jul 23, 2026'), findsOneWidget);
       expect(find.textContaining('2026-10-25'), findsNothing);
       expect(find.textContaining('Retrieved'), findsNothing);

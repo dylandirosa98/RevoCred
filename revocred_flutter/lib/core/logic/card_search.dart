@@ -1,11 +1,19 @@
 import '../models/app_models.dart';
 
+/// Ranks [cards] for a free-text [query]. Every meaningful word must start a
+/// word in the card's id, issuer, network or name. Filler words people type
+/// from marketing names ("the", "card", "from") only count when they match,
+/// so "the platinum card" still finds a catalog card named "Platinum".
 List<CreditCard> searchCards(List<CreditCard> cards, String query) {
   final normalized = _normalize(query);
-  final tokens = normalized
-      .split(RegExp(r'\s+'))
-      .where((value) => value.isNotEmpty);
-  if (tokens.isEmpty) return const [];
+  final allTokens = normalized
+      .split(' ')
+      .where((value) => value.isNotEmpty)
+      .toList();
+  if (allTokens.isEmpty) return const [];
+  final required = allTokens.where((token) => !_fillerWords.contains(token));
+  // A query made only of filler words ("card") is still a real search.
+  final requiredTokens = required.isEmpty ? allTokens : required.toSet();
 
   final scored = <({CreditCard card, int score, int coreRank})>[];
   for (final card in cards) {
@@ -15,35 +23,39 @@ List<CreditCard> searchCards(List<CreditCard> cards, String query) {
       card.brand,
       card.name,
     ].map(_normalize).toList();
+    final words = {
+      for (final field in fields) ...field.split(' '),
+    }.where((word) => word.isNotEmpty);
     final issuer = _normalize(card.issuer);
     final name = _normalize(card.name);
     final issuerSearch = issuer == normalized;
     final coreRank = _coreCardRank(card);
+    final nameKey = _productKey(name, issuer);
+    final queryKey = _productKey(normalized, issuer);
     var score = 0;
     var matches = true;
     // A specific card query always wins, including partner cards such as an
     // airline card. The core-card preference only applies to an issuer query.
     if (name == normalized ||
-        _normalize('${card.issuer} ${card.name}') == normalized) {
+        _normalize('${card.issuer} ${card.name}') == normalized ||
+        (queryKey.isNotEmpty && queryKey == nameKey)) {
       score += 1000;
+    } else if (queryKey.isNotEmpty && nameKey.startsWith(queryKey)) {
+      // "amex plat" names the start of the product, so it beats a co-brand
+      // card that only mentions the word later ("Delta SkyMiles Platinum").
+      score += 200;
     }
     if (issuerSearch) {
       score += 500;
       score += (100 - coreRank).clamp(0, 100);
       if (_isPartnerCard(card)) score -= 150;
     }
-    for (final token in tokens) {
+    for (final token in allTokens) {
       if (fields.any((field) => field == token)) {
         score += 30;
-      } else if (fields.any(
-        (field) =>
-            field.startsWith(token) ||
-            field
-                .split(RegExp(r'[\s-]+'))
-                .any((word) => word.startsWith(token)),
-      )) {
+      } else if (words.any((word) => word.startsWith(token))) {
         score += 14;
-      } else {
+      } else if (requiredTokens.contains(token)) {
         matches = false;
         break;
       }
@@ -61,16 +73,52 @@ List<CreditCard> searchCards(List<CreditCard> cards, String query) {
   return scored.map((entry) => entry.card).toList();
 }
 
+/// Words from marketing names that do not identify a product on their own.
+const _fillerWords = {'the', 'card', 'cards', 'credit', 'from', 'rewards'};
+
+/// Issuer names that are dropped when comparing product names, so "Capital
+/// One Venture X", "Venture X" and "venture x card" are the same product.
+const _issuerWords = [
+  'american express',
+  'bank of america',
+  'capital one',
+  'wells fargo',
+  'us bank',
+  'discover',
+  'chase',
+  'citi',
+];
+
+String _productKey(String normalized, String issuer) {
+  var key = ' $normalized ';
+  for (final word in [if (issuer.isNotEmpty) issuer, ..._issuerWords]) {
+    key = key.replaceAll(' $word ', ' ');
+  }
+  return key
+      .split(' ')
+      .where((word) => word.isNotEmpty && !_fillerWords.contains(word))
+      .join(' ');
+}
+
 String _normalize(String value) {
-  var normalized = value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9+]+'), ' ');
+  // Same rules as the API index search: dots, apostrophes, ampersands and
+  // trademark marks are dropped ("U.S. Bank", "Kohl's", "Platinum Card®"),
+  // other punctuation separates words.
+  var normalized = value
+      .toLowerCase()
+      .replaceAll(RegExp('[.\'’&®™]'), '')
+      .replaceAll(RegExp(r'[^a-z0-9+]+'), ' ');
   normalized = ' ${normalized.trim()} ';
   const aliases = <String, String>{
     ' amex ': ' american express ',
     ' capone ': ' capital one ',
+    ' cap one ': ' capital one ',
+    ' c1 ': ' capital one ',
     ' citibank ': ' citi ',
     ' bofa ': ' bank of america ',
     ' boa ': ' bank of america ',
     ' usbank ': ' us bank ',
+    ' wf ': ' wells fargo ',
   };
   for (final alias in aliases.entries) {
     normalized = normalized.replaceAll(alias.key, alias.value);

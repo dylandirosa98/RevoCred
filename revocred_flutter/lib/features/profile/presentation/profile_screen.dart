@@ -27,8 +27,6 @@ class ProfileScreen extends ConsumerWidget {
     final product = context.product;
     final rows = {
       'Email': profile.email,
-      'Strategy number':
-          data.strategyPlan?.code ?? data.playbook?.code ?? profile.strategy,
       'Goal': profile.goal,
       'Setup':
           '${data.wallet.length} active ${data.wallet.length == 1 ? 'card' : 'cards'}',
@@ -126,9 +124,9 @@ class ProfileScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '${data.strategyPlan!.code} strategy report',
-                          style: const TextStyle(
+                        const Text(
+                          'Your strategy report',
+                          style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
                           ),
@@ -181,7 +179,7 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Update wallet, fee, travel, spend, and reward preferences.',
+                        'Update your cards, credit stage, spending, and rewards goal.',
                         style: TextStyle(color: product.muted),
                       ),
                     ],

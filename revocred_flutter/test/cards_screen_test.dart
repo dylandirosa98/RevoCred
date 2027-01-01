@@ -171,7 +171,7 @@ void main() {
     expect(find.text('REWARDS'), findsOneWidget);
     expect(find.text('4x dining'), findsWidgets);
     expect(find.text(r'$325'), findsOneWidget);
-    expect(find.text('CREDITS & BENEFITS'), findsOneWidget);
+    expect(find.text('BENEFITS & PROTECTIONS'), findsOneWidget);
     expect(find.text('Monthly dining credits'), findsOneWidget);
 
     final askRevo = find.text('Ask REVO about this card');
@@ -251,6 +251,149 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('search finds owned cards and shows them as in the wallet', (
+    tester,
+  ) async {
+    await _pumpCards(tester, '/cards?search=1');
+    expect(find.text('Search cards'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('wallet-card-search')),
+      'venture x',
+    );
+    await tester.pumpAndSettle();
+
+    final result = find.byKey(const ValueKey('wallet-search-result-venture-x'));
+    expect(result, findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('wallet-search-owned-venture-x')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: result, matching: find.byType(FilledButton)),
+      findsNothing,
+    );
+
+    await tester.tap(
+      find.descendant(of: result, matching: find.text('Venture X')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Card details'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('card-details-owned-venture-x')),
+      findsOneWidget,
+    );
+    expect(find.text('Add to wallet'), findsNothing);
+    expect(find.text(r'$395'), findsWidgets);
+    expect(find.text('Lounge access'), findsWidgets);
+    // Mock mode has no official issuer links, so no Apply button appears.
+    expect(find.textContaining('Apply for'), findsNothing);
+    await tester.tap(find.byTooltip('Close card details'));
+    await tester.pumpAndSettle();
+    expect(find.text('Card details'), findsNothing);
+    expect(find.byKey(const ValueKey('wallet-card-search')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('owned badge fits narrow phones and large text', (tester) async {
+    await _pumpCards(tester, '/cards?search=1');
+    tester.view.physicalSize = const Size(320, 844);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.enterText(
+      find.byKey(const ValueKey('wallet-card-search')),
+      'amex gold',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('wallet-search-owned-amex-gold')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a card that is not owned can be added from its details', (
+    tester,
+  ) async {
+    await _pumpCards(tester, '/cards?search=1');
+    await tester.enterText(
+      find.byKey(const ValueKey('wallet-card-search')),
+      'citi strata',
+    );
+    await tester.pumpAndSettle();
+    final result = find.byKey(
+      const ValueKey('wallet-search-result-citi-strata'),
+    );
+    expect(
+      find.descendant(
+        of: result,
+        matching: find.widgetWithText(FilledButton, 'Add'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(of: result, matching: find.text('Citi Strata')),
+    );
+    await tester.pumpAndSettle();
+    final add = find.byKey(const ValueKey('card-details-add-citi-strata'));
+    expect(add, findsOneWidget);
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.text('Card details'), findsNothing);
+    expect(find.byKey(const ValueKey('wallet-card-search')), findsNothing);
+    expect(find.text('4 ACTIVE'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('identity-only index results open their details too', (
+    tester,
+  ) async {
+    await _pumpCards(
+      tester,
+      '/cards?search=1',
+      repository: _ReferenceSearchRepository(),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('wallet-card-search')),
+      'Atmos',
+    );
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Atmos Rewards Ascent Visa Signature'));
+    await tester.pumpAndSettle();
+    expect(find.text('Card details'), findsOneWidget);
+    expect(
+      find.textContaining('does not have sourced rewards'),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('reference-details-add-atmos-ascent')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Terms for Bank of America Atmos'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Home search reopens card search after it was closed', (
+    tester,
+  ) async {
+    await _pumpCards(tester, '/cards?search=1');
+    final search = find.byKey(const ValueKey('wallet-card-search'));
+    expect(search, findsOneWidget);
+    await tester.tap(find.byTooltip('Close card search'));
+    await tester.pumpAndSettle();
+    expect(search, findsNothing);
+    appRouter.go('/home');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Search cards'));
+    await tester.pumpAndSettle();
+    expect(search, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 Future<void> _pumpCards(

@@ -51,6 +51,69 @@ void main() {
     expect(searchCards(cards, 'Bilt').single.id, 'bilt');
     expect(searchCards(cards, 'Atmos').single.id, 'atmos-ascent');
   });
+
+  group('client feedback 2026-12-19 queries', () {
+    // Names as the API catalog stores them: the Amex card is just "Platinum",
+    // and catalog ids are UUIDs, so the id adds nothing to matching.
+    final catalog = [
+      _searchCard('c-delta', 'American Express', 'Delta SkyMiles Platinum'),
+      _searchCard('c-gold', 'American Express', 'Amex Gold'),
+      _searchCard('c-platinum', 'American Express', 'Platinum'),
+      _searchCard('c-venture', 'Capital One', 'Venture'),
+      _searchCard('c-venture-x', 'Capital One', 'Venture X'),
+      _searchCard('c-savor', 'Capital One', 'Savor Rewards'),
+      _searchCard('c-reserve', 'Chase', 'Sapphire Reserve'),
+      _searchCard('c-preferred', 'Chase', 'Sapphire Preferred'),
+    ];
+
+    for (final query in [
+      'amex plat',
+      'platinum',
+      'amex platinum',
+      'Amex Platinum',
+      'the platinum card',
+      'The Platinum Card® from American Express',
+      'american express platinum card',
+    ]) {
+      test('"$query" puts The Platinum Card first', () {
+        final results = searchCards(catalog, query);
+        expect(results.first.id, 'c-platinum', reason: '$results');
+        // The co-brand card that also says "Platinum" ranks after it.
+        final delta = results.indexWhere((card) => card.id == 'c-delta');
+        expect(delta == -1 || delta > 0, isTrue);
+      });
+    }
+
+    for (final query in [
+      'venture x',
+      'Venture X',
+      'capital one venture x',
+      'cap one venture x',
+      'venture x card',
+    ]) {
+      test('"$query" puts Venture X first', () {
+        expect(searchCards(catalog, query).first.id, 'c-venture-x');
+      });
+    }
+
+    test('a shorter product name still beats its longer sibling', () {
+      expect(searchCards(catalog, 'venture').map((card) => card.id).take(2), [
+        'c-venture',
+        'c-venture-x',
+      ]);
+      expect(searchCards(catalog, 'sapphire').first.id, 'c-preferred');
+    });
+
+    test('issuer queries keep core cards before co-brand cards', () {
+      final amex = searchCards(catalog, 'amex').map((card) => card.id);
+      expect(amex, ['c-platinum', 'c-gold', 'c-delta']);
+    });
+
+    test('filler words alone are still a search, not a wildcard', () {
+      expect(searchCards(catalog, 'the card'), isEmpty);
+      expect(searchCards(catalog, 'rewards').single.id, 'c-savor');
+    });
+  });
 }
 
 const _emptyBenefits = <String>[];

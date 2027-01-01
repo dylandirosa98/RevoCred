@@ -10,6 +10,7 @@ import 'package:revocred_flutter/core/data/api_app_repository.dart';
 import 'package:revocred_flutter/core/data/mock_app_repository.dart';
 import 'package:revocred_flutter/core/data/onboarding_draft_store.dart';
 import 'package:revocred_flutter/core/models/app_models.dart';
+import 'package:revocred_flutter/core/state/affiliate_providers.dart';
 import 'package:revocred_flutter/core/state/app_controller.dart';
 import 'package:revocred_flutter/core/state/theme_controller.dart';
 import 'package:revocred_flutter/core/theme/app_theme.dart';
@@ -87,6 +88,8 @@ Future<ProviderContainer> _pumpRealScreen(
     overrides: [
       appConfigProvider.overrideWithValue(const AppConfig(useMocks: false)),
       appRepositoryProvider.overrideWithValue(repository),
+      // Home's "Top cards" rows look up apply offers; no network in tests.
+      affiliateOffersProvider.overrideWith((ref) async => const []),
       sharedPreferencesProvider.overrideWithValue(prefs),
       onboardingDraftStoreProvider.overrideWithValue(
         OnboardingDraftStore(prefs),

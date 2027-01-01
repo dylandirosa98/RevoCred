@@ -36,7 +36,7 @@ Future<Uint8List> buildStrategyReportPdf(
     await rootBundle.load('assets/fonts/SpaceGrotesk-Bold.ttf'),
   );
   final document = pw.Document(
-    title: 'RevoCred ${plan.code} Strategy Report',
+    title: 'RevoCred Personalized Strategy Report',
     author: 'RevoCred',
     subject: 'Personalized credit card strategy',
     theme: pw.ThemeData.withFont(base: font, bold: headingFont),
@@ -52,16 +52,6 @@ Future<Uint8List> buildStrategyReportPdf(
     }
   }
   final digest = strategyDigest(data);
-  final targets = strategyTargetCards(data);
-  final feesKnown =
-      targets.length == slots.length &&
-      targets.every((card) => !card.termsUnknown);
-  final fees = targets.fold<int>(
-    0,
-    (sum, card) =>
-        sum +
-        (int.tryParse(card.annualFee.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0),
-  );
   document.addPage(
     pw.Page(
       pageFormat: const PdfPageFormat(650, double.infinity),
@@ -146,10 +136,12 @@ Future<Uint8List> buildStrategyReportPdf(
               _text('${card.name} — Already owned', size: 10),
             pw.SizedBox(height: 12),
           ],
+          // Same tiles as the app: three for cash back, four for travel.
           _columns([
             _summary('Your goal', plan.goal, 'goal'),
-            _summary('Credit stage', strategyCreditStage(data), 'fees'),
-            _summary('Travel focus', strategyTravelFocus(data), 'travel'),
+            _summary('Credit stage', strategyCreditStage(data), 'stage'),
+            if (strategyShowsTravelFocus(data))
+              _summary('Travel focus', strategyTravelFocus(data), 'travel'),
             _summary(
               'Top spending categories',
               digest.spending.isEmpty
@@ -358,13 +350,6 @@ Future<Uint8List> buildStrategyReportPdf(
                 children: [
                   _iconHeading('Your potential rewards', 'bars'),
                   pw.SizedBox(height: 8),
-
-                  _rewardLine(
-                    'wallet',
-                    'Target annual fees',
-                    feesKnown ? '\$$fees' : 'Not verified',
-                  ),
-                  pw.SizedBox(height: 8),
                   _text(strategyValueExplanation(data), size: 8),
                   pw.SizedBox(height: 8),
                   pw.Container(
@@ -455,8 +440,7 @@ pw.Widget _pdfIcon(String kind, double size) {
   final path = switch (kind) {
     'goal' =>
       '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12L22 2m-5 0h5v5"/>',
-    'fees' =>
-      '<ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v13c0 4 14 4 14 0V5M5 10c0 4 14 4 14 0M5 15c0 4 14 4 14 0"/>',
+    'stage' => '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7m-4 0h4v4"/>',
     'travel' =>
       '<path d="M2 14l8-3L8 3l3-1 5 8 6-2 1 3-7 3-1 8-3 1-1-8-7 2z"/>',
     'spending' =>
@@ -464,8 +448,6 @@ pw.Widget _pdfIcon(String kind, double size) {
     'calendar' =>
       '<rect x="3" y="5" width="18" height="17" rx="1"/><path d="M7 2v6m10-6v6M3 11h18m-14 4h2m3 0h2m3 0h2m-12 4h2m3 0h2"/>',
     'bars' => '<path d="M4 22V14h3v8zm7 0V8h3v14zm7 0V2h3v20z"/>',
-    'wallet' =>
-      '<rect x="2" y="6" width="20" height="15" rx="2"/><path d="M3 6V3h16v3m-4 7h7v5h-7z"/>',
     'trophy' =>
       '<path d="M7 3h10v5c0 9-10 9-10 0zM7 5H3v3c0 4 4 5 5 5m9-8h4v3c0 4-4 5-5 5m-4 2v6m-5 0h10"/>',
     _ =>
@@ -703,6 +685,25 @@ pw.Widget _card(
 
 int strategyReportYearOneValue(AppData data) => data.projectedYearlyValue;
 
+/// The exported file's name: the member's first name, never the internal
+/// ladder code, e.g. `revocred-alex-strategy-report.pdf`.
+String strategyReportFileName(AppData data) {
+  final answered = data.questionnaireAnswers?.displayName.trim() ?? '';
+  final name = answered.isNotEmpty ? answered : data.profile.name.trim();
+  final first = name.isEmpty
+      ? ''
+      : name
+            .split(RegExp(r'\s+'))
+            .first
+            .toLowerCase()
+            .replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+  // 'Member' and the guest preview's 'Your preview' are placeholders.
+  final label = first.isEmpty || first == 'member' || first == 'your'
+      ? 'personal'
+      : first;
+  return 'revocred-$label-strategy-report.pdf';
+}
+
 String _slotArtAsset(AppData data, StrategyRoadmapSlot slot) {
   final card = strategySlotCard(data, slot);
   return card == null
@@ -716,7 +717,7 @@ Future<void> downloadStrategyReport(
 }) async {
   await deliverStrategyReportDownload(
     await buildStrategyReportPdf(data, application: application),
-    'revocred-${data.strategyPlan?.code.toLowerCase() ?? 'personal'}-strategy-report.pdf',
+    strategyReportFileName(data),
   );
 }
 
@@ -727,7 +728,7 @@ Future<void> shareStrategyReport(
 }) async {
   await deliverStrategyReportShare(
     await buildStrategyReportPdf(data, application: application),
-    'revocred-${data.strategyPlan?.code.toLowerCase() ?? 'personal'}-strategy-report.pdf',
+    strategyReportFileName(data),
     bounds: bounds,
   );
 }

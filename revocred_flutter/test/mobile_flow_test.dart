@@ -206,6 +206,8 @@ void main() {
           await tester.pumpAndSettle();
         }
         if (step == 3) {
+          // Gas covers EV charging too, as the client asked.
+          expect(find.text('Gas & EV charging'), findsOneWidget);
           for (final (category, dollars) in const [
             ('dining', 350),
             ('housing', 1200),
@@ -223,6 +225,12 @@ void main() {
         }
         if (step == 4) {
           final both = find.text('Both flights and hotels');
+          // Only the combined travel focus carries the Recommended pill.
+          expect(
+            find.byKey(const ValueKey('choice-recommended-both')),
+            findsOneWidget,
+          );
+          expect(find.text('Recommended'), findsOneWidget);
           await tester.ensureVisible(both);
           await tester.tap(both);
           await tester.pumpAndSettle();
@@ -240,8 +248,10 @@ void main() {
         findsOneWidget,
       );
       // Established credit + flights and hotels is ladder S17; paying rent
-      // adds Bilt Blue at the end, and there is no beginner pre-step.
-      expect(find.text('S17 · TRAVEL: FLIGHTS AND HOTELS'), findsOneWidget);
+      // adds Bilt Blue at the end, and there is no beginner pre-step. The
+      // ladder code stays internal.
+      expect(find.text('TRAVEL: FLIGHTS AND HOTELS'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'\bS1\d\b')), findsNothing);
       expect(find.textContaining('CARD 5'), findsOneWidget);
       expect(find.text('Bilt Blue'), findsWidgets);
       expect(find.byKey(const ValueKey('strategy-pre-step')), findsNothing);

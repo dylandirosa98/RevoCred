@@ -27,10 +27,18 @@ void main() {
     appRouter.go('/strategy-report');
     await tester.pumpAndSettle();
 
-    // The answer comes first: the strategy and the single next move.
+    // The answer comes first: the strategy and the single next move. The
+    // ladder code (S10-S17) never appears; the title says what it means.
+    expect(find.text('TRAVEL: HOTELS'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'\bS\d\d\b')), findsNothing);
+    // Summary tiles only repeat questions the questionnaire still asks.
+    expect(find.text('ANNUAL FEE PREFERENCE'), findsNothing);
+    expect(find.text('TRAVEL FOCUS'), findsOneWidget);
+    expect(find.text('Hotels'), findsWidgets);
+    expect(find.textContaining('Domestic'), findsNothing);
     expect(
-      find.textContaining(RegExp(r'^S\d\d (STRATEGY$|· )')),
-      findsOneWidget,
+      find.textContaining(RegExp('fee limit', caseSensitive: false)),
+      findsNothing,
     );
     expect(
       find.textContaining(

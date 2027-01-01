@@ -116,13 +116,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('decision-category-travel')));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
-    expect(find.text('Best known for Travel'), findsOneWidget);
+    expect(find.text('Your best option: base rate'), findsOneWidget);
     await tester.ensureVisible(
       find.byKey(const ValueKey('decision-comparison-options')),
     );
     await tester.tap(find.byKey(const ValueKey('decision-comparison-options')));
     await tester.pumpAndSettle();
-    expect(find.text('Best cards for Travel'), findsOneWidget);
+    expect(find.text('Your cards for Travel'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('category-recommendations-list')),
       findsOneWidget,
@@ -133,7 +133,7 @@ void main() {
     );
     await tester.tapAt(const Offset(8, 8));
     await tester.pumpAndSettle();
-    expect(find.text('Best known for Travel'), findsOneWidget);
+    expect(find.text('Your best option: base rate'), findsOneWidget);
     expect(find.text('Why this card?'), findsOneWidget);
     expect(find.text('Ask REVO'), findsWidgets);
 
@@ -151,13 +151,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
-    expect(find.text('Best known for Drugstores'), findsOneWidget);
+    expect(find.text('Best in your wallet for Drugstores'), findsOneWidget);
     await tester.ensureVisible(
       find.byKey(const ValueKey('decision-comparison-options')),
     );
     await tester.tap(find.byKey(const ValueKey('decision-comparison-options')));
     await tester.pumpAndSettle();
-    expect(find.text('Best cards for Drugstores'), findsOneWidget);
+    expect(find.text('Your cards for Drugstores'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('category-card-freedom-unlimited')),
       findsOneWidget,
@@ -173,7 +173,7 @@ void main() {
     );
     await tester.tapAt(const Offset(8, 8));
     await tester.pumpAndSettle();
-    expect(find.text('Best known for Drugstores'), findsOneWidget);
+    expect(find.text('Best in your wallet for Drugstores'), findsOneWidget);
     expect(find.text('More: Drugstores'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

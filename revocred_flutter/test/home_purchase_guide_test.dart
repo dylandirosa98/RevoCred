@@ -9,6 +9,7 @@ import 'package:revocred_flutter/core/router/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  _topCardsTests();
   testWidgets(
     'Rent shows the owned base-rate card with a small eligibility note',
     (tester) async {
@@ -137,24 +138,27 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    for (final (id, label) in [
-      ('groceries', 'Groceries'),
-      ('gas', 'Gas'),
-      ('online-shopping', 'Online shopping'),
-      ('dining', 'Dining'),
-      ('travel', 'Travel'),
+    // Demo wallet: Amex Gold, Venture X, Freedom Unlimited. Gas, online
+    // shopping and general travel only earn a base rate there.
+    for (final (id, result) in [
+      ('groceries', 'Best in your wallet for Groceries'),
+      ('gas', 'Your best option: base rate'),
+      ('online-shopping', 'Your best option: base rate'),
+      ('dining', 'Best in your wallet for Dining'),
+      ('travel', 'Your best option: base rate'),
     ]) {
       await tester.tap(find.byKey(ValueKey('decision-category-$id')));
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('Best known for $label'), findsOneWidget);
+      expect(find.text(result), findsOneWidget);
+      expect(find.textContaining('known for'), findsNothing);
       expect(
         find.byKey(const ValueKey('decision-recommended-card')),
         findsOneWidget,
       );
     }
     await _openComparison(tester);
-    expect(find.text('Best cards for Travel'), findsOneWidget);
+    expect(find.text('Your cards for Travel'), findsOneWidget);
     expect(find.text('How are you booking?'), findsOneWidget);
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -320,6 +324,124 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+}
+
+void _phone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+Future<void> _mountDemo(WidgetTester tester, {AppData? data}) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  appRouter.go('/home');
+  await tester.pumpWidget(
+    RevoCredBootstrap(
+      config: const AppConfig(useMocks: true),
+      repository: MockAppRepository(initialData: data),
+      preferences: prefs,
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void _topCardsTests() {
+  testWidgets('Travel booking type re-ranks Use now from the server guide', (
+    tester,
+  ) async {
+    _phone(tester);
+    await _mountDemo(tester);
+    await tester.tap(find.byKey(const ValueKey('decision-category-travel')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('decision-card-venture-x')),
+      findsOneWidget,
+    );
+    expect(find.text('Your best option: base rate'), findsOneWidget);
+    expect(find.text('2x demo rate base rate · Travel'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('decision-travel-mode-flights-direct')),
+    );
+    await tester.pumpAndSettle();
+    // Amex Gold earns 3x on flights booked directly with the airline.
+    expect(
+      find.byKey(const ValueKey('decision-card-amex-gold')),
+      findsOneWidget,
+    );
+    expect(find.text('Best in your wallet for Travel'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('decision-category-dining')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('decision-travel-booking')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Top cards section follows the category table', (tester) async {
+    _phone(tester);
+    await _mountDemo(tester);
+    final section = find.byKey(const ValueKey('home-category-top-cards'));
+    expect(find.text('Top cards for Dining'), findsOneWidget);
+    for (final name in [
+      'Amex Gold',
+      'Freedom Flex',
+      'Strata Premier',
+      'Savor',
+    ]) {
+      expect(
+        find.descendant(of: section, matching: find.text(name)),
+        findsOneWidget,
+        reason: name,
+      );
+    }
+    expect(
+      find.byKey(const ValueKey('home-top-card-owned-amex-gold')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('home-top-card-owned-freedom-flex')),
+      findsNothing,
+    );
+    // Mock mode has no offers, so no Apply button is invented.
+    expect(find.textContaining('home-top-card-apply'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Apply'), findsNothing);
+
+    // Categories without a table row show no empty section.
+    for (final id in ['transit', 'online-shopping']) {
+      await tester.tap(find.byKey(ValueKey('decision-category-$id')));
+      await tester.pumpAndSettle();
+      expect(section, findsNothing, reason: id);
+    }
+    await tester.tap(find.byKey(const ValueKey('decision-category-gas')));
+    await tester.pumpAndSettle();
+    expect(find.text('Top cards for Gas'), findsOneWidget);
+    expect(
+      find.descendant(of: section, matching: find.text('Sapphire Preferred')),
+      findsOneWidget,
+    );
+
+    // Rent maps to the Housing row; Streaming to Streaming.
+    await tester.tap(find.byKey(const ValueKey('decision-more-categories')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('decision-more-category-rent')));
+    await tester.pumpAndSettle();
+    expect(find.text('Top cards for Rent'), findsOneWidget);
+    expect(
+      find.descendant(of: section, matching: find.text('Bilt Blue')),
+      findsOneWidget,
+    );
+
+    // Tapping a row opens that card's details.
+    await tester.tap(find.byKey(const ValueKey('decision-category-dining')));
+    await tester.pumpAndSettle();
+    final flex = find.byKey(const ValueKey('home-top-card-freedom-flex'));
+    await tester.ensureVisible(flex);
+    await tester.tap(flex);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Card details'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 Future<void> _openComparison(WidgetTester tester) async {

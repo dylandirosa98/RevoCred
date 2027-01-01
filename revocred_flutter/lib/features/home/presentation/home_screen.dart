@@ -8,8 +8,8 @@ import '../../explore/presentation/explore_rewards_entry.dart';
 import '../../../core/logic/wallet_score.dart';
 import '../../../core/logic/card_art.dart';
 import '../../../core/logic/ongoing_value.dart';
+import '../../../core/logic/playbook.dart';
 import 'ongoing_value_breakdown.dart';
-import '../../../core/logic/strategy_digest.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/models/affiliate_offer.dart';
 import '../../../shared/widgets/apply_offer_button.dart';
@@ -20,6 +20,10 @@ import '../../../shared/widgets/category_icon.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/pwa_install_banner.dart';
 import '../../../shared/widgets/send_revo_message.dart';
+import '../../cards/presentation/card_details_sheet.dart';
+import '../logic/category_top_cards.dart';
+import 'category_top_cards_section.dart';
+import 'home_strategy_panel.dart';
 import 'purchase_recommendations_sheet.dart';
 import 'reminders_sheet.dart';
 
@@ -69,12 +73,14 @@ class HomeScreen extends ConsumerWidget {
             (!appState.isAuthenticated && !data.isPersonalPreview)
         ? localEstimatedValue
         : data.projectedYearlyValue;
-    final nextTarget = strategyNextCardName(data) ?? 'your current wallet';
     // Both shipped themes use the Decision Flow layout.
     return _DecisionFlowHome(
       name: data.profile.firstName,
       initials: data.profile.initials,
       cards: data.wallet,
+      catalog: data.catalog,
+      categoryGuide: homeCategoryGuide(data.playbook),
+      onCardDetails: (card) => showCatalogCardDetails(context, card),
       purchaseGuide: data.purchaseGuide,
       reminders: data.reminders,
       showReminders: config.useMocks || appState.isAuthenticated,
@@ -85,7 +91,7 @@ class HomeScreen extends ConsumerWidget {
       estimatedValue: estimatedValue,
       projectedValue: estimatedValue,
       score: score,
-      nextTarget: nextTarget,
+      strategy: HomeStrategySummary.fromData(data),
       onAskRevo: (prompt) =>
           sendRevoMessage(context, ref, prompt, openChat: true),
     );
@@ -95,6 +101,9 @@ class HomeScreen extends ConsumerWidget {
 class _DecisionFlowHome extends StatefulWidget {
   const _DecisionFlowHome({
     required this.cards,
+    this.catalog = const [],
+    this.categoryGuide = const [],
+    this.onCardDetails,
     required this.purchaseGuide,
     required this.reminders,
     required this.showReminders,
@@ -105,13 +114,18 @@ class _DecisionFlowHome extends StatefulWidget {
     required this.estimatedValue,
     required this.projectedValue,
     required this.score,
-    required this.nextTarget,
+    this.strategy,
     required this.onAskRevo,
   });
 
   final String name;
   final String initials;
   final List<CreditCard> cards;
+  final List<CreditCard> catalog;
+
+  /// The client's best-cards-by-category table (playbook copy or mirror).
+  final List<CategoryPick> categoryGuide;
+  final ValueChanged<CreditCard>? onCardDetails;
   final PurchaseGuide? purchaseGuide;
   final ReminderFeed? reminders;
   final bool showReminders;
@@ -120,7 +134,9 @@ class _DecisionFlowHome extends StatefulWidget {
   final int estimatedValue;
   final int projectedValue;
   final int score;
-  final String nextTarget;
+
+  /// The member's ladder plan; null until the questionnaire is done.
+  final HomeStrategySummary? strategy;
   final ValueChanged<String> onAskRevo;
 
   @override
@@ -130,6 +146,7 @@ class _DecisionFlowHome extends StatefulWidget {
 class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
   String category = 'Dining';
   final Map<String, PurchaseGuide> _categoryOverrides = {};
+  bool _travelLoading = false;
   PurchaseGuide? get _guide =>
       _categoryOverrides[_categorySlug(category)] ?? widget.purchaseGuide;
   PurchaseCategory? get _categoryGuide => _guide
@@ -179,6 +196,12 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
     final product = context.product;
     final card = recommendedCard;
     final fallback = _categoryGuide?.isFallback ?? false;
+    final topCards = categoryTopCards(
+      homeCategory: category,
+      guide: widget.categoryGuide,
+      wallet: widget.cards,
+      catalog: widget.catalog,
+    );
     final safeTop = MediaQuery.paddingOf(context).top;
     return SingleChildScrollView(
       key: const ValueKey('decision-flow-home'),
@@ -285,13 +308,12 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                   const Expanded(child: _WalletSectionHeader(label: 'Use now')),
                   Flexible(
                     child: Text(
-                      fallback
-                          ? _categoryGuide?.tied == true
-                                ? 'Tied base-rate options for $category'
-                                : 'Base-rate option for $category'
-                          : _categoryGuide?.tied == true
-                          ? 'Tied best for $category'
-                          : 'Best known for $category',
+                      useNowLabel(
+                        category: category,
+                        fallback: fallback,
+                        tied: _categoryGuide?.tied == true,
+                        baseRate: _pick?.isBaseRate == true,
+                      ),
                       key: const ValueKey('decision-category-result'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -306,6 +328,7 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                 ],
               ),
               const SizedBox(height: 11),
+              if (category == 'Travel') _travelBooking(context),
               if (card == null)
                 AppPanel(
                   child: Text(
@@ -329,6 +352,7 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                   category: category,
                   option: _pick!,
                   isFallback: fallback,
+                  isBaseRate: _pick!.isBaseRate,
                   onWhy: () => _showWhy(context, card),
                   onAsk: () => widget.onAskRevo(
                     'Why should I use ${card.name} for $category?',
@@ -343,6 +367,23 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                   icon: const Icon(Icons.tune, size: 16),
                   label: const Text('Compare & options'),
                 ),
+              ),
+              if (topCards.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                CategoryTopCardsSection(
+                  key: ValueKey('home-category-top-cards-$category'),
+                  category: category,
+                  cards: topCards,
+                  onDetails: widget.onCardDetails ?? (_) {},
+                ),
+              ],
+              // What to get next follows what to use now. Top cards above
+              // ends on "your strategy decides what to apply for next".
+              const SizedBox(height: 25),
+              HomeStrategyPanel(
+                summary: widget.strategy,
+                onViewStrategy: () => context.go('/strategy'),
+                onBuildStrategy: () => context.push('/questionnaire'),
               ),
               const SizedBox(height: 22),
               IntrinsicHeight(
@@ -399,10 +440,6 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                 style: TextStyle(color: product.muted, fontSize: 12),
               ),
               const SizedBox(height: 8),
-              _DecisionNextMove(
-                target: widget.nextTarget,
-                onTap: () => context.go('/strategy'),
-              ),
               const ApplyOfferButton(placement: ApplyPlacement.recommendation),
               const SizedBox(height: 14),
               if (widget.showReminders)
@@ -415,6 +452,83 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
         ),
       ),
     );
+  }
+
+  /// The server ranks travel per booking channel. General travel (hotels,
+  /// rental cars, trains) and a flight booked with the airline can have
+  /// different best cards, e.g. Amex Gold's 3x on direct flights.
+  static const _homeTravelModes = [
+    ('general', 'Any travel'),
+    ('flights-direct', 'Flights direct'),
+    ('hotels-direct', 'Hotels direct'),
+  ];
+
+  Widget _travelBooking(BuildContext context) {
+    final guide = _guide;
+    if (guide == null) return const SizedBox.shrink();
+    final available = guide.travelModes.map((mode) => mode.id).toSet();
+    final modes = _homeTravelModes
+        .where((mode) => available.contains(mode.$1))
+        .toList();
+    if (modes.length < 2) return const SizedBox.shrink();
+    final product = context.product;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Wrap(
+        key: const ValueKey('decision-travel-booking'),
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final mode in modes)
+            ChoiceChip(
+              key: ValueKey('decision-travel-mode-${mode.$1}'),
+              label: Text(mode.$2),
+              labelStyle: TextStyle(
+                color: guide.travelMode == mode.$1
+                    ? product.action
+                    : product.ink,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+              selected: guide.travelMode == mode.$1,
+              showCheckmark: false,
+              selectedColor: product.subtle,
+              backgroundColor: product.surface,
+              side: BorderSide(
+                color: guide.travelMode == mode.$1
+                    ? product.action
+                    : product.border,
+              ),
+              visualDensity: VisualDensity.compact,
+              onSelected: (_) {
+                if (_travelLoading || guide.travelMode == mode.$1) return;
+                _loadTravelMode(mode.$1, guide.capsAvailable);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _loadTravelMode(String mode, bool caps) async {
+    final walletKey = widget.cards.map((c) => c.id).join('|');
+    setState(() => _travelLoading = true);
+    try {
+      final guide = await widget.onLoadGuide(mode, caps);
+      if (mounted && walletKey == widget.cards.map((c) => c.id).join('|')) {
+        setState(() => _categoryOverrides['travel'] = guide);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not update the booking type. Please retry.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _travelLoading = false);
+    }
   }
 
   void _showWhy(BuildContext context, CreditCard card) {
@@ -706,6 +820,7 @@ class _DecisionReason extends StatelessWidget {
     required this.category,
     required this.option,
     this.isFallback = false,
+    this.isBaseRate = false,
     required this.onWhy,
     required this.onAsk,
   });
@@ -714,6 +829,7 @@ class _DecisionReason extends StatelessWidget {
   final String category;
   final PurchaseOption option;
   final bool isFallback;
+  final bool isBaseRate;
   final VoidCallback onWhy;
   final VoidCallback onAsk;
 
@@ -731,7 +847,11 @@ class _DecisionReason extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${option.earnLabel}${isFallback ? ' before fees' : ''} · $category',
+            '${option.earnLabel}${isFallback
+                ? ' before fees'
+                : isBaseRate
+                ? ' base rate'
+                : ''} · $category',
             key: const ValueKey('decision-purchase-earn-label'),
             style: TextStyle(
               color: product.action,
@@ -818,72 +938,6 @@ class _DecisionMetric extends StatelessWidget {
           style: TextStyle(color: context.product.muted, fontSize: 10),
         ),
       ],
-    ),
-  );
-}
-
-class _DecisionNextMove extends StatelessWidget {
-  const _DecisionNextMove({required this.target, required this.onTap});
-
-  final String target;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: const Color(0xFF17151C),
-    borderRadius: BorderRadius.circular(18),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.all(17),
-        child: Row(
-          children: [
-            Container(
-              width: 39,
-              height: 39,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.north_east,
-                color: Colors.white,
-                size: 19,
-              ),
-            ),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'NEXT BEST MOVE',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .5),
-                      fontSize: 8,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Review $target',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
     ),
   );
 }
@@ -1128,6 +1182,31 @@ class _StudioCard extends StatelessWidget {
     }
     return '${words.first[0]}${words.last[0]}'.toUpperCase();
   }
+}
+
+/// The label above "Use now". The pick is the best card in the member's own
+/// wallet, not the card best known for the category, so say so; and say when
+/// it only wins on a catch-all base rate.
+@visibleForTesting
+String useNowLabel({
+  required String category,
+  required bool fallback,
+  required bool tied,
+  required bool baseRate,
+}) {
+  if (fallback) {
+    return tied
+        ? 'Tied base-rate options for $category'
+        : 'Base-rate option for $category';
+  }
+  if (baseRate) {
+    return tied
+        ? 'Tied base rates: no $category bonus in your wallet'
+        : 'Your best option: base rate';
+  }
+  return tied
+      ? 'Tied best in your wallet for $category'
+      : 'Best in your wallet for $category';
 }
 
 String _signedDollars(int value) =>
