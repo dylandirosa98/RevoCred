@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/logic/card_credits.dart';
 import '../../../core/logic/card_line.dart';
 import '../../../core/logic/card_search.dart';
 import '../../../core/logic/strategy_digest.dart';
@@ -62,9 +63,7 @@ class _StrategyScreenState extends ConsumerState<StrategyScreen> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 7),
-                const Text(
-                  'Complete the questionnaire to create your application roadmap.',
-                ),
+                const Text('Answer five short steps to get your plan.'),
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: () => context.push('/questionnaire'),
@@ -235,7 +234,7 @@ class _SearchResult extends StatelessWidget {
         style: const TextStyle(fontWeight: FontWeight.w800),
       ),
       subtitle: Text(
-        '${card.issuer} · Up to ${card.multiplier} · ${annualFeeLabel(card.annualFee)}',
+        '${card.issuer} · Up to ${highestRate(card)} · ${annualFeeLabel(card.annualFee)}',
       ),
       trailing: const Icon(Icons.arrow_forward, size: 17),
     ),
@@ -274,7 +273,7 @@ class _PopularCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    'Up to ${card.multiplier} · ${annualFeeLabel(card.annualFee)}',
+                    'Up to ${highestRate(card)} · ${annualFeeLabel(card.annualFee)}',
                     style: TextStyle(
                       color: context.product.muted,
                       fontSize: 11,

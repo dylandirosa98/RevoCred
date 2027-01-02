@@ -772,7 +772,7 @@ class AppData {
         stage: entry.key == 0 ? 'Top match' : 'Option ${entry.key + 1}',
         note:
             _stringList(item['reasons']).firstOrNull ??
-            'Calculated by the deterministic recommendation engine.',
+            'Based on your answers and cards.',
         estimatedValue:
             ((item['first_year_estimate_cents'] as num?)?.round() ?? 0) ~/ 100,
       );
@@ -1000,6 +1000,7 @@ class ReferenceCard {
     required this.sourceUrl,
     required this.sourceCapturedOn,
     this.catalogCardId,
+    this.publicTerms,
   });
 
   factory ReferenceCard.fromJson(Map<String, dynamic> json) => ReferenceCard(
@@ -1016,6 +1017,11 @@ class ReferenceCard {
     sourceUrl: (json['source_url'] ?? '') as String,
     sourceCapturedOn: (json['source_captured_on'] ?? '') as String,
     catalogCardId: json['catalog_card_id'] as String?,
+    publicTerms: json['community_terms'] is Map
+        ? PublicCardTerms.fromJson(
+            (json['community_terms'] as Map).cast<String, dynamic>(),
+          )
+        : null,
   );
 
   final String id;
@@ -1030,12 +1036,50 @@ class ReferenceCard {
   final String sourceCapturedOn;
   final String? catalogCardId;
 
+  /// Fee and rates from public data that nobody checked with the issuer. The
+  /// server uses them when the card is added without typed terms.
+  final PublicCardTerms? publicTerms;
+
   bool get hasTerms => termsStatus == 'verified' && rewardRates.isNotEmpty;
+
+  /// The issuer's page for this card, or empty. The public data project the
+  /// card list comes from is not the issuer.
+  String get issuerUrl => [sourceUrl, publicTerms?.issuerUrl ?? '']
+      .where(
+        (url) =>
+            url.startsWith('https://') && !url.startsWith('https://github.com'),
+      )
+      .firstWhere((_) => true, orElse: () => '');
   // "Discover it Miles" already names its issuer; prefixing it again would
   // read "Discover Discover it Miles".
   String get label => name.toLowerCase().startsWith(issuer.toLowerCase())
       ? name
       : '$issuer $name';
+}
+
+/// What public data says a card costs and earns.
+class PublicCardTerms {
+  const PublicCardTerms({
+    required this.annualFeeCents,
+    required this.rewardRates,
+    required this.rewardsType,
+    this.issuerUrl = '',
+  });
+
+  factory PublicCardTerms.fromJson(Map<String, dynamic> json) =>
+      PublicCardTerms(
+        annualFeeCents: (json['annual_fee_cents'] as num?)?.round() ?? 0,
+        rewardRates: ((json['reward_rates'] as Map?) ?? const {}).map(
+          (key, value) => MapEntry('$key', (value as num).toDouble()),
+        ),
+        rewardsType: (json['rewards_type'] ?? '').toString(),
+        issuerUrl: (json['issuer_url'] ?? '').toString(),
+      );
+
+  final int annualFeeCents;
+  final Map<String, double> rewardRates;
+  final String rewardsType;
+  final String issuerUrl;
 }
 
 class QuestionnaireAnswers {

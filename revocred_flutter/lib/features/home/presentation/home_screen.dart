@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../explore/presentation/explore_rewards_entry.dart';
 import '../../../core/logic/wallet_score.dart';
-import '../../../core/logic/card_art.dart';
+import '../../../core/logic/card_credits.dart';
 import '../../../core/logic/money.dart';
 import '../../../core/logic/ongoing_value.dart';
 import '../../../core/logic/playbook.dart';
@@ -20,6 +20,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/category_icon.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/pwa_install_banner.dart';
+import '../../../shared/widgets/credit_card_view.dart';
 import '../../../shared/widgets/send_revo_message.dart';
 import '../../cards/presentation/card_details_sheet.dart';
 import '../logic/category_top_cards.dart';
@@ -320,12 +321,14 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                   Expanded(
                     flex: 2,
                     child: Text(
-                      useNowLabel(
-                        category: category,
-                        fallback: fallback,
-                        tied: _categoryGuide?.tied == true,
-                        baseRate: _pick?.isBaseRate == true,
-                      ),
+                      widget.cards.isEmpty
+                          ? 'Add your cards to see your best one'
+                          : useNowLabel(
+                              category: category,
+                              fallback: fallback,
+                              tied: _categoryGuide?.tied == true,
+                              baseRate: _pick?.isBaseRate == true,
+                            ),
                       key: const ValueKey('decision-category-result'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -468,7 +471,8 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                     itemBuilder: (context, index) => _StudioCard(
                       card: widget.cards[index],
                       preferred: widget.cards[index].id == card?.id,
-                      onTap: () => context.go('/cards'),
+                      onTap: () =>
+                          context.go('/cards?card=${widget.cards[index].id}'),
                     ),
                   ),
                 ),
@@ -838,12 +842,7 @@ class _DecisionCard extends StatelessWidget {
                 ),
               ],
             ),
-            child: Image.asset(
-              cardArtAsset(card),
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              semanticLabel: '${card.name}, stylized card illustration',
-            ),
+            child: CreditCardArt(card: card, width: width, height: height),
           ),
         ),
       );
@@ -962,7 +961,7 @@ class _DecisionMetric extends StatelessWidget {
               Text(
                 label,
                 maxLines: 2,
-                style: TextStyle(color: context.product.muted, fontSize: 10),
+                style: TextStyle(color: context.product.muted, fontSize: 11),
               ),
               const SizedBox(height: 7),
               Text(
@@ -977,7 +976,7 @@ class _DecisionMetric extends StatelessWidget {
               const SizedBox(height: 5),
               Text(
                 detail,
-                style: TextStyle(color: context.product.muted, fontSize: 10),
+                style: TextStyle(color: context.product.muted, fontSize: 11),
               ),
             ],
           ),
@@ -1071,7 +1070,9 @@ class _StudioCard extends StatelessWidget {
     return ((width - 22) / _walletArtAspectRatio +
                 38 +
                 lineHeight *
-                    (scaler.scale(8) + 2 * scaler.scale(13) + scaler.scale(9)))
+                    (scaler.scale(10) +
+                        2 * scaler.scale(13) +
+                        scaler.scale(10.5)))
             .ceilToDouble() +
         2; // Border plus whole-pixel text line rounding.
   }
@@ -1118,11 +1119,12 @@ class _StudioCard extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
                     child: AspectRatio(
                       aspectRatio: _walletArtAspectRatio,
-                      child: Image.asset(
-                        cardArtAsset(card),
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
-                        excludeFromSemantics: true,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => CreditCardArt(
+                          card: card,
+                          width: constraints.maxWidth,
+                          height: constraints.maxHeight,
+                        ),
                       ),
                     ),
                   ),
@@ -1141,7 +1143,7 @@ class _StudioCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: product.muted,
-                                  fontSize: 8,
+                                  fontSize: 10,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -1157,9 +1159,9 @@ class _StudioCard extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: product.action,
-                                      fontSize: 7,
+                                      fontSize: 10,
                                       fontWeight: FontWeight.w700,
-                                      letterSpacing: .6,
+                                      letterSpacing: .3,
                                     ),
                                   ),
                                 ),
@@ -1182,26 +1184,27 @@ class _StudioCard extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                card.multiplier,
+                                // The best rate the card has, which may not be
+                                // the one for the purchase chosen above.
+                                'Up to ${highestRate(card)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: product.muted,
-                                  fontSize: 9,
+                                  fontSize: 10.5,
                                 ),
                               ),
                             ),
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(
-                                'FEE ${card.annualFee}',
+                                'Fee ${card.annualFee}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.right,
                                 style: TextStyle(
                                   color: product.muted,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 10.5,
                                 ),
                               ),
                             ),
@@ -1251,9 +1254,7 @@ String useNowLabel({
         : 'Best everyday rate for $category';
   }
   if (baseRate) {
-    return tied
-        ? 'No $category bonus: your cards tie'
-        : 'Your best everyday rate';
+    return tied ? 'Your cards tie for $category' : 'Your best everyday rate';
   }
   return tied
       ? 'Tied best in your wallet for $category'

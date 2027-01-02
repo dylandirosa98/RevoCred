@@ -111,6 +111,7 @@ class AppController extends Notifier<AppState> {
         if (changedAccount ||
             (session.authenticated && !state.isAuthenticated)) {
           _sessionGeneration++;
+          unawaited(draftStore.saveAwaiting(null));
           state = AppState(
             isAuthenticated: true,
             isLoading: true,
@@ -261,6 +262,11 @@ class AppController extends Notifier<AppState> {
         }
         if (generation != _sessionGeneration) return;
         await draftStore.clear();
+      } else if (!_config.useMocks && local != null) {
+        // Answered as a visitor, then signed in to an account with a plan.
+        notice =
+            'We kept the plan already in your account. To change it, tap Tune your recommendation in Profile.';
+        await draftStore.clear();
       }
       if (!_config.useMocks && handoff != null) {
         // Imported, or the account already had a plan. Either way it is done.
@@ -376,6 +382,7 @@ class AppController extends Notifier<AppState> {
   /// (importing a pending plan) and supersede the one started here. Callers
   /// route on the result, so they must not read the superseded, empty state.
   Future<void> _settle() async {
+    unawaited(draftStore.saveAwaiting(null));
     await refresh();
     for (
       var attempt = 0;
@@ -685,6 +692,10 @@ class AppController extends Notifier<AppState> {
   Future<void> prepareQuestionnaire() async {
     if (_config.useMocks) return;
     final generation = _sessionGeneration;
+    // Answers start from the saved account. An old copy would bring back a
+    // card or name that was changed on another device.
+    await catchUp(after: const Duration(seconds: 15));
+    if (generation != _sessionGeneration) return;
     final catalog = await _repository.loadCatalog();
     if (generation != _sessionGeneration) return;
     state = state.copyWith(data: state.data?.copyWith(catalog: catalog));

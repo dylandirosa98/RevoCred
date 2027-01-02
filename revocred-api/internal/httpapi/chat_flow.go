@@ -119,6 +119,17 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 		if provider, permitted = a.consentedChatProvider(w, r, input.AIConsentVersion); !permitted {
 			return
 		}
+		// The member may have turned AI off on another device. The saved
+		// permission decides, and this device asks again.
+		stored, err := a.repository.ChatConsent(r.Context(), userID)
+		if err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+		if stored != input.AIConsentVersion {
+			writeError(w, r, http.StatusConflict, "ai_consent_changed", "AI answers are off for your account. Review the sharing notice and send again.", nil)
+			return
+		}
 	} else {
 		stored, err := a.repository.ChatConsent(r.Context(), userID)
 		if err != nil {

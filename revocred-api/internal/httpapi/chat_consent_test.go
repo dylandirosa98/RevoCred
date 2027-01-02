@@ -14,6 +14,7 @@ import (
 
 	"github.com/revocred/revocred-api/internal/auth"
 	"github.com/revocred/revocred-api/internal/chat"
+	"github.com/revocred/revocred-api/internal/store"
 )
 
 type consentSpy struct {
@@ -41,7 +42,11 @@ func (p *consentSpy) Reply(context.Context, string, chat.Context) (chat.Reply, e
 }
 
 func consentHandler(provider chat.Provider) http.Handler {
-	return New(&fakeRepository{},
+	return consentHandlerWith(provider, &fakeRepository{})
+}
+
+func consentHandlerWith(provider chat.Provider, repository store.Repository) http.Handler {
+	return New(repository,
 		&fakeAuthenticator{user: auth.User{ID: "11111111-1111-4111-8111-111111111111"}},
 		fakeRecommender{}, provider, slog.New(slog.NewTextHandler(io.Discard, nil)), nil, time.Second)
 }
@@ -94,17 +99,21 @@ func TestChatRequiresCurrentPermissionForEachExternalRequest(t *testing.T) {
 	for _, path := range []string{"/v1/chat/messages"} {
 		t.Run(path, func(t *testing.T) {
 			provider := &consentSpy{version: strings.Repeat("a", 64)}
-			handler := consentHandler(provider)
+			repository := &fakeRepository{}
+			handler := consentHandlerWith(provider, repository)
 			for _, tc := range []struct {
-				name, consent string
-				status, calls int
+				name, stored, consent string
+				status, calls         int
 			}{
-				{"no permission", "", http.StatusCreated, 0},
-				{"stale permission", "old-version", http.StatusConflict, 0},
-				{"explicit permission", provider.version, http.StatusCreated, 1},
-				{"no carried permission", "", http.StatusCreated, 1},
+				{"no permission", "", "", http.StatusCreated, 0},
+				{"stale permission", provider.version, "old-version", http.StatusConflict, 0},
+				// Turned off on another device: this one must not reach the AI.
+				{"withdrawn elsewhere", "", provider.version, http.StatusConflict, 0},
+				{"explicit permission", provider.version, provider.version, http.StatusCreated, 1},
+				{"no carried permission", "", "", http.StatusCreated, 1},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
+					repository.chatConsent = tc.stored
 					payload := map[string]string{"content": "Explain my plan"}
 					if tc.consent != "" {
 						payload["ai_consent_version"] = tc.consent

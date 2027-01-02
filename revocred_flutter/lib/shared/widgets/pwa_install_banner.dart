@@ -132,7 +132,7 @@ class _PwaInstallBannerState extends ConsumerState<PwaInstallBanner> {
                       key: const ValueKey('pwa-install-button'),
                       onPressed: _prompting ? null : _install,
                       style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 38),
+                        minimumSize: const Size(0, 44),
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                       ),
                       child: Text(_prompting ? 'Installing…' : 'Install app'),
@@ -146,7 +146,7 @@ class _PwaInstallBannerState extends ConsumerState<PwaInstallBanner> {
               onPressed: _dismiss,
               tooltip: 'Dismiss install hint',
               icon: Icon(Icons.close, size: 18, color: product.muted),
-              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             ),
           ],
         ),

@@ -72,8 +72,11 @@ OngoingValue estimateOngoingValue(
         anniversary += r['face_cents'] as int;
       } else if (r['kind'] == 'credit') {
         final category = r['category'] as String;
+        // The cash back path never asks about travel, so spending on it says
+        // more than the scope.
         if (category == 'travel' &&
-            (travelScope == 'none' || travelScope == 'no_travel')) {
+            (travelScope == 'none' || travelScope == 'no_travel') &&
+            budget(['travel', 'flights', 'hotels']) <= 0) {
           b['status'] = 'incompatible_profile';
         } else {
           final estimate = math.min(

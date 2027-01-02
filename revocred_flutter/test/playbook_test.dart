@@ -55,6 +55,16 @@ void main() {
     ]);
   });
 
+  test('card 1 waits after a later card that is already held', () {
+    final got = buildPlaybook(
+      code: 'S14',
+      walletNames: const ['Freedom Flex'],
+    )!;
+    expect(got.nextStep!.name, 'Double Cash');
+    expect(got.nextStep!.afterCard, 'Freedom Flex');
+    expect(got.nextStep!.timing, 'Apply 4+ months after opening Freedom Flex');
+  });
+
   test('beginner ladders open a Chase checking account first', () {
     final fresh = buildPlaybook(code: 'S10', walletNames: const [])!;
     expect(fresh.preStep?.action, 'Open a Chase checking account first');

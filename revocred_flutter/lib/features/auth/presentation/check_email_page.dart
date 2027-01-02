@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/data/app_repository.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/tap_guard.dart';
 import 'email_code_form.dart';
 
 /// Shown right after sign-up, in place of any form: the account only opens
@@ -16,6 +17,7 @@ class CheckEmailPage extends StatefulWidget {
     required this.onChangeEmail,
     required this.onSignIn,
     this.justSent = true,
+    this.startedBefore = false,
     super.key,
   });
 
@@ -25,6 +27,9 @@ class CheckEmailPage extends StatefulWidget {
   /// False when a member signs in to an account they never verified: the
   /// email may be long gone, so another can be sent right away.
   final bool justSent;
+
+  /// This email started signing up earlier, with a password that still counts.
+  final bool startedBefore;
   final Future<void> Function() onResend;
   final VoidCallback onChangeEmail;
   final VoidCallback onSignIn;
@@ -191,6 +196,15 @@ class _CheckEmailPageState extends State<CheckEmailPage> {
                         ],
                       ),
                     ),
+                    if (widget.startedBefore) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        'You started signing up with this email before, so the first password you chose is the one that works. You can reset it after you verify.',
+                        key: const ValueKey('check-email-started-before'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: product.ink, height: 1.45),
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     Text(
                       'Can’t find it? Check your spam folder. If you already have an account with this email, we do not send a new one: sign in instead.',
@@ -226,15 +240,25 @@ class _CheckEmailPageState extends State<CheckEmailPage> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    TextButton(
-                      key: const ValueKey('check-email-change'),
-                      onPressed: widget.onChangeEmail,
-                      child: const Text('Use a different email'),
-                    ),
-                    TextButton(
-                      key: const ValueKey('check-email-sign-in'),
-                      onPressed: widget.onSignIn,
-                      child: const Text('Already verified? Sign in'),
+                    // Where the sign-up button was a moment ago.
+                    TapGuard(
+                      id: 'check-email',
+                      wait: const Duration(seconds: 1),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextButton(
+                            key: const ValueKey('check-email-change'),
+                            onPressed: widget.onChangeEmail,
+                            child: const Text('Use a different email'),
+                          ),
+                          TextButton(
+                            key: const ValueKey('check-email-sign-in'),
+                            onPressed: widget.onSignIn,
+                            child: const Text('Already verified? Sign in'),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

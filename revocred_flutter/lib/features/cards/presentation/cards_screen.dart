@@ -39,6 +39,8 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
   List<ReferenceCard> _indexResults = const [];
   static const _firstIndexCards = 12;
   int _shownIndexCards = _firstIndexCards;
+  bool _handledRouteCard = false;
+  ({String cardId, int request})? _show;
   bool _indexSearching = false;
   String? _indexError;
 
@@ -69,6 +71,8 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
       _handledRouteSearch = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        // A new search, not the one typed here last time.
+        if (_searchController.text.isNotEmpty) _searchController.clear();
         _openCardPicker();
         // Consume the request. The Cards tab keeps its state while another tab
         // is shown, so leaving `?search=1` in place would stop the Home search
@@ -77,6 +81,17 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
       });
     } else if (!openSearch) {
       _handledRouteSearch = false;
+    }
+    // Another page asked for one card of the wallet.
+    final wanted = GoRouterState.of(context).uri.queryParameters['card'];
+    if (wanted != null && !_handledRouteCard) {
+      _handledRouteCard = true;
+      _show = (cardId: wanted, request: (_show?.request ?? 0) + 1);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) GoRouter.of(context).go('/cards');
+      });
+    } else if (wanted == null) {
+      _handledRouteCard = false;
     }
     final query = _searchController.text.trim();
     final next = strategyNextCard(data);
@@ -317,6 +332,8 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                       subtitle: Text(
                         card.hasTerms
                             ? '${card.issuer} · Earn rates on file'
+                            : card.publicTerms != null
+                            ? '${card.issuer} · Earn rates from public data'
                             : '${card.issuer} · Earn rates not on file. You can enter them.',
                       ),
                       trailing:
@@ -386,6 +403,7 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
         if (data.wallet.isNotEmpty) ...[
           WalletCardStack(
             cards: data.wallet,
+            show: _show,
             onAskRevo: _askRevo,
             onRemove: _confirmRemove,
             onFeeMonth: state.isAuthenticated ? _pickFeeMonth : null,

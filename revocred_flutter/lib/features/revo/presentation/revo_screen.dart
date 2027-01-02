@@ -536,10 +536,12 @@ class _MessageDocument extends StatelessWidget {
                   ),
                 ),
               Expanded(
-                child: SelectableText(
-                  message.content,
-                  semanticsLabel: 'You asked: ${message.content}',
-                  style: TextStyle(color: product.ink, height: 1.5),
+                child: SelectionArea(
+                  child: Text(
+                    message.content,
+                    semanticsLabel: 'You asked: ${message.content}',
+                    style: TextStyle(color: product.ink, height: 1.5),
+                  ),
                 ),
               ),
             ],

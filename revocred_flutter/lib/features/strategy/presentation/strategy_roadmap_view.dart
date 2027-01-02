@@ -194,7 +194,7 @@ class StrategyRoadmapView extends StatelessWidget {
                     ),
                   ),
                   const Text(
-                    'Plan today. Travel tomorrow.',
+                    'Plan today. Earn more tomorrow.',
                     style: TextStyle(fontSize: 12, color: Colors.white),
                   ),
                 ],
@@ -703,7 +703,9 @@ class _PlanStep extends StatelessWidget {
           if (eligibility != null) ...[
             const SizedBox(height: 8),
             Text(
-              'This card usually needs $eligibility. Paying the earlier cards on time helps you get there, so wait until your credit is ready.',
+              number == 1
+                  ? 'This card usually needs $eligibility. First pay every bill on time and keep your balances low. Many banks can show your chances before you apply, without affecting your score.'
+                  : 'This card usually needs $eligibility. Paying the earlier cards on time helps you get there, so wait until your credit is ready.',
               style: TextStyle(
                 color: product.warning,
                 fontSize: 12,

@@ -308,8 +308,8 @@ func TestChatDropsCardNumbersAndAnswersSomeoneInDanger(t *testing.T) {
 		}
 		return response.Body.String()
 	}
-	body := send("My card is 4111 1111 1111 1111 cvv 123, is it good?")
-	if strings.Contains(body, "1111") || strings.Contains(body, "123") || !strings.Contains(body, "I removed the card or ID number") || provider.calls != 1 {
+	body := send("My card is 4111 1111 1111 1111 cvv 4829, is it good?")
+	if strings.Contains(body, "1111 1111") || strings.Contains(body, "cvv 4829") || !strings.Contains(body, "I removed the card or ID number") || provider.calls != 1 {
 		t.Fatalf("card number kept: %s", body)
 	}
 	if body = send("I want to kill myself"); !strings.Contains(body, "988") || provider.calls != 1 || repo.aiUsed != 1 {

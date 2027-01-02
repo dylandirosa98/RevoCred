@@ -115,7 +115,13 @@ class _StrategyReportScreenState extends ConsumerState<StrategyReportScreen> {
               icon: const Icon(Icons.person_add_alt_1),
               label: const Text('Finish creating my account'),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            TextButton(
+              key: const ValueKey('change-answers'),
+              onPressed: () => context.go('/questionnaire'),
+              child: const Text('Change my answers'),
+            ),
+            const SizedBox(height: 8),
           ],
           // Side by side normally; stacked when large text would otherwise
           // break "Download PDF" mid-word.

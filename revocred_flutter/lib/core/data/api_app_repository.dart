@@ -343,6 +343,14 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
         message: result.session == null
             ? 'Check your email to confirm the account.'
             : 'Account created.',
+        // The server keeps the first password of an unconfirmed account.
+        startedBefore:
+            result.session == null &&
+            DateTime.now().difference(
+                  DateTime.tryParse(result.user?.createdAt ?? '') ??
+                      DateTime.now(),
+                ) >
+                const Duration(minutes: 5),
       );
     } on AuthException catch (error) {
       if (error.code == 'user_already_exists' || error.code == 'email_exists') {

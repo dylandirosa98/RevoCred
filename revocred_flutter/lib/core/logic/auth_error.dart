@@ -15,6 +15,8 @@ String friendlyAuthError(AuthException error) {
     'validation_failed' => 'Enter a valid email address.',
     'weak_password' =>
       'Choose a stronger password: at least 12 characters, and not one that is easy to guess.',
+    'email_exists' ||
+    'user_already_exists' => "You can't use that email. Try another one.",
     'same_password' =>
       'Choose a password that is different from your current one.',
     'over_email_send_rate_limit' =>

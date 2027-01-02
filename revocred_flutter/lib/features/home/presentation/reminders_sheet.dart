@@ -125,10 +125,14 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
     }
   }
 
-  void _navigateToRoute(String route) {
-    if (route.isEmpty) return;
+  void _open(ReminderItem item) {
+    if (item.route.isEmpty) return;
     Navigator.of(context).pop();
-    context.go(route);
+    context.go(
+      item.route == '/cards' && item.cardId.isNotEmpty
+          ? '/cards?card=${item.cardId}'
+          : item.route,
+    );
   }
 
   @override
@@ -281,7 +285,7 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Recurring card credits, upcoming annual fee check-ins, and wallet nudges will appear here automatically.',
+                              'Card credits to use, annual fees coming up and tips about your cards will appear here.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: product.muted,
@@ -302,7 +306,7 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
                               : null,
                           onDismiss: () => _setStatus(item, 'dismissed'),
                           onOpenRoute: item.route.isNotEmpty
-                              ? () => _navigateToRoute(item.route)
+                              ? () => _open(item)
                               : null,
                         ),
                         const SizedBox(height: 10),
@@ -385,12 +389,12 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
         _pickRenewalMonth(item);
       case 'review_card':
       case 'open_strategy':
-        _navigateToRoute(item.route);
+        _open(item);
       default:
         if (item.canComplete) {
           _setStatus(item, 'completed');
         } else if (item.route.isNotEmpty) {
-          _navigateToRoute(item.route);
+          _open(item);
         }
     }
   }
@@ -421,7 +425,7 @@ class _ReminderCard extends StatelessWidget {
       context,
     ).textTheme.labelLarge?.copyWith(fontSize: 12);
     final subtitleParts = <String>[
-      if (item.cardName.isNotEmpty) item.cardName,
+      if (!item.title.contains(item.cardName)) item.cardName,
       if (item.periodLabel.isNotEmpty) item.periodLabel,
     ];
     return Container(
@@ -622,7 +626,7 @@ class _HandledReminderTile extends StatelessWidget {
                 Text(
                   [
                     statusLabel,
-                    if (item.cardName.isNotEmpty) item.cardName,
+                    if (!item.title.contains(item.cardName)) item.cardName,
                     if (item.periodLabel.isNotEmpty) item.periodLabel,
                   ].join(' · '),
                   style: TextStyle(color: product.muted, fontSize: 11.5),

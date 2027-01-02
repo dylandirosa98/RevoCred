@@ -245,6 +245,13 @@ func Schedule(playbook *Playbook) {
 	lastHeld := ""
 	lastPlanned := ""
 	month := 0
+	// A card from later in the plan also counts as an application to wait after.
+	laterHeld := ""
+	for _, step := range playbook.Steps {
+		if step.Status == "have" && step.Position > 0 {
+			laterHeld = firstNonEmpty(step.CoveredBy, step.Name)
+		}
+	}
 	for i := range playbook.Steps {
 		step := &playbook.Steps[i]
 		step.AfterCard = ""
@@ -270,6 +277,10 @@ func Schedule(playbook *Playbook) {
 			step.EarliestMonth = &zero
 			month = 0
 			wait := step.MinMonthsAfterPrevious
+			if step.Position > 0 && lastHeld == "" && laterHeld != "" {
+				lastHeld = laterHeld
+				wait = max(wait, FirstGapMonths)
+			}
 			if wait == 0 || lastHeld == "" {
 				step.Timing = "Apply first"
 				step.TimingNote = "Card 1 of your plan. RevoCred does not see your past applications, so check those, the issuer’s rules and your budget before you apply."

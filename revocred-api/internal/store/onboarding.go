@@ -180,6 +180,7 @@ func previewReferenceCards(ctx context.Context, repo *Postgres, picks []domain.O
 			card.AnnualFeeCents = pick.AnnualFeeCents
 			card.RewardRates = pick.RewardRates
 			card.TransferablePoints = pick.Transferable
+			useReferenceCurrency(&card, repo.communityTermsFor(reference.OpenCardProductID))
 			input.OwnedCards = append(input.OwnedCards, card)
 		} else {
 			// Mirror the saved path: a skipped card is scored in the wallet

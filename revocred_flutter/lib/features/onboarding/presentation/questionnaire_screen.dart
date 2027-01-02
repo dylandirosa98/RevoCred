@@ -18,6 +18,7 @@ import '../../../shared/widgets/card_terms_sheet.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/custom_card_form.dart';
 import '../../../shared/widgets/issuer_mark.dart';
+import '../../../shared/widgets/tap_guard.dart';
 import '../../../core/logic/friendly_error.dart';
 
 class QuestionnaireScreen extends ConsumerStatefulWidget {
@@ -433,7 +434,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
                   Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 720),
-                      child: _navigation(),
+                      child: TapGuard(id: step, child: _navigation()),
                     ),
                   ),
                 ],
@@ -878,7 +879,9 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
             title: Text(card.label),
             subtitle: Text(
               card.hasTerms
-                  ? 'Earn rates on file (checked ${card.sourceCapturedOn})'
+                  ? 'Earn rates on file'
+                  : card.publicTerms != null
+                  ? 'Earn rates from public data'
                   : 'Earn rates not on file. You can enter them.',
             ),
             trailing: addedFromIndex.any((item) => item.referenceId == card.id)

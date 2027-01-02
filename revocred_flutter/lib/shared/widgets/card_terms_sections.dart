@@ -91,14 +91,14 @@ class CardTermsSections extends StatelessWidget {
             icon: Icons.bolt_outlined,
             iconColor: product.action,
             text: rate,
-            maxLines: 2,
+            maxLines: _briefLines(context),
           ),
         for (final perk in perks)
           _DetailRow(
             icon: Icons.check_circle_outline,
             iconColor: product.success,
             text: perk,
-            maxLines: 2,
+            maxLines: _briefLines(context),
           ),
         if (groups.credits.isNotEmpty) ...[
           const SizedBox(height: 4),
@@ -114,6 +114,10 @@ class CardTermsSections extends StatelessWidget {
     );
   }
 }
+
+/// Two lines, or enough for the same words when the phone's text is larger.
+int _briefLines(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(14) > 19 ? 6 : 2;
 
 CardDetailGroups _groupsFor(CreditCard card) => organizeCardDetails(
   rewards: card.pointMultipliers.isEmpty

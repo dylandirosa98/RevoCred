@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import '../../../core/logic/person_name.dart';
@@ -8,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/data/app_repository.dart';
 import '../../../core/data/demo_seed.dart';
+import '../../../core/data/onboarding_draft_store.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_logo.dart';
@@ -46,10 +48,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   /// Set after a sign-up that still needs its emailed link.
   String? awaitingEmail;
   bool emailJustSent = true;
+  bool startedBefore = false;
 
   @override
   void initState() {
     super.initState();
+    // An error is about what was typed before, so typing clears it.
+    email.addListener(_clearError);
+    password.addListener(_clearError);
     showForm = widget.savePlan || widget.signIn;
     if (widget.signIn) signingUp = false;
     // Carry the guest's own strategy name into the editable sign-up field.
@@ -59,6 +65,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     try {
       final controller = ref.read(appControllerProvider.notifier);
       final state = ref.read(appControllerProvider);
+      if (!widget.signIn && !state.isAuthenticated) {
+        awaitingEmail = controller.draftStore.awaitingEmail;
+        emailJustSent = awaitingEmail == null;
+      }
       final savedName =
           (state.isAuthenticated ? null : controller.draftStore.answers)
               ?.displayName ??
@@ -68,6 +78,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     } catch (_) {
       // The field remains editable and empty when no app repository exists.
     }
+  }
+
+  String _typed = '';
+  void _clearError() {
+    final typed = '${email.text}\n${password.text}';
+    if (typed == _typed) return;
+    _typed = typed;
+    if (submitting || (emailError == null && message == null)) return;
+    setState(() {
+      emailError = null;
+      message = null;
+    });
   }
 
   @override
@@ -106,6 +128,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         key: const ValueKey('auth-check-email'),
                         email: awaitingEmail!,
                         justSent: emailJustSent,
+                        startedBefore: startedBefore,
                         onCode: _verifyCode,
                         onResend: () => ref
                             .read(appRepositoryProvider)
@@ -243,12 +266,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     );
   }
 
-  void _leaveCheckEmail({required bool signUp}) => setState(() {
-    awaitingEmail = null;
-    showForm = true;
-    signingUp = signUp;
-    message = null;
-  });
+  void _leaveCheckEmail({required bool signUp}) {
+    unawaited(ref.read(onboardingDraftStoreProvider).saveAwaiting(null));
+    setState(() {
+      awaitingEmail = null;
+      showForm = true;
+      signingUp = signUp;
+      message = null;
+    });
+  }
 
   Future<void> _submit({required bool signUp}) async {
     if (submitting) return;
@@ -295,6 +321,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           : await controller.signIn(email.text.trim(), password.text);
       if (mounted) {
         final authenticated = ref.read(appControllerProvider).isAuthenticated;
+        if (!authenticated &&
+            ((result.success && signUp) || result.needsVerification)) {
+          unawaited(
+            ref
+                .read(onboardingDraftStoreProvider)
+                .saveAwaiting(email.text.trim()),
+          );
+        }
+        startedBefore = result.startedBefore;
         setState(() {
           messageIsError = !result.success;
           if (result.success && signUp && !authenticated) {
@@ -315,7 +350,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           }
           message =
               result.message ??
-              (result.success ? 'Signed in.' : 'Authentication failed.');
+              (result.success
+                  ? 'Signed in.'
+                  : 'Could not sign you in. Please try again.');
         });
         if (result.success) _openAccount();
       }
@@ -323,8 +360,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       if (mounted) {
         setState(() {
           messageIsError = true;
-          message =
-              'Unable to reach the authentication service. Check your connection and try again.';
+          message = 'Could not connect. Check your internet and try again.';
         });
       }
     } finally {

@@ -55,12 +55,18 @@ void main() {
         20300,
       );
       expect(
+        estimateOngoingValue([card], {'everyday': 1000}, 'none').creditsCents,
+        0,
+      );
+      // The cash back path sends 'none' without asking, but this member
+      // entered travel spending.
+      expect(
         estimateOngoingValue(
           [card],
           {'everyday': 1000, 'travel': 200},
           'none',
         ).creditsCents,
-        0,
+        21000,
       );
       expect(
         estimateOngoingValue(

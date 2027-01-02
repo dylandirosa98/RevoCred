@@ -1,3 +1,4 @@
+import '../models/app_models.dart';
 import 'money.dart';
 
 /// How often a credit's face value is granted, as far as the source says.
@@ -91,6 +92,18 @@ class CardDetailGroups {
   /// Whether some credit has no yearly amount and so is not in the total.
   bool get hasUncountedCredits =>
       credits.any((credit) => credit.annualCents == null);
+}
+
+/// The card's highest rate as its issuer states it, e.g. "8x" for travel booked
+/// on the bank's own site. [CreditCard.multiplier] only knows scored rates.
+String highestRate(CreditCard card) {
+  final top = organizeCardDetails(
+    rewards: card.pointMultipliers.isEmpty
+        ? [card.multiplier]
+        : card.pointMultipliers,
+    benefits: card.benefits,
+  ).rewards.firstOrNull;
+  return (top == null ? null : _leadingRate(top)) ?? card.multiplier;
 }
 
 /// Sorts a card's benefit lines into credits, rewards, benefits and notes.
@@ -653,8 +666,9 @@ const _issuerWords = {
 };
 
 final _everythingElse = RegExp(
-  // "at any other time" belongs to the rate before it.
-  r'\b(?:other(?! times?\b)|every|everything|everywhere|everyday|all purchases)\b',
+  // Not "other travel" or "at any other time": those are their own rates.
+  r'\bother(?:(?:\s+eligible)?\s+(?:purchases|spending)\b|$)|'
+  r'\b(?:every|everything|everywhere|everyday|all purchases)\b',
   caseSensitive: false,
 );
 

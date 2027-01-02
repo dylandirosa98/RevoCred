@@ -47,8 +47,13 @@ class ReportBrand extends StatelessWidget {
         ),
         if (!onDark)
           const Text(
-            'C R E D I T   C A R D   S T R A T E G Y',
-            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
+            'CREDIT CARD STRATEGY',
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 3,
+              wordSpacing: 3,
+            ),
           ),
       ],
     ),
@@ -88,7 +93,12 @@ class ReportScore extends StatelessWidget {
                   alignment: Alignment.bottomCenter,
                   children: [
                     Positioned.fill(
-                      child: CustomPaint(painter: ScoreGaugePainter(score)),
+                      child: CustomPaint(
+                        painter: ScoreGaugePainter(
+                          score,
+                          dark: Theme.of(context).brightness == Brightness.dark,
+                        ),
+                      ),
                     ),
                     FittedBox(
                       fit: BoxFit.scaleDown,
@@ -143,8 +153,9 @@ class ReportScore extends StatelessWidget {
 }
 
 class ScoreGaugePainter extends CustomPainter {
-  const ScoreGaugePainter(this.score);
+  const ScoreGaugePainter(this.score, {this.dark = false});
   final int score;
+  final bool dark;
 
   /// A circular semicircle regardless of the available widget's aspect ratio.
   static Rect arcBounds(Size size) {
@@ -171,20 +182,20 @@ class ScoreGaugePainter extends CustomPainter {
       math.pi,
       math.pi,
       false,
-      paint..color = const Color(0xffded8ec),
+      paint..color = dark ? const Color(0xff3a3350) : const Color(0xffded8ec),
     );
     canvas.drawArc(
       rect,
       math.pi,
       math.pi * score.clamp(0, 100) / 100,
       false,
-      paint..color = const Color(0xff6400ed),
+      paint..color = dark ? reportPurpleOnDark : const Color(0xff6400ed),
     );
   }
 
   @override
   bool shouldRepaint(ScoreGaugePainter oldDelegate) =>
-      oldDelegate.score != score;
+      oldDelegate.score != score || oldDelegate.dark != dark;
 }
 
 class ReportHeading extends StatelessWidget {

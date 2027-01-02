@@ -250,7 +250,18 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                       onPressed: busy
                           ? null
                           : () => run(
-                              () => repository.updateEmail(validatedEmail()),
+                              () {
+                                final address = validatedEmail();
+                                if (address.toLowerCase() ==
+                                    repository.accountEmail?.toLowerCase()) {
+                                  setState(
+                                    () => emailError =
+                                        'That is already your email.',
+                                  );
+                                  throw const _ShownAtField();
+                                }
+                                return repository.updateEmail(address);
+                              },
                               'Check both inboxes to confirm your email change.',
                             ),
                       child: const Text('Change email'),

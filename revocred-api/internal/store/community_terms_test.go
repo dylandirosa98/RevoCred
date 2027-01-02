@@ -115,6 +115,39 @@ func TestCommunityTermsChangeWalletMetricsNotRecommendations(t *testing.T) {
 	}
 }
 
+func TestTypedTermsKeepTheProductsCurrency(t *testing.T) {
+	terms := sampleTerms()
+	terms.PointValueCents, terms.RewardsType = .5, "travel"
+	typed := domain.CatalogCard{RewardsType: "cash_back", AnnualFeeCents: 15000, RewardRates: map[string]float64{"other": 3, "dining": 6}}
+	useReferenceCurrency(&typed, terms)
+	if typed.PointValueCents != .5 || typed.RewardsType != "travel" {
+		t.Fatalf("typed Hilton points are still cash: %+v", typed)
+	}
+	if typed.RewardRates["dining"] != 6 || typed.AnnualFeeCents != 15000 || typed.TermsSource == domain.TermsSourceCommunity {
+		t.Fatalf("typed terms changed: %+v", typed)
+	}
+	untouched := domain.CatalogCard{RewardsType: "cash_back"}
+	useReferenceCurrency(&untouched, nil)
+	if untouched.RewardsType != "cash_back" || untouched.PointValueCents != 0 {
+		t.Fatalf("a card without a known product changed: %+v", untouched)
+	}
+}
+
+func TestIssuerLinkIsTheIssuers(t *testing.T) {
+	for issuerURL, want := range map[string]string{
+		"https://www.hilton.com/en/hilton-honors/credit-cards/": "https://www.hilton.com/en/hilton-honors/credit-cards/",
+		"": "", "http://example.test": "",
+	} {
+		terms := sampleTerms()
+		terms.SourceURL, terms.IssuerURL = "https://github.com/thedavidweng/opencard-db", issuerURL
+		card := skippedCard()
+		applyCommunityTerms(&card, terms)
+		if card.SourceURL != want {
+			t.Errorf("issuer link for %q = %q, want %q", issuerURL, card.SourceURL, want)
+		}
+	}
+}
+
 func TestCommunityPointValueAppliedOnlyToSkippedTerms(t *testing.T) {
 	terms := sampleTerms()
 	terms.PointValueCents = .5

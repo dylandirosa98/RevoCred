@@ -255,7 +255,7 @@ void main() {
       expect(label(), 'Best in your wallet for Travel');
       expect(label(tied: true), 'Tied best in your wallet for Travel');
       expect(label(base: true), 'Your best everyday rate');
-      expect(label(base: true, tied: true), 'No Travel bonus: your cards tie');
+      expect(label(base: true, tied: true), 'Your cards tie for Travel');
       expect(
         label(fallback: true, base: true),
         'Best everyday rate for Travel',
