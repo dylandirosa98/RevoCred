@@ -14,6 +14,7 @@ import '../../../core/models/app_models.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/content_layout.dart';
+import '../../../shared/widgets/did_you_mean.dart';
 import '../../../shared/widgets/credit_card_view.dart';
 import '../../../shared/widgets/card_terms_sheet.dart';
 import '../../../shared/widgets/issuer_mark.dart';
@@ -243,12 +244,20 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                     const Text('All catalog cards are already in your wallet.')
                   else if (matches.isEmpty &&
                       indexOnly.isEmpty &&
-                      !_indexSearching)
+                      !_indexSearching) ...[
                     Text(
                       'No cards match “$query”. Check the spelling or add it manually.',
                       style: TextStyle(color: product.muted),
-                    )
-                  else
+                    ),
+                    DidYouMean(
+                      cards: data.catalog,
+                      query: query,
+                      onPick: (suggestion) {
+                        _searchController.text = suggestion;
+                        _searchChanged(suggestion);
+                      },
+                    ),
+                  ] else
                     for (final card in matches)
                       ListTile(
                         key: ValueKey('wallet-search-result-${card.id}'),

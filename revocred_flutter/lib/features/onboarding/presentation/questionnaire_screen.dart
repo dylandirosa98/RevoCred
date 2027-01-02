@@ -17,6 +17,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/card_terms_sheet.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/custom_card_form.dart';
+import '../../../shared/widgets/did_you_mean.dart';
 import '../../../shared/widgets/issuer_mark.dart';
 import '../../../core/logic/friendly_error.dart';
 
@@ -921,7 +922,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         else if (query.length >= 2 &&
             !indexSearching &&
             catalogRows.isEmpty &&
-            indexOnly.isEmpty)
+            indexOnly.isEmpty) ...[
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
@@ -929,6 +930,16 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
               style: TextStyle(fontSize: 13, color: product.muted),
             ),
           ),
+          DidYouMean(
+            cards: catalog,
+            query: query,
+            onPick: (suggestion) {
+              cardSearch.text = suggestion;
+              setState(() => cardQuery = suggestion);
+              _searchIndex();
+            },
+          ),
+        ],
         const SizedBox(height: 10),
         if (ref.read(appControllerProvider).isAuthenticated)
           OutlinedButton.icon(
