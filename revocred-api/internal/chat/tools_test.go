@@ -60,6 +60,24 @@ func TestToolQueriesKeepTheMemberPrivateInAddresses(t *testing.T) {
 		}
 	}
 }
+func TestNamesWithMarksStayPrivate(t *testing.T) {
+	for name, queries := range map[string][]string{
+		"O'Brien":    {"O'Brien Venture X", "best card for O’Brien", "o-brien-venture-x", "obrien travel card"},
+		"D’Angelo":   {"D'Angelo Chase Sapphire"},
+		"Anne-Marie": {"Anne-Marie Amex Gold", "anne marie amex gold"},
+		"Jo3":        {"jo3 card"},
+	} {
+		facts := snapshot{Member: memberFacts{FirstName: name}}
+		for _, query := range queries {
+			if !privateToolQuery(query, facts) {
+				t.Errorf("%s leaked in %q", name, query)
+			}
+		}
+		if privateToolQuery("Chase Sapphire Preferred dining rate", facts) {
+			t.Errorf("public topic blocked for %s", name)
+		}
+	}
+}
 func TestSearchFailureIsToolResult(t *testing.T) {
 	c := &recordingSearch{err: errors.New("offline")}
 	got := runWebTool(context.Background(), searchCall("web_search", `{"query":"Unfamiliar card benefits"}`), c, snapshot{})

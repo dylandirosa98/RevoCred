@@ -21,7 +21,7 @@ func sourceCard(t *testing.T, id string) domain.WalletCard {
 	}
 	for _, c := range cards {
 		if c.ID == id {
-			return domain.WalletCard{Status: "active", Card: &domain.CatalogCard{ID: id, Name: c.Name, RewardRates: map[string]float64{"other": 1}, RewardsType: "points", CommunityData: &carddata.Details{ID: id, Rewards: c.Rewards, LastVerified: c.LastVerified, IssuerURL: c.OfficialURL}}}
+			return domain.WalletCard{Status: "active", Card: &domain.CatalogCard{ID: id, Name: c.Name, RewardsType: "points", CommunityData: &carddata.Details{ID: id, Rewards: c.Rewards, LastVerified: c.LastVerified, IssuerURL: c.OfficialURL}}}
 		}
 	}
 	t.Fatal("fixture missing", id)

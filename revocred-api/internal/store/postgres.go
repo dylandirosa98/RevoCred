@@ -363,14 +363,23 @@ func (p *Postgres) CreateCustomCard(ctx context.Context, userID string, input do
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	slug := customSlug(input.Name)
-	var cardID, referenceSlug, sameNameIssuer string
+	var cardID, referenceSlug string
 	// Two banks can sell a card under one name; only the same bank's card is a
-	// duplicate.
-	err = tx.QueryRow(ctx, `SELECT issuer FROM revocred.catalog_cards WHERE owner_user_id = $1 AND slug = $2`, userID, slug).Scan(&sameNameIssuer)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	// duplicate. It may hold the plain slug or the one with its bank.
+	rows, err := tx.Query(ctx, `SELECT slug, issuer FROM revocred.catalog_cards WHERE owner_user_id = $1 AND slug IN ($2, $3)`, userID, slug, issuerSlug(slug, input.Issuer))
+	if err != nil {
 		return domain.WalletCard{}, fmt.Errorf("check custom card name: %w", err)
 	}
-	if err == nil && !strings.EqualFold(strings.TrimSpace(sameNameIssuer), strings.TrimSpace(input.Issuer)) {
+	sameName, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ Slug, Issuer string }])
+	if err != nil {
+		return domain.WalletCard{}, fmt.Errorf("check custom card name: %w", err)
+	}
+	for _, other := range sameName {
+		if strings.EqualFold(strings.TrimSpace(other.Issuer), strings.TrimSpace(input.Issuer)) {
+			return domain.WalletCard{}, ErrConflict
+		}
+	}
+	if len(sameName) > 0 {
 		slug = issuerSlug(slug, input.Issuer)
 	}
 	// Link the card to the search-index row with the exact same issuer and

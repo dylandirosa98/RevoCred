@@ -106,7 +106,47 @@ func applyRules(card domain.CatalogCard, category string, settings Settings, bas
 		}
 		return base, conditional, true
 	}
-	return applyCommunity(card, category, settings, base)
+	option, conditional := applyCommunity(card, category, settings, base)
+	option, conditional = preferCatalog(card, category, settings, base, option, conditional)
+	return option, conditional, true
+}
+
+// publicSource labels a rate that only the public card record knows.
+const publicSource = "Public card data (OpenCard DB), not checked with the issuer"
+
+// preferCatalog lets the catalog's issuer-checked rate decide whenever it has
+// one for this purchase. The public record then only adds its limit notes, and
+// rates the catalog does not cover keep the public record's label and date.
+func preferCatalog(card domain.CatalogCard, category string, settings Settings, base, option Option, conditional []Option) (Option, []Option) {
+	if category == "travel" && settings.TravelMode != "general" && settings.TravelMode != "flights-direct" && settings.TravelMode != "hotels-direct" {
+		return option, conditional // The catalog does not hold portal rates.
+	}
+	rate, ok := card.RewardRates[storedKey(category, settings)]
+	if !ok || !validRate(rate) {
+		return option, conditional
+	}
+	checked := func(o Option) Option {
+		o.Source, o.SourceURL, o.LastVerified = base.Source, base.SourceURL, base.LastVerified
+		return o
+	}
+	if !option.BaseRate && option.Rate == rate {
+		return checked(option), conditional
+	}
+	if !settings.CapsAvailable {
+		for i := range conditional {
+			if conditional[i].Rate == rate {
+				conditional[i] = checked(conditional[i])
+				return option, conditional
+			}
+		}
+	}
+	stored, capped := applyStored(card, category, settings, base)
+	for _, other := range conditional {
+		if other.Rate > stored.Rate {
+			capped = append(capped, other)
+		}
+	}
+	return stored, capped
 }
 
 const yearlyLimitNote = "This rate has a yearly spending limit."
@@ -197,7 +237,7 @@ func storedBookingOptions(card domain.CatalogCard, settings Settings, base Optio
 	return out
 }
 
-func applyCommunity(card domain.CatalogCard, category string, settings Settings, base Option) (Option, []Option, bool) {
+func applyCommunity(card domain.CatalogCard, category string, settings Settings, base Option) (Option, []Option) {
 	conditional := []Option{}
 	d := card.CommunityData
 	for _, sourceRule := range d.Rewards.Categories {
@@ -210,6 +250,7 @@ func applyCommunity(card domain.CatalogCard, category string, settings Settings,
 		candidate.EarnLabel = earningLabel(candidate.Rate, card)
 		candidate.Reason = sourceRule.Label
 		candidate.BaseRate = false
+		candidate.Source, candidate.SourceURL, candidate.LastVerified = publicSource, d.IssuerURL, d.LastVerified
 		candidate.Conditions = []string{}
 		if spec.Note != "" {
 			candidate.Conditions = append(candidate.Conditions, spec.Note)
@@ -228,5 +269,5 @@ func applyCommunity(card domain.CatalogCard, category string, settings Settings,
 			base = candidate
 		}
 	}
-	return base, conditional, true
+	return base, conditional
 }

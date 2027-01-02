@@ -7,7 +7,8 @@ func conditional(note string, categories ...string) rule {
 	return rule{Categories: categories, Conditional: true, Note: note}
 }
 
-var quarterly = conditional("Only in the quarter's bonus categories, after you activate them. Up to $1,500 in purchases each quarter.", "groceries", "gas", "online-shopping", "wholesale-clubs", "general-purchases")
+// Capped keeps the record's own limit from being written a second time.
+var quarterly = rule{Categories: []string{"groceries", "gas", "online-shopping", "wholesale-clubs", "general-purchases"}, Conditional: true, Capped: true, Note: "Only in the quarter's bonus categories, after you activate them. Up to $1,500 in purchases each quarter."}
 
 var categoryReviewed = map[string]map[string]rule{
 	"us-capital-one-quicksilver": {

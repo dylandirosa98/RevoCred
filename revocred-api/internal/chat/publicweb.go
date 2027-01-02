@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os/exec"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -192,9 +193,13 @@ func privateToolQuery(query string, facts snapshot) bool {
 		return true
 	}
 	words := toolWordPattern.FindAllString(digitCommaPattern.ReplaceAllString(strings.ToLower(query), "$1$2"), -1)
-	if name := strings.ToLower(strings.TrimSpace(facts.Member.FirstName)); len(name) >= 2 {
-		for _, word := range words {
-			if word == name || (len(name) >= 6 && strings.Contains(word, name)) {
+	// The name is split like the query, so "O'Brien" is found in "O'Brien
+	// Venture X" and in "o-brien-venture-x".
+	if name := toolWordPattern.FindAllString(strings.ToLower(facts.Member.FirstName), -1); len(strings.Join(name, "")) >= 2 {
+		joined := strings.Join(name, "")
+		for i, word := range words {
+			if word == joined || (len(joined) >= 6 && strings.Contains(word, joined)) ||
+				(i+len(name) <= len(words) && slices.Equal(words[i:i+len(name)], name)) {
 				return true
 			}
 		}

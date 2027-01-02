@@ -104,17 +104,19 @@ func Build(wallet []domain.WalletCard, settings Settings) []Category {
 						break
 					}
 				}
-				if base := d.Rewards.BaseRate.PointsPerDollar; base != nil && validRate(*base) {
+				// The catalog's issuer-checked rate comes first. The public record
+				// fills gaps and is then labeled as such.
+				if base := d.Rewards.BaseRate.PointsPerDollar; (!ok || !validRate(rate)) && base != nil && validRate(*base) {
 					rate = *base
 					ok = true
-					url = d.IssuerURL
-					if d.Rewards.RateType == "cashback_percent" {
-						unit = "%"
-						currency = "cash back"
-					} else {
-						unit = "x"
-						currency = d.Rewards.CurrencyLabel
-					}
+					source, url, date = publicSource, d.IssuerURL, d.LastVerified
+				}
+				if d.Rewards.RateType == "cashback_percent" {
+					unit = "%"
+					currency = "cash back"
+				} else if d.Rewards.CurrencyLabel != "" {
+					unit = "x"
+					currency = d.Rewards.CurrencyLabel
 				}
 			}
 			if !ok || !validRate(rate) {
