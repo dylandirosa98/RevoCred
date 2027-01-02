@@ -646,6 +646,16 @@ class _PlanStep extends StatelessWidget {
                       height: 1.3,
                     ),
                   ),
+                  // The cost of a card still to get, visible without opening.
+                  if (card case final card? when !slot.isCovered)
+                    Text(
+                      '${card.annualFee} annual fee',
+                      style: TextStyle(
+                        color: product.muted,
+                        fontSize: 12,
+                        height: 1.3,
+                      ),
+                    ),
                   // Visible without opening, so nobody applies too early.
                   if (eligibility != null)
                     Text(

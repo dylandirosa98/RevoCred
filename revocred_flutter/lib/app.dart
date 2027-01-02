@@ -156,12 +156,7 @@ class _RevoCredAppState extends ConsumerState<RevoCredApp> {
               // Router redirects protect deep links; hide private pages immediately
               // while an expired session or logout redirect is being processed.
               if (!ref.read(appConfigProvider).useMocks &&
-                  !const [
-                    '/welcome',
-                    '/questionnaire',
-                    '/legal',
-                    '/account-recovery',
-                  ].contains(path) &&
+                  !guestPaths.contains(path) &&
                   !(path == '/strategy-report' &&
                       state.data?.isPersonalPreview == true) &&
                   !state.passwordRecovery) {

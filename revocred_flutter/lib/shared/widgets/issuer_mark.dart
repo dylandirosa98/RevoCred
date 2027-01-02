@@ -77,7 +77,7 @@ const _issuerStyles = {
   'american express': IssuerStyle('AX', Color(0xFF2671B9)),
   'amex': IssuerStyle('AX', Color(0xFF2671B9)),
   'capital one': IssuerStyle('C1', Color(0xFF0B3B5E)),
-  'citi': IssuerStyle('citi', Color(0xFF056DAE)),
+  'citi': IssuerStyle('Citi', Color(0xFF056DAE)),
   'discover': IssuerStyle('D', Color(0xFFE37D2F)),
   'wells fargo': IssuerStyle('WF', Color(0xFFC8102E)),
   'us bank': IssuerStyle('US', Color(0xFF0C2074)),

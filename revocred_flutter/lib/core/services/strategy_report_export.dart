@@ -384,7 +384,7 @@ Future<Uint8List> buildStrategyReportPdf(
             pw.SizedBox(height: 6),
           ],
           _text(
-            'Educational guidance, not approval advice. Pay statements in full, verify current issuer terms, and check account history before applying. Interest can erase rewards. Demo terms, if present, are unverified.',
+            'Educational guidance, not approval advice. Pay statements in full, verify current issuer terms, and check account history before applying. Interest can erase rewards.',
             size: 8,
           ),
           pw.SizedBox(height: 10),

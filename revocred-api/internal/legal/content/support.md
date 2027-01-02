@@ -8,8 +8,8 @@ When you write, include your iPhone model and iOS version, what you were doing, 
 
 ## Signing in
 
-- **No confirmation email?** Check the address you entered and your spam folder. On the welcome screen, open account recovery and choose Resend account confirmation.
-- **Forgot your password?** Open account recovery on the welcome screen and choose Send password reset. Open the email on the same iPhone. If the link has expired, request a new one.
+- **No confirmation email?** Check the address you entered and your spam folder. On the welcome screen, open account recovery and choose Resend account confirmation. You can open the link in the email or type its code in the app.
+- **Forgot your password?** Open account recovery on the welcome screen and choose Send password reset. Open the link in the email on the same iPhone, or type its code in the app. If it has expired, request a new one.
 - **Still stuck?** Email us from the address on your account.
 
 ## Export or delete your data
@@ -20,14 +20,14 @@ When you write, include your iPhone model and iOS version, what you were doing, 
 
 ## REVO, the AI assistant
 
-- Guests get basic answers from our server. Create a free account to get AI answers about your own cards.
+- Create a free account to ask REVO about your own cards.
 - Before the first AI answer, REVO asks for permission to share your question and plan details with the named AI service. Cancel sends nothing; Basic answer instead uses our server only.
 - Turn AI sharing off any time in Profile → AI answers (REVO).
 - AI answers can be wrong and are not financial advice. Tap Report on any answer that is inaccurate, harmful or offensive.
 
-## REVO AI subscription
+## Cost
 
-REVO AI is billed through your Apple ID and renews automatically each month unless you turn it off at least 24 hours before the period ends. Manage or cancel it in Settings → your name → Subscriptions on your iPhone. For refunds, use [Apple's Report a Problem](https://reportaproblem.apple.com).
+RevoCred is free. Nothing is sold in the app, and there is no subscription. AI answers have a daily limit, shown in Profile; basic answers keep working after it.
 
 ## About our estimates
 

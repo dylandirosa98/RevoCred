@@ -15,6 +15,11 @@ class PrivacyManifestTest(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertIn('NSPrivacyCollectedDataTypePurposeProductPersonalization',
                               rows['NSPrivacyCollectedDataType' + kind]['NSPrivacyCollectedDataTypePurposes'])
+        # Nothing is sold in this version, and the daily AI count is kept per
+        # account. Add PurchaseHistory back with the first purchase.
+        self.assertNotIn('NSPrivacyCollectedDataTypePurchaseHistory', rows)
+        self.assertTrue(rows['NSPrivacyCollectedDataTypeProductInteraction']
+                        ['NSPrivacyCollectedDataTypeLinked'])
         self.assertFalse(manifest['NSPrivacyTracking'])
         self.assertEqual(manifest['NSPrivacyTrackingDomains'], [])
 

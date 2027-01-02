@@ -446,7 +446,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                               if (!mounted) return;
                               await ref
                                   .read(appControllerProvider.notifier)
-                                  .signOut();
+                                  .signOut(
+                                    message: 'Your account was deleted.',
+                                  );
                               if (context.mounted) context.go('/welcome');
                             }, null),
                       child: const Text('Delete my account'),

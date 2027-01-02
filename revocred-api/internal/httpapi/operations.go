@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -134,19 +135,38 @@ func (a *API) metrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "# TYPE revocred_client_errors_total counter\nrevocred_client_errors_total %d\n", a.stats.clientErrors.Load())
 }
 
-// Client reports intentionally exclude user-entered text, URLs, and stack traces.
+// Where in the app's own code an error happened, e.g.
+// "features/home/presentation/home_screen.dart:42".
+var clientErrorPlace = regexp.MustCompile(`^[a-z0-9_/]{1,120}\.dart:[0-9]{1,6}$`)
+var clientErrorType = regexp.MustCompile(`^[A-Za-z0-9_<>, ]{1,60}$`)
+
+// Client reports intentionally exclude error messages, user-entered text and
+// URLs. Anything that does not look like a type name, a platform name or a
+// code location is dropped rather than logged.
 func (a *API) clientError(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		Kind string `json:"kind"`
+		Kind     string `json:"kind"`
+		Type     string `json:"type"`
+		Place    string `json:"place"`
+		Platform string `json:"platform"`
 	}
 	if !a.decodeJSON(w, r, &input) {
 		return
+	}
+	if !clientErrorType.MatchString(input.Type) {
+		input.Type = ""
+	}
+	if !clientErrorPlace.MatchString(input.Place) {
+		input.Place = ""
+	}
+	if !clientErrorType.MatchString(input.Platform) {
+		input.Platform = ""
 	}
 	if input.Kind != "flutter" && input.Kind != "platform" {
 		writeError(w, r, 422, "validation_error", "Unknown error kind.", nil)
 		return
 	}
 	a.stats.clientErrors.Add(1)
-	a.logger.ErrorContext(r.Context(), "client error", "kind", input.Kind, "request_id", requestIDFromContext(r.Context()))
+	a.logger.ErrorContext(r.Context(), "client error", "kind", input.Kind, "type", input.Type, "place", input.Place, "platform", input.Platform, "request_id", requestIDFromContext(r.Context()))
 	w.WriteHeader(http.StatusNoContent)
 }

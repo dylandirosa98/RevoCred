@@ -36,8 +36,8 @@ func TestPagesRenderRequiredContent(t *testing.T) {
 	}
 	required := map[string][]string{
 		"privacy": {
-			"same or equal protection", "OpenAI", "OpenCode", "Brave Search", "moderation",
-			"Supabase", "Railway", "Resend", "RevenueCat", "18 or older", "United States",
+			"same or equal protection", "OpenAI", "Brave Search", "Vercel", "moderation",
+			"Supabase", "Railway", "Resend", "18 or older", "United States",
 			"Delete my account", "not financial", "<table>",
 		},
 		"terms": {
@@ -45,7 +45,7 @@ func TestPagesRenderRequiredContent(t *testing.T) {
 			"24 hours before the end of the current period", "Settings → your name → Subscriptions",
 			"third-party beneficiaries",
 		},
-		"support": {"support@revocred.com", "Delete my account", "Report", "Subscriptions"},
+		"support": {"support@revocred.com", "Delete my account", "Report", "RevoCred is free"},
 	}
 	for slug, phrases := range required {
 		page, ok := bySlug[slug]
@@ -58,7 +58,7 @@ func TestPagesRenderRequiredContent(t *testing.T) {
 				t.Errorf("%s page is missing %q", slug, phrase)
 			}
 		}
-		for _, stale := range []string{"DuckDuckGo", "revocred.app", "{{", "[OWNER"} {
+		for _, stale := range []string{"DuckDuckGo", "OpenCode", "DeepSeek", "revocred.app", "{{", "[OWNER"} {
 			if strings.Contains(text, stale) {
 				t.Errorf("%s page still contains %q", slug, stale)
 			}

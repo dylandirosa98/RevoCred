@@ -66,10 +66,18 @@ Future<void> main() async {
   if (repository is ApiAppRepository) {
     FlutterError.onError = (details) {
       FlutterError.presentError(details);
-      unawaited(repository.reportClientError('flutter'));
+      unawaited(
+        repository.reportClientError(
+          'flutter',
+          error: details.exception,
+          stack: details.stack,
+        ),
+      );
     };
     PlatformDispatcher.instance.onError = (error, stack) {
-      unawaited(repository.reportClientError('platform'));
+      unawaited(
+        repository.reportClientError('platform', error: error, stack: stack),
+      );
       return false;
     };
   }

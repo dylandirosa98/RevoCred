@@ -13,7 +13,34 @@ import 'package:revocred_flutter/core/models/app_models.dart';
 
 import 'support/dropdowns.dart';
 
+class _RefusingRepository extends MockAppRepository {
+  @override
+  Future<void> addCard(String cardId) async =>
+      throw StateError('No connection.');
+}
+
 void main() {
+  testWidgets('"I got this card" says so when it could not be saved', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      RevoCredBootstrap(
+        config: const AppConfig(useMocks: true),
+        repository: _RefusingRepository(),
+        preferences: await SharedPreferences.getInstance(),
+      ),
+    );
+    appRouter.go('/strategy');
+    await tester.pumpAndSettle();
+    final got = find.byKey(const ValueKey('strategy-got-freedom-flex'));
+    await tester.ensureVisible(got);
+    await tester.tap(got);
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(got, findsOneWidget);
+  });
+
   testWidgets('"I got this card" adds the next card and ticks it off', (
     tester,
   ) async {

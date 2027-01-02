@@ -20,26 +20,27 @@ This policy explains what the RevoCred app and service collect, why, who receive
 - **Questionnaire and plan:** life stage, credit band you select, monthly spending by category, reward goals, annual-fee and travel preferences, and the recommendations and strategy we calculate for you.
 - **Wallet:** the cards you add, including custom cards and terms you type in.
 - **REVO chat:** your questions, REVO's answers, any feedback or reports you send about an answer, and how many AI answers you have used each day.
-- **Subscription status:** if you subscribe to REVO AI, whether your subscription is active. Apple handles payment; we never receive your payment card details.
-- **Diagnostics:** error categories reported by the app (not message text or stack traces), and request metadata such as IP address, time, path and response status that our servers and hosting provider process to run and secure the service.
+- **Diagnostics:** if the app hits an error while you are signed in, the type of error, whether it happened on iPhone or web and the place in our code (never what you typed), and request metadata such as IP address, time, path and response status that our servers and hosting provider process to run and secure the service.
 - **Apply link counts:** when you open an Apply link we count opens per offer, day and screen. These counts do not include your account ID, cookies, IP address or device identifiers.
+
+**Without an account:** your questionnaire answers are sent to our server to calculate your report and are not saved there. Your device keeps them for up to 24 hours so you can continue. If you then create an account, they are sent with your sign-up and saved to it.
 
 Do not enter card numbers, security codes, PINs, bank passwords or Social Security numbers anywhere in the app, including REVO chat.
 
 ## How we use information
 
-We use your information to create and secure your account, calculate and save your recommendations and strategy, answer REVO questions, send account emails (confirmation, password reset, email change), send optional update emails if you opted in, manage REVO AI subscriptions and daily limits, prevent abuse, and fix problems. We do not use your information for third-party advertising or cross-app tracking, and we do not sell or share it for those purposes.
+We use your information to create and secure your account, calculate and save your recommendations and strategy, answer REVO questions, send account emails (confirmation, password reset, email change), send optional update emails if you opted in, apply daily limits on AI answers, prevent abuse, and fix problems. We do not use your information for third-party advertising or cross-app tracking, and we do not sell or share it for those purposes.
 
 ## REVO and outside AI
 
-REVO can answer in two ways:
+REVO is available once you create a free account. It can answer in two ways:
 
-- **Basic answers** come from RevoCred's own server. No outside AI service is involved. Guests (people who are not signed in) always get basic answers.
+- **Basic answers** come from RevoCred's own server. No outside AI service is involved.
 - **AI answers** use an outside AI service. Before your first AI answer, the app shows a sharing notice naming the service and the information it receives, and asks for your permission. Choose Cancel to send nothing, or Basic answer instead to keep using our server only.
 
 If you agree, each AI request contains your question and relevant plan context: your first name, life stage, credit band, spending, wallet, strategy, card ranking and up to eight recent REVO messages. Your permission is saved for your account until you turn it off in Profile → AI answers (REVO). We ask again whenever the AI service or the sharing notice changes.
 
-Our AI service is **OpenAI**. Under OpenAI's API data terms, API inputs and outputs are not used to train OpenAI's models by default and may be kept for up to 30 days for abuse monitoring. When OpenAI is in use, messages and answers also pass through OpenAI's moderation check to filter harmful content. During pre-release testing we may instead use **OpenCode** (OpenCode Go and the model provider it routes to, such as DeepSeek), which also receives an account-linked session identifier. The sharing notice in the app always names the service actually in use.
+Our AI service is **OpenAI**. Under OpenAI's API data terms, API inputs and outputs are not used to train OpenAI's models by default and may be kept for up to 30 days for abuse monitoring. When OpenAI is in use, messages and answers also pass through OpenAI's moderation check to filter harmful content. The sharing notice in the app always names the service actually in use.
 
 AI answers are for education only and are not financial, tax, credit or legal advice. They can be wrong or out of date. They never change your recommendations or scores.
 
@@ -55,10 +56,10 @@ We share personal information only with service providers that help us run RevoC
 | --- | --- | --- |
 | Supabase | Sign-in and our database | Account, plan, wallet, chat and all other account data |
 | Railway | Hosting for our API server | All data passing through the API, request metadata |
+| Vercel | Hosting for the web version of the app | Request metadata, such as IP address |
 | Resend | Sending account emails | Email address and email content |
-| OpenAI (or OpenCode during testing) | AI answers and moderation, only after you agree | Question and plan context described above |
+| OpenAI | AI answers and moderation, only after you agree | Question and plan context described above |
 | Brave Search | Web search, when enabled | Public product or topic queries |
-| Apple and RevenueCat | REVO AI subscriptions | Purchase and subscription status, an app user ID |
 | Our email provider | Replying to support requests | What you send us |
 
 Every third party that receives personal information from us must protect it with the same or equal protection as described in this privacy policy, use it only to provide services to us, and keep it confidential.
@@ -80,11 +81,10 @@ Card information may come from OpenCard DB and issuer websites. Downloading that
 
 ## Your choices and rights
 
-- **Export:** Profile → Account settings → Export my data downloads your data as a JSON file.
+- **Export:** Profile → Account settings → Export my data shows your data as a JSON file that you can copy or, on the web, download.
 - **Delete:** Profile → Account settings → Delete my account permanently deletes your account. You will be asked for your password. Files you exported or shared are not recalled.
 - **AI permission:** turn off Profile → AI answers (REVO) at any time. You will get basic answers until you agree again.
 - **Update emails:** turn off Profile → Account settings → Email me RevoCred updates at any time, unsubscribe using the link in any update email, or email us.
-- **Subscription:** manage or cancel REVO AI in your iPhone's Settings → your name → Subscriptions.
 - **Requests:** email [support@revocred.com](mailto:support@revocred.com) to access, correct or delete your information, or if you cannot sign in. Depending on your state, you may have additional privacy rights; we will honor them as the law requires. We will verify your request using your account email and never ask for your password.
 
 ## Security

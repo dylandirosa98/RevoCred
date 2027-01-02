@@ -310,7 +310,7 @@ class AppController extends Notifier<AppState> {
     }
   }
 
-  Future<void> signOut() async {
+  Future<void> signOut({String message = 'Signed out.'}) async {
     final generation = ++_sessionGeneration;
     await _repository.signOut();
     if (generation != _sessionGeneration && state.isAuthenticated) return;
@@ -328,7 +328,7 @@ class AppController extends Notifier<AppState> {
         isAuthenticated: false,
         isLoading: false,
         data: createGuestAppData(),
-        actionMessage: 'Signed out.',
+        actionMessage: message,
       );
     }
   }

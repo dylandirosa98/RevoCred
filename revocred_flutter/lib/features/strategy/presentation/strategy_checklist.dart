@@ -351,7 +351,18 @@ class _GotItButtonState extends ConsumerState<_GotItButton> {
 
   Future<void> _markOwned(CreditCard card) async {
     setState(() => saving = true);
-    await ref.read(appControllerProvider.notifier).addCard(card.id);
-    if (mounted) setState(() => saving = false);
+    final added = await ref
+        .read(appControllerProvider.notifier)
+        .addCard(card.id);
+    if (!mounted) return;
+    setState(() => saving = false);
+    if (added) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ref.read(appControllerProvider).error ?? 'Could not add this card.',
+        ),
+      ),
+    );
   }
 }

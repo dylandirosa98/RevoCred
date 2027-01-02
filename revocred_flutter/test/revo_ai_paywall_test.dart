@@ -279,8 +279,30 @@ void main() {
     tester,
   ) async {
     await _launch(tester, _PlanRepository(_free));
-    expect(find.text('Free · 3 of 3 AI answers used today'), findsOneWidget);
+    expect(find.text('AI answers today'), findsOneWidget);
+    expect(find.text('3 of 3 used'), findsOneWidget);
     expect(_key('revo-ai-manage'), findsNothing);
+    // Nothing to open: this build sells nothing.
+    await tester.tap(_key('revo-ai-plan-row'));
+    await tester.pumpAndSettle();
+    expect(_key('paywall-title'), findsNothing);
+  });
+
+  testWidgets('a manual grant never reads like a subscription', (tester) async {
+    const granted = AIPlan(
+      subscriber: true,
+      source: 'manual',
+      used: 0,
+      limit: 60,
+    );
+    await _launch(tester, _PlanRepository(granted));
+    expect(find.text('0 of 60 used'), findsOneWidget);
+    await _openSheet(tester);
+    expect(find.text('0 of 60 AI answers used today'), findsOneWidget);
+    for (final words in ['Monthly', 'Cancel anytime', 'You have REVO AI']) {
+      expect(find.textContaining(words), findsNothing);
+    }
+    expect(_key('paywall-manage'), findsNothing);
   });
 
   testWidgets('the free limit opens the paywall where purchases work', (

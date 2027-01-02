@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../logic/auth_error.dart';
+import '../logic/client_error.dart';
 import '../models/ai_plan.dart';
 import '../models/app_models.dart';
 import '../models/chat_disclosure.dart';
@@ -52,7 +54,14 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
   final String? Function() _accessTokenProvider;
   final String? Function() _emailProvider;
   DateTime? _lastErrorReport;
-  Future<void> reportClientError(String kind) async {
+
+  /// Tells the server that the app hit an error: its type and the place in our
+  /// own code, never the message, which could contain something typed.
+  Future<void> reportClientError(
+    String kind, {
+    Object? error,
+    StackTrace? stack,
+  }) async {
     if (!isAuthenticated) return;
     final now = DateTime.now();
     if (_lastErrorReport != null &&
@@ -61,7 +70,16 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
     }
     _lastErrorReport = now;
     try {
-      await _request('POST', '/v1/client-errors', body: {'kind': kind});
+      await _request(
+        'POST',
+        '/v1/client-errors',
+        body: {
+          'kind': kind,
+          'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+          if (error != null) 'type': clientErrorType(error),
+          'place': ?clientErrorPlace(stack),
+        },
+      );
     } catch (_) {
       /* Reporting must never break the app. */
     }

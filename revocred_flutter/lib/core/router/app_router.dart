@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,17 @@ import '../../features/strategy/presentation/strategy_screen.dart';
 import '../../features/strategy/presentation/strategy_report_screen.dart';
 import '../../shared/widgets/app_shell.dart';
 
+/// Pages that need no account. The cheat sheet and the Points Simulator hold
+/// nothing personal for a guest, so they stay open to everyone.
+const guestPaths = [
+  '/welcome',
+  '/questionnaire',
+  '/legal',
+  '/account-recovery',
+  '/cheat-sheet',
+  '/explore-rewards',
+];
+
 final appRouter = GoRouter(
   initialLocation: '/welcome',
   redirect: (context, route) {
@@ -34,14 +46,7 @@ final appRouter = GoRouter(
       return path == '/reset-password' ? null : '/reset-password';
     }
     if (session.isAuthenticated) return null;
-    if (const [
-      '/welcome',
-      '/questionnaire',
-      '/legal',
-      '/account-recovery',
-    ].contains(path)) {
-      return null;
-    }
+    if (guestPaths.contains(path)) return null;
     if (path == '/strategy-report' && session.data?.isPersonalPreview == true) {
       return null;
     }
@@ -128,7 +133,9 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/explore-rewards',
-      pageBuilder: _detailPage(const _DataReady(child: ExploreRewardsScreen())),
+      pageBuilder: _detailPage(
+        const _DataReady(guests: true, child: ExploreRewardsScreen()),
+      ),
     ),
     GoRoute(
       path: '/cheat-sheet',
@@ -158,8 +165,11 @@ Page<void> Function(BuildContext, GoRouterState) _page(Widget child) =>
 /// Restored sessions may reach a deep link before the API bootstrap completes.
 /// Never build account content with missing data or a signed-out demo profile.
 class _DataReady extends ConsumerWidget {
-  const _DataReady({required this.child});
+  const _DataReady({required this.child, this.guests = false});
   final Widget child;
+
+  /// Show [child] to people who are not signed in.
+  final bool guests;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -168,7 +178,7 @@ class _DataReady extends ConsumerWidget {
     if (!mocks &&
         !state.isAuthenticated &&
         state.data?.isPersonalPreview != true) {
-      return const SizedBox.shrink();
+      return guests ? child : const SizedBox.shrink();
     }
     if (state.data == null) {
       return BrandedLoadingScreen(
@@ -180,27 +190,33 @@ class _DataReady extends ConsumerWidget {
   }
 }
 
+/// On iPhone these are ordinary pages, so swiping from the left edge goes
+/// back. A custom transition would switch that gesture off.
 Page<void> Function(BuildContext, GoRouterState) _detailPage(Widget child) =>
-    (context, state) => CustomTransitionPage<void>(
-      key: state.pageKey,
-      child: child,
-      transitionDuration: const Duration(milliseconds: 190),
-      reverseTransitionDuration: const Duration(milliseconds: 150),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final curve = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        );
-        return FadeTransition(
-          opacity: curve,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, .025),
-              end: Offset.zero,
-            ).animate(curve),
+    (context, state) =>
+        !kIsWeb && Theme.of(context).platform == TargetPlatform.iOS
+        ? MaterialPage<void>(key: state.pageKey, child: child)
+        : CustomTransitionPage<void>(
+            key: state.pageKey,
             child: child,
-          ),
-        );
-      },
-    );
+            transitionDuration: const Duration(milliseconds: 190),
+            reverseTransitionDuration: const Duration(milliseconds: 150),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+                  final curve = CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                    reverseCurve: Curves.easeInCubic,
+                  );
+                  return FadeTransition(
+                    opacity: curve,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, .025),
+                        end: Offset.zero,
+                      ).animate(curve),
+                      child: child,
+                    ),
+                  );
+                },
+          );

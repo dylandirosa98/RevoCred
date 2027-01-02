@@ -61,10 +61,10 @@ class LegalScreen extends ConsumerWidget {
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const Text(
-                  'We use your account email and name, questionnaire answers (life stage, credit band and spending), wallet cards, saved recommendations and REVO chat messages to provide and personalize the service. Supabase manages authentication. We do not pull your credit or collect card numbers. Do not enter card numbers, security codes or bank credentials in chat. Optional marketing emails require your opt-in; contact support to withdraw it. If you subscribe to REVO AI, Apple handles payment and RevenueCat receives your account ID and App Store purchase status to confirm the subscription.',
+                  'We use your account email and name, questionnaire answers (life stage, credit band and spending), wallet cards, saved recommendations and REVO chat messages to provide and personalize the service. Supabase manages authentication. We do not pull your credit or collect card numbers. Do not enter card numbers, security codes or bank credentials in chat. Update emails are optional; turn them off any time in Profile. This version sells nothing and takes no payments.',
                 ),
                 const Text(
-                  'The server keeps the latest 1,000 chat messages and up to 100 recommendation runs per account. Account settings provide data export and account deletion. Sessions and appearance preferences are stored on your device. Deleted data may remain in operational backups until they expire. Contact support for retention questions. Reliability reports contain error categories rather than chat text or stack traces.',
+                  'The server keeps the latest 1,000 chat messages and up to 100 recommendation runs per account. Account settings provide data export and account deletion. Sessions and appearance preferences are stored on your device. Deleted data may remain in backups for up to 7 days. Error reports contain the type of error and where in our code it happened, never what you typed.',
                 ),
                 const SizedBox(height: 16),
                 const Text(
@@ -102,7 +102,7 @@ class LegalScreen extends ConsumerWidget {
                             if (notice.searchProvider.isNotEmpty)
                               Text('Search service: ${notice.searchProvider}.'),
                             const Text(
-                              'External AI is used only after your explicit permission. Permission lasts until you turn it off in Profile or the sharing notice changes. Guests always get basic replies, which use our server without external AI. Provider retention follows its service agreement; zero retention is not promised.',
+                              'External AI is used only after your explicit permission. Permission lasts until you turn it off in Profile or the sharing notice changes. REVO needs a free account. Provider retention follows its service agreement; zero retention is not promised.',
                             ),
                           ],
                         ],

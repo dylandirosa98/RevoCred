@@ -41,7 +41,8 @@ Future<void> openManageSubscriptions() => launchUrl(
 /// Apple's required renewal terms, Restore Purchases, and the legal links.
 /// A purchase is offered only when this build can sell (iOS with RevenueCat)
 /// and the server accepts App Store subscription events; otherwise the
-/// sheet explains the free allowance without a purchase button.
+/// sheet explains today's allowance without a purchase button or any wording
+/// about a plan, because this build then sells nothing.
 class RevoAIPaywall extends ConsumerStatefulWidget {
   const RevoAIPaywall({
     super.key,
@@ -95,6 +96,7 @@ class _RevoAIPaywallState extends ConsumerState<RevoAIPaywall> {
     final planState = ref.watch(aiPlanProvider);
     final plan = planState.value;
     final subscriber = plan?.subscriber ?? false;
+    final subscribed = plan?.appStoreSubscription ?? false;
     final canSell =
         _store.available &&
         plan != null &&
@@ -115,10 +117,12 @@ class _RevoAIPaywallState extends ConsumerState<RevoAIPaywall> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                subscriber
+                subscribed
                     ? 'You have REVO AI'
+                    : !canSell
+                    ? 'AI answers'
                     // Never show a price the member cannot act on.
-                    : canSell && price != null
+                    : price != null
                     ? 'REVO AI — $price/month'
                     : 'REVO AI',
                 key: const ValueKey('paywall-title'),
@@ -142,23 +146,16 @@ class _RevoAIPaywallState extends ConsumerState<RevoAIPaywall> {
                   key: const ValueKey('paywall-usage'),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                if (subscriber && plan.expiresAt != null)
+                if (subscribed && plan.expiresAt != null)
                   Text(
-                    plan.appStoreSubscription
-                        ? 'Renews or ends ${formatPlanDate(plan.expiresAt!)}'
-                        : 'Included until ${formatPlanDate(plan.expiresAt!)}',
-                    style: TextStyle(color: product.muted),
-                  ),
-                if (subscriber && plan.source == 'manual')
-                  Text(
-                    'Included with your account.',
+                    'Renews or ends ${formatPlanDate(plan.expiresAt!)}',
                     style: TextStyle(color: product.muted),
                   ),
                 const SizedBox(height: 12),
               ],
               // Benefits describe something the member can have; with no
               // purchase available they would read as a "coming soon" upsell.
-              if (canSell || subscriber) ...[
+              if (canSell || subscribed) ...[
                 const _Benefit(
                   Icons.bolt,
                   '60 AI answers a day, instead of 3 on the free plan',
@@ -173,15 +170,14 @@ class _RevoAIPaywallState extends ConsumerState<RevoAIPaywall> {
                 ),
               ],
               const SizedBox(height: 16),
-              if (subscriber) ...[
-                if (plan!.appStoreSubscription)
-                  FilledButton.tonalIcon(
-                    key: const ValueKey('paywall-manage'),
-                    onPressed: openManageSubscriptions,
-                    icon: const Icon(Icons.open_in_new, size: 18),
-                    label: const Text('Manage subscription'),
-                  ),
-              ] else if (canSell) ...[
+              if (subscribed)
+                FilledButton.tonalIcon(
+                  key: const ValueKey('paywall-manage'),
+                  onPressed: openManageSubscriptions,
+                  icon: const Icon(Icons.open_in_new, size: 18),
+                  label: const Text('Manage subscription'),
+                )
+              else if (canSell) ...[
                 FilledButton(
                   key: const ValueKey('paywall-subscribe'),
                   onPressed: busy || offer == null ? null : _purchase,
@@ -387,8 +383,9 @@ class _Benefit extends StatelessWidget {
   );
 }
 
-/// Profile's "REVO AI plan" row: the plan and today's usage. Tapping opens
-/// the plan sheet; App Store subscribers also get "Manage subscription".
+/// Profile's AI answers row. While the app sells the subscription it names the
+/// plan and opens the plan sheet; otherwise it only shows today's usage.
+/// App Store subscribers also get "Manage subscription".
 class RevoAIPlanRow extends ConsumerWidget {
   const RevoAIPlanRow({super.key});
 
@@ -397,6 +394,10 @@ class RevoAIPlanRow extends ConsumerWidget {
     final plan = ref.watch(aiPlanProvider).value;
     if (plan == null) return const SizedBox.shrink();
     final product = context.product;
+    final showsPlan =
+        plan.appStoreSubscription ||
+        (plan.purchasesEnabled &&
+            ref.watch(subscriptionServiceProvider).available);
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Material(
@@ -408,13 +409,15 @@ class RevoAIPlanRow extends ConsumerWidget {
               key: const ValueKey('revo-ai-plan-row'),
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.auto_awesome, color: product.action),
-              title: const Text('REVO AI plan'),
+              title: Text(showsPlan ? 'REVO AI plan' : 'AI answers today'),
               subtitle: Text(
-                '${plan.label} · ${plan.usage}',
+                showsPlan
+                    ? '${plan.label} · ${plan.usage}'
+                    : '${plan.used} of ${plan.limit} used',
                 style: TextStyle(color: product.muted),
               ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => showRevoAIPaywall(context),
+              trailing: showsPlan ? const Icon(Icons.chevron_right) : null,
+              onTap: showsPlan ? () => showRevoAIPaywall(context) : null,
             ),
             if (plan.appStoreSubscription)
               Align(

@@ -219,7 +219,7 @@ class ProfileScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Want a human review of your setup? A credit card expert can answer questions your roadmap cannot.',
+                'Want a human review of your setup? A credit card expert can answer questions your roadmap cannot. This opens a separate service with its own prices and privacy policy. Nothing from your account is sent.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: product.muted),
               ),
@@ -320,14 +320,17 @@ Future<void> _editName(
   WidgetRef ref,
   String current,
 ) async {
-  final controller = TextEditingController(text: current);
+  // The field keeps its own controller: the dialog still shows it while
+  // closing, so nothing here may dispose one early.
+  var edited = current;
   final name = await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Your name'),
-      content: TextField(
+      content: TextFormField(
         key: const ValueKey('display-name-field'),
-        controller: controller,
+        initialValue: current,
+        onChanged: (value) => edited = value,
         autofocus: true,
         maxLength: 60,
         textCapitalization: TextCapitalization.words,
@@ -340,13 +343,12 @@ Future<void> _editName(
         ),
         FilledButton(
           key: const ValueKey('display-name-save'),
-          onPressed: () => Navigator.pop(context, controller.text),
+          onPressed: () => Navigator.pop(context, edited),
           child: const Text('Save'),
         ),
       ],
     ),
   );
-  controller.dispose();
   if (name == null || name.trim().isEmpty) return;
   try {
     await ref.read(appControllerProvider.notifier).updateDisplayName(name);

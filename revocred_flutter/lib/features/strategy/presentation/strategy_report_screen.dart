@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,8 @@ import '../../../core/services/strategy_report_export.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/content_layout.dart';
+import '../../education/presentation/cheat_sheet_entry.dart';
+import '../../explore/presentation/explore_rewards_entry.dart';
 import 'strategy_roadmap_view.dart';
 import '../../../core/logic/friendly_error.dart';
 
@@ -41,9 +44,12 @@ class _StrategyReportScreenState extends ConsumerState<StrategyReportScreen> {
       );
     }
     final product = context.product;
+    // On iPhone both actions open the share sheet, where "Save to Files" keeps
+    // a copy, so one button covers them.
+    final oneButton =
+        !kIsWeb && Theme.of(context).platform == TargetPlatform.iOS;
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: false,
         // Scale down instead of truncating when large text meets the actions.
         title: const FittedBox(
           fit: BoxFit.scaleDown,
@@ -101,28 +107,49 @@ class _StrategyReportScreenState extends ConsumerState<StrategyReportScreen> {
             stacked:
                 MediaQuery.textScalerOf(context).scale(16) > 20 ||
                 MediaQuery.sizeOf(context).width < 340,
-            download: FilledButton.icon(
-              key: const ValueKey('download-strategy-report'),
-              onPressed: exporting ? null : () => _export(data),
-              icon: const Icon(Icons.download_outlined),
-              label: const Text('Download PDF'),
-            ),
-            share: Builder(
-              builder: (shareContext) => OutlinedButton.icon(
+            download: Builder(
+              builder: (shareContext) => FilledButton.icon(
+                key: const ValueKey('download-strategy-report'),
                 onPressed: exporting
                     ? null
                     : () => _export(
                         data,
-                        share: true,
+                        share: oneButton,
                         shareContext: shareContext,
                       ),
-                icon: const Icon(Icons.ios_share_outlined),
-                label: const Text('Share'),
+                icon: Icon(
+                  oneButton
+                      ? Icons.ios_share_outlined
+                      : Icons.download_outlined,
+                ),
+                label: Text(oneButton ? 'Save or share PDF' : 'Download PDF'),
               ),
             ),
+            share: oneButton
+                ? null
+                : Builder(
+                    builder: (shareContext) => OutlinedButton.icon(
+                      onPressed: exporting
+                          ? null
+                          : () => _export(
+                              data,
+                              share: true,
+                              shareContext: shareContext,
+                            ),
+                      icon: const Icon(Icons.ios_share_outlined),
+                      label: const Text('Share'),
+                    ),
+                  ),
           ),
           SizedBox(height: product.sectionGap),
           const ApplyOfferButton(placement: ApplyPlacement.report),
+          // Members open these from Strategy, Home and Profile.
+          if (!appState.isAuthenticated) ...[
+            SizedBox(height: product.sectionGap),
+            const ExploreRewardsEntry(panel: true),
+            const SizedBox(height: 14),
+            const CheatSheetEntry(),
+          ],
         ],
       ),
     );
@@ -183,19 +210,24 @@ class _ExportButtons extends StatelessWidget {
 
   final bool stacked;
   final Widget download;
-  final Widget share;
+  final Widget? share;
 
   @override
   Widget build(BuildContext context) => stacked
       ? Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [download, const SizedBox(height: 10), share],
+          children: [
+            download,
+            if (share case final share?) ...[const SizedBox(height: 10), share],
+          ],
         )
       : Row(
           children: [
             Expanded(child: download),
-            const SizedBox(width: 10),
-            Expanded(child: share),
+            if (share case final share?) ...[
+              const SizedBox(width: 10),
+              Expanded(child: share),
+            ],
           ],
         );
 }

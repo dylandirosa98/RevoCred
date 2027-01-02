@@ -14,8 +14,6 @@ RevoCred is an educational tool that estimates credit card rewards from informat
 
 RevoCred is **not** financial, investment, tax, credit or legal advice, and we are not a lender, card issuer, broker or credit counselor. We do not pull your credit, issue credit, submit applications or guarantee approval, rewards, savings or credit score changes. Card terms, fees, bonuses and benefits change often and may be incomplete in our data. Always check the issuer's current terms before you apply or spend. Never spend or borrow just to earn rewards, and pay your balances on time.
 
-Demo data shown in the guest preview is unverified and is not an offer.
-
 ## REVO, the AI assistant
 
 REVO answers questions about cards, rewards, travel and money. Basic answers come from our server. AI answers use an outside AI service, named in the app, and are sent only after you give permission (see the Privacy Policy). AI answers:
@@ -28,7 +26,7 @@ Do not use REVO to create harmful, illegal, hateful or sexual content, to harass
 
 ## REVO AI subscription
 
-We may offer REVO AI, an optional auto-renewing monthly subscription that raises your daily limit of AI answers. The price and what is included are shown in the app before you buy. If you subscribe:
+RevoCred is free today and nothing is sold in the app. We may later offer REVO AI, an optional auto-renewing monthly subscription that raises your daily limit of AI answers. Its price and what is included would be shown in the app before you buy. If we offer it and you subscribe:
 
 - Payment is charged to your Apple ID account when you confirm the purchase.
 - The subscription renews automatically each month at the same price unless you turn off auto-renew at least 24 hours before the end of the current period.
