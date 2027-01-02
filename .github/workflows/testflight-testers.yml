@@ -1,0 +1,33 @@
+name: TestFlight testers
+# Manual only. Reports TestFlight state or invites an internal tester. Logs are
+# public: the script prints no names, emails, phone numbers or beta links.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [status, internal]
+        default: status
+permissions:
+  contents: read
+jobs:
+  testers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BUNDLE_ID: com.revocred.mobile
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'PyJWT[crypto]==2.10.1'
+      - name: Run
+        env:
+          ACTION: ${{ inputs.action }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          TESTER_EMAIL: ${{ secrets.TESTFLIGHT_TESTER_EMAIL }}
+        run: '"$RUNNER_TEMP/venv/bin/python" scripts/testflight_testers.py "$ACTION"'
