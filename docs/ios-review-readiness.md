@@ -2,7 +2,7 @@
 
 ## 1. Executive summary
 
-- RevoCred is a Flutter/iOS 13+ credit-card rewards planner backed by Go and
+- RevoCred is a Flutter/iOS 15+ credit-card rewards planner backed by Go and
   Supabase. Core flows are questionnaire → plan, wallet management, and REVO
   explanations. Personal persistence requires an account; guest previews exist.
 - **Not approved for production release yet.** A successful build is not a

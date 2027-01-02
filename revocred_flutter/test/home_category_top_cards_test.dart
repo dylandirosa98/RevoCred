@@ -173,7 +173,7 @@ void main() {
         catalog: [flex, double],
       );
       expect(entertainment.map((item) => item.tableName), [
-        'SavorOne',
+        'Savor',
         'Freedom Flex',
         'Double Cash',
       ]);

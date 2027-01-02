@@ -302,7 +302,7 @@ const categoryGuide = [
   CategoryPick(
     category: 'entertainment',
     label: 'Entertainment',
-    cards: ['SavorOne', 'Freedom Flex', 'Double Cash'],
+    cards: ['Savor', 'Freedom Flex', 'Double Cash'],
   ),
   CategoryPick(
     category: 'drugstores',

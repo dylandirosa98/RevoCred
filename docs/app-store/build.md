@@ -22,8 +22,8 @@ Toolchain:
 - Explicit selection of the newest installed **Xcode 26+**, followed by an
   **iOS 26+ SDK** check. Missing Xcode/SDK fails instead of silently using an
   old selected Xcode. No workstation upgrade or software purchase occurs.
-- App deployment minimum remains **iOS 13.0**, matching the pinned Flutter
-  SDK's `ios_deployment_target_migration.dart` minimum. The build SDK requirement
+- App deployment minimum is **iOS 15.0** (raised 2027-01-01; App Store Connect
+  rejects lower targets from April 2027, warning ITMS-90068). The build SDK requirement
   is **not** a reason to raise the app deployment target to iOS 26.
 - Debug/Profile/Release Runner bundle ID is `com.revocred.mobile` (matches the
   App Store Connect record), and the app is iPhone-only

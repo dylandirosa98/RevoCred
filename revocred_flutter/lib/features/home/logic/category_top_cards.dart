@@ -53,7 +53,6 @@ const _tableIssuers = <String, String>{
   'Strata': 'citi',
   'Strata Premier': 'citi',
   'Savor': 'capitalone',
-  'SavorOne': 'capitalone',
   'Blue Cash Everyday': 'americanexpress',
   'Venture X': 'capitalone',
   StrategyPlan.biltBlue: 'bilt',

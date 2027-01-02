@@ -177,8 +177,10 @@ Before submitting:
   membership (Javed Saliman). Apple expects apps in highly regulated fields,
   including financial services, to come from a legal entity. RevoCred does not
   issue credit or move money, but it handles credit and spending details; a
-  rejection asking for an organization account is possible. Decide whether to
-  enroll an organization first, or be ready to explain the educational scope.
+  rejection asking for an organization account is possible. **Decided
+  2027-01-01:** submit from the individual account first, explaining the
+  educational scope (no payments, credit or applications), and convert to an
+  organization only if Apple asks.
 - The App Store Connect record and the code both use bundle ID
   `com.revocred.mobile` (code switched 2026-12-04). The app requires the product ID
   `com.revocred.app.revo_ai_monthly` (`revenuecat_subscription_service.dart`).

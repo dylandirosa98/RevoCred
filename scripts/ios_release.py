@@ -142,8 +142,8 @@ def validate_project(app=APP):
     if info.get("CFBundleIdentifier") != "$(PRODUCT_BUNDLE_IDENTIFIER)":
         raise ValueError("Info.plist must inherit the project bundle identifier.")
     targets = re.findall(r"IPHONEOS_DEPLOYMENT_TARGET = ([^;]+);", project)
-    if len(targets) != 3 or set(targets) != {"13.0"}:
-        raise ValueError("Keep the pinned Flutter iOS minimum consistent at 13.0 in all configurations.")
+    if len(targets) != 3 or set(targets) != {"15.0"}:
+        raise ValueError("Keep the iOS minimum at 15.0 in all configurations; App Store Connect requires it from April 2027.")
     if not privacy.get("NSPrivacyAccessedAPITypes"):
         raise ValueError("Review missing required-reason API declarations before release.")
     return runner_ids[0]

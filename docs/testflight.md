@@ -36,7 +36,12 @@ acceptance testing; final legal/support facts remain open.
 - Install full Xcode **26+**, iOS **26+** SDK and compatible macOS. Complete
   Xcode's first-launch setup and select it with `xcode-select`. These are the
   upload requirements checked on 2026-10-19; recheck Apple's requirements before
-  submission. The app's minimum deployment target remains iOS 13.
+  submission. The app's minimum deployment target is iOS 15.
+  **From April 2027 uploads need Xcode 27 and the iOS 27 SDK** (ITMS-90725).
+  GitHub has an `xcode-27` runner, but on 2027-01-01 it was dropping jobs
+  (actions/runner-images#15616) and Flutter's Xcode 27 fixes were not yet in the
+  pinned stable release (flutter/flutter#194488). Switch both iOS workflows
+  before the end of March.
 - Install the same Flutter revision as CI:
   `6b182d2c7585eba26d4edce0f97630effd256c33` (see `.github/workflows/check.yml`).
   Put that SDK's `bin` on PATH. Do not silently upgrade the SDK for release.

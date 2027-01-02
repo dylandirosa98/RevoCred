@@ -182,7 +182,7 @@ void main() {
         'travel': ['Sapphire Reserve', 'Platinum', 'Venture X'],
         'housing': ['Bilt Blue'],
         'online_shopping': ['Blue Cash Everyday'],
-        'entertainment': ['SavorOne', 'Freedom Flex', 'Double Cash'],
+        'entertainment': ['Savor', 'Freedom Flex', 'Double Cash'],
         'drugstores': ['Freedom Flex', 'Freedom Unlimited'],
         'wholesale_clubs': ['Venture X', 'Freedom Unlimited'],
         'utilities': ['Double Cash', 'Venture X', 'Freedom Unlimited'],
