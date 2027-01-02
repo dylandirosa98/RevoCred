@@ -53,6 +53,7 @@ type API struct {
 	revenueCatAllowSandbox bool
 	subscribers            SubscriberLookup
 	moderationNotifier     ModerationNotifier
+	flights                chatFlights
 }
 
 func New(

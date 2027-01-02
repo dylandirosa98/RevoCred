@@ -33,6 +33,9 @@ type chatInput struct {
 	// BasicAtLimit asks for a basic answer, instead of an error, once the
 	// member's AI answers for the day are used up.
 	BasicAtLimit bool `json:"basic_at_limit"`
+	// RetryAfter is set when the same message is sent again after the
+	// connection broke. It is the newest message the app has, or empty.
+	RetryAfter *string `json:"retry_after"`
 }
 
 func (a *API) decodeChatInput(w http.ResponseWriter, r *http.Request) (chatInput, bool) {
@@ -82,6 +85,20 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID := authenticatedUser(r.Context()).ID
+	if input.RetryAfter != nil {
+		// The first attempt may have been answered after the connection broke.
+		// Showing that answer costs nothing and keeps the chat free of doubles.
+		messages, err := a.answeredBefore(r.Context(), userID, input.Content, *input.RetryAfter)
+		if err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+		if messages != nil {
+			writeChatMessages(w, r, messages)
+			return
+		}
+	}
+	defer a.flights.begin(userID, input.Content)()
 	var provider chat.Provider
 	if input.AIConsentVersion != "" {
 		// An explicit version must match exactly; a stale one never authorises

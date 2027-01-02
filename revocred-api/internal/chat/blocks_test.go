@@ -1,6 +1,8 @@
 package chat
 
 import (
+	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -227,5 +229,57 @@ func TestBasicCategoryNeedsWholeWords(t *testing.T) {
 		if got := basicCategory(question, snapshot{}); got != want {
 			t.Errorf("%q: got %q want %q", question, got, want)
 		}
+	}
+}
+
+// The app draws headings, paragraphs and lists. Anything else a model writes
+// must still read as plain text.
+func TestParseReplyTurnsOtherMarkdownIntoPlainText(t *testing.T) {
+	blocks := ParseReply("Here is a table:\n\n| Card | Fee | Dining |\n|---|:---:|---|\n| Amex Gold | $325 | `4x` |\n| Savor | $0 | |\n\n---\n\n> A quoted ~~old~~ line.\n\n• One\n+ Two\n\n##### Small print", snapshot{})
+	want := []Block{
+		{Type: "paragraph", Text: "Here is a table:"},
+		{Type: "bullets", Items: []string{"Amex Gold: Fee $325, Dining 4x", "Savor: Fee $0"}},
+		{Type: "paragraph", Text: "A quoted old line."},
+		{Type: "bullets", Items: []string{"One", "Two"}},
+		{Type: "note", Text: "Small print"},
+	}
+	if !reflect.DeepEqual(blocks, want) {
+		t.Fatalf("blocks = %+v", blocks)
+	}
+}
+
+func TestBasicAnswersNameTheCardHomeNames(t *testing.T) {
+	card := func(name, rewards string, rates map[string]float64) domain.WalletCard {
+		return domain.WalletCard{Status: "active", Card: &domain.CatalogCard{ID: name, Name: name, RewardsType: rewards, RewardRates: rates}}
+	}
+	wallet := Context{Wallet: []domain.WalletCard{
+		card("Everyday", "cash_back", map[string]float64{"other": 2}),
+		card("Diner", "points", map[string]float64{"dining": 4, "flights": 3, "online_shopping": 3, "other": 1}),
+	}}
+	for question, want := range map[string]string{
+		"Which card for dinner?":          "Your other cards:\n- Everyday: 2% cash back",
+		"Best card for a flight to Rome?": "Use Diner for flights booked with the airline",
+		"Which card for groceries?":       "Use Everyday for groceries\n2% cash back. None of your cards earns extra here",
+		"Which card for online shopping?": "Use Diner for online shopping",
+		"What is my wallet score?":        "out of 100",
+		"Tell me about my Everyday card":  "$0 annual fee\n- 2% cash back on everything\n",
+		"Why is the sky blue?":            "REVO can tell you",
+	} {
+		reply, err := NewDeterministicProvider().Reply(context.Background(), question, wallet)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(reply.Text, want) {
+			t.Errorf("%s\n got: %s\nwant: %s", question, reply.Text, want)
+		}
+		for _, jargon := range []string{"modeled", "Modeled", "nominal", "active wallet", "server-ranked"} {
+			if strings.Contains(reply.Text, jargon) {
+				t.Errorf("%s: says %q: %s", question, jargon, reply.Text)
+			}
+		}
+	}
+	empty, _ := NewDeterministicProvider().Reply(context.Background(), "Which card for dining?", Context{})
+	if !strings.Contains(empty.Text, "Add the cards you own") {
+		t.Errorf("empty wallet: %s", empty.Text)
 	}
 }

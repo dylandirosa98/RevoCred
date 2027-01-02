@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/revocred/revocred-api/internal/domain"
+	"github.com/revocred/revocred-api/internal/purchaseguide"
 	"github.com/revocred/revocred-api/internal/strategy"
-	"github.com/revocred/revocred-api/internal/valuation"
 )
 
 type Context struct {
@@ -52,7 +52,10 @@ func (DeterministicProvider) Reply(_ context.Context, prompt string, groundedCon
 		return Reply{Basic: true, Blocks: blocks, Text: RenderText(blocks)}, nil
 	}
 	if strings.Contains(normalized, "score") {
-		return finish([]Block{{Type: "paragraph", Text: fmt.Sprintf("Your wallet score is %d. It measures reward coverage and optimization, not creditworthiness. The saved plan does not provide an exact score breakdown.", facts.WalletScore)}})
+		if len(facts.Wallet) == 0 {
+			return finish([]Block{{Type: "paragraph", Text: "You have no wallet score yet. Add the cards you own on the Cards page first."}})
+		}
+		return finish([]Block{{Type: "paragraph", Text: fmt.Sprintf("Your wallet score is %d out of 100. It shows how well your cards cover everyday spending. It is not your credit score. Tap Wallet score on Home to see what raises it.", facts.WalletScore)}})
 	}
 	if strings.Contains(normalized, "total annual") || strings.Contains(normalized, "fees") &&
 		(strings.Contains(normalized, "wallet") || strings.Contains(normalized, "my cards") || strings.Contains(normalized, "my total")) {
@@ -67,9 +70,9 @@ func (DeterministicProvider) Reply(_ context.Context, prompt string, groundedCon
 				}
 			}
 		}
-		text := fmt.Sprintf("Known active-wallet annual fees total $%.2f.", float64(total)/100)
+		text := fmt.Sprintf("The cards in your wallet cost %s a year in annual fees.", wholeDollars(total))
 		if unknown {
-			text += " Cards with unknown terms are excluded."
+			text += " Cards added without their terms are not counted."
 		}
 		return finish([]Block{{Type: "paragraph", Text: text}})
 	}
@@ -88,7 +91,7 @@ func (DeterministicProvider) Reply(_ context.Context, prompt string, groundedCon
 			}
 			blocks := []Block{{Type: "heading", Text: facts.Strategy.Title}, {Type: "bullets", Items: items}}
 			if facts.Strategy.Spacing != "" {
-				blocks = append(blocks, Block{Type: "note", Text: "Application spacing: " + facts.Strategy.Spacing})
+				blocks = append(blocks, Block{Type: "note", Text: spacingNote})
 			}
 			return finish(blocks)
 		}
@@ -96,46 +99,36 @@ func (DeterministicProvider) Reply(_ context.Context, prompt string, groundedCon
 	if entry := matchCard(normalized, facts); entry != nil {
 		name, _ := entry["name"].(string)
 		items := []string{}
-		if fee, ok := entry["annual_fee_usd"].(float64); ok {
-			items = append(items, fmt.Sprintf("Annual fee: $%.0f", fee))
-		}
-		if rates, ok := entry["reward_rates"].(map[string]float64); ok {
-			keys := make([]string, 0, len(rates))
-			for key := range rates {
-				keys = append(keys, key)
-			}
-			sort.Strings(keys)
-			for _, key := range keys {
-				value, _ := entry["point_value_cents"].(float64)
-				if value <= 0 {
-					value = 1
-				}
-				items = append(items, fmt.Sprintf("%s: %g nominal units per dollar; %g%% modeled return (%g cents per unit)", titleCase(key), rates[key], rates[key]*value, value))
-			}
-		}
+		// Catalog cards list their fee and rates among their details.
 		if benefits, ok := entry["benefits"].([]string); ok {
 			items = append(items, benefits...)
 		}
+		if len(items) < 2 {
+			items = append(feeAndRates(entry), items...)
+		}
 		if len(items) > 0 {
-			return finish([]Block{{Type: "heading", Text: name}, {Type: "bullets", Items: items}, {Type: "note", Text: "Saved catalog terms. Verify conditions and current issuer terms before relying on them."}})
+			return finish([]Block{{Type: "heading", Text: name}, {Type: "bullets", Items: items}, {Type: "note", Text: "Terms can change, so check with the issuer before you rely on them."}})
 		}
 	}
 	asksNext := strings.Contains(normalized, "recommend") || strings.Contains(normalized, "next") || strings.Contains(normalized, "apply")
 	if asksNext && groundedContext.Playbook != nil && groundedContext.Playbook.NextCard != "" {
 		pb := groundedContext.Playbook
-		blocks := []Block{{Type: "heading", Text: "Your strategy’s next card: " + pb.NextCard}}
+		blocks := []Block{{Type: "heading", Text: "Your next card: " + pb.NextCard}}
 		if reasons := LadderReasons(*pb); len(reasons) > 0 {
+			for i := range reasons {
+				reasons[i] = strings.Replace(reasons[i], "the member pays", "you pay", 1)
+			}
 			blocks = append(blocks, Block{Type: "bullets", Items: reasons})
 		}
 		if pb.PreStep != nil && pb.PreStep.Status == "first" {
 			blocks = append(blocks, Block{Type: "paragraph", Text: pb.PreStep.Action + ". " + pb.PreStep.Note})
 		}
-		blocks = append(blocks, Block{Type: "note", Text: "Application spacing: " + ladderSpacing + " Verify eligibility and current issuer terms."})
+		blocks = append(blocks, Block{Type: "note", Text: spacingNote + " Check the issuer's rules before you apply."})
 		return finish(blocks)
 	}
 	if asksNext && groundedContext.Recommendations != nil && len(groundedContext.Recommendations.Items) > 0 {
 		item := groundedContext.Recommendations.Items[0]
-		blocks := []Block{{Type: "heading", Text: "The app’s server-ranked next application: " + item.CardName}}
+		blocks := []Block{{Type: "heading", Text: "A card that could help you: " + item.CardName}}
 		if len(item.Reasons) > 0 {
 			bullets := make([]string, 0, len(item.Reasons))
 			for _, reason := range item.Reasons {
@@ -144,52 +137,129 @@ func (DeterministicProvider) Reply(_ context.Context, prompt string, groundedCon
 			blocks = append(blocks, Block{Type: "bullets", Items: bullets})
 		}
 		blocks = append(blocks, Block{Type: "chart", Chart: &Chart{
-			Title: "Modeled annual value",
+			Title: "What it adds per year",
 			Unit:  "usd",
-			Note:  "Application ranking estimate after the annual fee. Bonuses and conditional credits remain excluded here; Home wallet ongoing value uses a separate reviewed benefit breakdown.",
+			Note:  "An estimate for a normal year, after the annual fee. Welcome offers and credits are left out.",
 			Bars:  []Bar{{Label: item.CardName, Value: float64(item.OngoingEstimate) / 100, Caption: "per year"}},
 		}})
-		blocks = append(blocks, Block{Type: "note", Text: "Verify eligibility and current issuer terms. Dataset: " + groundedContext.Recommendations.DatasetVersion})
+		blocks = append(blocks, Block{Type: "note", Text: "Check the issuer's rules and current terms before you apply."})
 		return finish(blocks)
 	}
 
 	if category := basicCategory(normalized, facts); category != "" {
-		var best *domain.CatalogCard
-		rate := 0.0
-		for _, item := range groundedContext.Wallet {
-			if item.Status != "active" || item.Card == nil || item.Card.TermsUnknown {
-				continue
-			}
-			candidateRate := valuation.CardRate(*item.Card, category)
-			if candidateRate > rate {
-				best, rate = item.Card, candidateRate
-			}
-		}
-		if best != nil {
-			return finish([]Block{
-				{Type: "heading", Text: "Best modeled " + category + " rate"},
-				{Type: "chart", Chart: &Chart{
-					Title: "Modeled value per dollar",
-					Unit:  "percent",
-					Note:  "Per-card point values (1 cent by default). Caps and merchant eligibility can reduce rewards.",
-					Bars:  []Bar{{Label: best.Name, Value: rate, Caption: category}},
-				}},
-				{Type: "paragraph", Text: "This is the highest conservative modeled rate in your active wallet. Verify current issuer terms."},
-			})
+		if answer := bestCardAnswer(category, groundedContext.Wallet); answer != nil {
+			return finish(answer)
 		}
 	}
 
-	blocks := []Block{{Type: "paragraph", Text: "Basic mode can explain saved card fees and benefits, wallet reward rates by category, total annual fees, wallet score, your strategy and its next card. Ask about a card or spending category."}}
+	blocks := []Block{{Type: "paragraph", Text: "Without AI, REVO can tell you which of your cards to use for a purchase, what a card offers, what you pay in annual fees, your wallet score and the next card in your plan. Try “Which card for groceries?”"}}
 	if len(facts.MonthlySpend) > 0 {
 		blocks = append(blocks, Block{Type: "chart", Chart: &Chart{
 			Title: "Your monthly spending",
 			Unit:  "usd",
-			Note:  "Entered in the questionnaire. Housing is excluded from reward estimates.",
+			Note:  "What you entered in your questionnaire.",
 			Bars:  spendBars(facts),
 		}})
 	}
 	blocks = append(blocks, Block{Type: "note", Text: estimateNotice})
 	return finish(blocks)
+}
+
+// spacingNote is ladderSpacing in the words a member reads.
+const spacingNote = "Leave at least 4 months between card 1 and card 2, and at least 6 months before each card after that."
+
+func wholeDollars(cents int) string {
+	if cents%100 == 0 {
+		return fmt.Sprintf("$%d", cents/100)
+	}
+	return fmt.Sprintf("$%.2f", float64(cents)/100)
+}
+
+// feeAndRates describes a card whose details do not already say this, such as
+// one the member typed in.
+func feeAndRates(entry map[string]any) []string {
+	items := []string{}
+	if fee, ok := entry["annual_fee_usd"].(float64); ok {
+		items = append(items, fmt.Sprintf("$%.0f annual fee", fee))
+	}
+	rates, _ := entry["reward_rates"].(map[string]float64)
+	keys := make([]string, 0, len(rates))
+	for key := range rates {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if (keys[i] == "other") != (keys[j] == "other") {
+			return keys[j] == "other"
+		}
+		return keys[i] < keys[j]
+	})
+	unit := "x points"
+	if rewards, _ := entry["rewards_type"].(string); rewards == "cash_back" {
+		unit = "% cash back"
+	}
+	for _, key := range keys {
+		label := strings.ToLower(titleCase(key))
+		if key == "other" {
+			label = "everything else"
+			if len(keys) == 1 {
+				label = "everything"
+			}
+		}
+		items = append(items, fmt.Sprintf("%g%s on %s", rates[key], unit, label))
+	}
+	return items
+}
+
+// purchaseNames are the categories whose own name does not fit in a sentence.
+var purchaseNames = map[string]string{"general-purchases": "everything else", "phone-and-internet": "phone and internet bills"}
+
+// bestCardAnswer names the card to use, from the same guide Home shows.
+func bestCardAnswer(category string, wallet []domain.WalletCard) []Block {
+	settings := purchaseguide.DefaultOptions()
+	id, name := strings.ReplaceAll(strings.ReplaceAll(category, "_", "-"), " ", "-"), strings.ReplaceAll(category, "_", " ")
+	switch id {
+	case "flights":
+		id, name, settings.TravelMode = "travel", "flights booked with the airline", "flights-direct"
+	case "hotels":
+		id, name, settings.TravelMode = "travel", "hotels booked with the hotel", "hotels-direct"
+	case "other":
+		id = "general-purchases"
+	}
+	if plain, ok := purchaseNames[id]; ok {
+		name = plain
+	}
+	for _, guide := range purchaseguide.Build(wallet, settings) {
+		if guide.ID != id {
+			continue
+		}
+		options := guide.Options
+		if len(options) == 0 {
+			options = guide.FallbackOptions
+		}
+		if len(options) == 0 {
+			return []Block{{Type: "paragraph", Text: "None of the cards in your wallet has a known rate for " + name + ". Add the cards you own on the Cards page, then ask again."}}
+		}
+		best := options[0]
+		use := best.CardName
+		if guide.Tied && best.EarnLabel == options[1].EarnLabel {
+			use += " or " + options[1].CardName
+		}
+		blocks := []Block{{Type: "heading", Text: "Use " + use + " for " + name}}
+		text := best.EarnLabel + "."
+		if best.BaseRate {
+			text += " None of your cards earns extra here, so this is the one with the best everyday rate."
+		}
+		blocks = append(blocks, Block{Type: "paragraph", Text: strings.Join(append([]string{text}, best.Conditions...), " ")})
+		others := []string{}
+		for _, option := range options[1:min(len(options), 4)] {
+			others = append(others, option.CardName+": "+option.EarnLabel)
+		}
+		if len(others) > 0 {
+			blocks = append(blocks, Block{Type: "paragraph", Text: "Your other cards:"}, Block{Type: "bullets", Items: others})
+		}
+		return append(blocks, Block{Type: "note", Text: "One point counts as one cent. Check current terms with the issuer."})
+	}
+	return nil
 }
 
 func spendBars(facts snapshot) []Bar {
@@ -253,7 +323,9 @@ var categoryWords = []struct {
 	{"dining", []string{"dining", "restaurant", "restaurants", "takeout", "food", "eat", "eating", "dinner", "lunch", "breakfast", "coffee"}},
 	{"groceries", []string{"groceries", "grocery", "supermarket", "supermarkets"}},
 	{"gas", []string{"gas", "gasoline", "fuel"}},
-	{"travel", []string{"travel", "traveling", "trip", "trips", "vacation", "flight", "flights", "hotel", "hotels", "airfare"}},
+	{"flights", []string{"flight", "flights", "airfare", "airline", "airlines", "plane"}},
+	{"hotels", []string{"hotel", "hotels"}},
+	{"travel", []string{"travel", "traveling", "trip", "trips", "vacation"}},
 	{"rent", []string{"rent", "mortgage"}},
 }
 

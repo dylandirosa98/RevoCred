@@ -103,11 +103,15 @@ func applyRules(card domain.CatalogCard, category string, settings Settings, bas
 		base, conditional = applyStored(card, category, settings, base)
 		if category == "travel" {
 			conditional = append(conditional, storedBookingOptions(card, settings, base)...)
+			base, conditional = applyPortal(card, settings, base, base, conditional)
 		}
 		return base, conditional, true
 	}
 	option, conditional := applyCommunity(card, category, settings, base)
 	option, conditional = preferCatalog(card, category, settings, base, option, conditional)
+	if category == "travel" {
+		option, conditional = applyPortal(card, settings, base, option, conditional)
+	}
 	return option, conditional, true
 }
 

@@ -324,3 +324,63 @@ func TestMonthlyCreditsEndWithTheMonthInTheUS(t *testing.T) {
 		}
 	}
 }
+
+func TestIssuerCreditsByQuarterAndEndDate(t *testing.T) {
+	card := func(id, name string) domain.WalletCard {
+		full := "20000000-0000-4000-8000-0000000000" + id
+		return domain.WalletCard{ID: "11111111-1111-4111-8111-1111111111" + id, CatalogCardID: full, Status: "active", RenewalMonth: intPtr(6), Card: &domain.CatalogCard{ID: full, Name: name, AnnualFeeCents: 9500}}
+	}
+	find := func(feed Feed, part string) *Reminder {
+		for i := range feed.Reminders {
+			if strings.Contains(feed.Reminders[i].Key, part) {
+				return &feed.Reminders[i]
+			}
+		}
+		return nil
+	}
+	wallet := []domain.WalletCard{card("17", "Platinum"), card("13", "Sapphire Reserve"), card("22", "Strata Premier"), card("25", "Blue Cash Everyday")}
+	january := Build(time.Date(2027, time.January, 2, 20, 0, 0, 0, time.UTC), wallet, nil, nil)
+	resy := find(january, "us-amex-platinum-resy")
+	if resy == nil || resy.AmountCents != 10000 || resy.PeriodLabel != "Jan–Mar 2027" || resy.Title != "Use $100 Resy credit" || !strings.Contains(resy.Detail, "Resets Apr 1") || resy.Priority != PriorityMedium {
+		t.Fatalf("Resy credit = %+v", resy)
+	}
+	for part, cents := range map[string]int64{
+		"platinum-hotel": 30000, "digital-entertainment": 2500, "lululemon": 7500, "clear-credit": 21900, "oura": 20000, "walmart-plus": 1295,
+		"stubhub": 15000, "lyft": 1000, "peloton": 1000, "strata-premier-hotel": 10000, "disney-streaming": 700,
+	} {
+		if got := find(january, part); got == nil || got.AmountCents != cents {
+			t.Errorf("%s = %+v", part, got)
+		}
+	}
+	late := Build(time.Date(2027, time.December, 28, 20, 0, 0, 0, time.UTC), wallet, nil, nil)
+	if got := find(late, "us-amex-platinum-resy"); got == nil || got.PeriodLabel != "Oct–Dec 2027" || !strings.Contains(got.Detail, "Resets Jan 1") || got.Priority != PriorityHigh {
+		t.Errorf("fourth quarter = %+v", got)
+	}
+	if got := find(late, "lyft"); got != nil {
+		t.Errorf("the Lyft credit ends September 30, 2027: %+v", got)
+	}
+	if find(late, "peloton") == nil {
+		t.Error("the Peloton credit runs through December 31, 2027")
+	}
+}
+
+func TestACardOpenedThisMonthDoesNotRenewYet(t *testing.T) {
+	now := time.Date(2027, time.January, 2, 20, 0, 0, 0, time.UTC)
+	for _, test := range []struct {
+		opened time.Time
+		fee    bool
+	}{
+		{time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC), false},
+		{time.Date(2026, time.January, 20, 0, 0, 0, 0, time.UTC), true},
+	} {
+		opened := test.opened
+		feed := Build(now, []domain.WalletCard{{ID: "w", CatalogCardID: "c", Status: "active", OpenedOn: &opened, Card: &domain.CatalogCard{ID: "c", Name: "Card", AnnualFeeCents: 9500}}}, nil, nil)
+		got := false
+		for _, reminder := range feed.Reminders {
+			got = got || reminder.Kind == KindAnnualFee
+		}
+		if got != test.fee {
+			t.Errorf("opened %s: fee reminder = %v", test.opened.Format(time.DateOnly), got)
+		}
+	}
+}

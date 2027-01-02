@@ -84,6 +84,178 @@ var supplementalCreditRules = []valuation.CreditRule{
 		SourceVerifiedOn: "2026-10-13",
 		EvidenceVersion:  "benefit-display-2026-10-13-v1",
 	},
+	// Terms below are the ones shown in the card details (migration 000040).
+	{
+		CardID:           "20000000-0000-4000-8000-000000000017",
+		ProductID:        "us-amex-platinum",
+		ID:               "us-amex-platinum:hotel-credit",
+		Title:            "hotel credit",
+		FaceCents:        60000,
+		Category:         "travel",
+		Frequency:        "half-year, $300 each half",
+		Conditions:       "For prepaid stays of two nights or more with Fine Hotels + Resorts or The Hotel Collection, booked through Amex Travel.",
+		SourceURL:        "https://www.americanexpress.com/us/credit-cards/card/platinum/",
+		ReviewedOn:       "2027-01-01",
+		SourceVerifiedOn: "2027-01-01",
+		EvidenceVersion:  "benefit-display-2027-01-01-v1",
+	},
+	{
+		CardID:           "20000000-0000-4000-8000-000000000017",
+		ProductID:        "us-amex-platinum",
+		ID:               "us-amex-platinum:resy-credit",
+		Title:            "Resy credit",
+		FaceCents:        40000,
+		Category:         "food",
+		Frequency:        "quarterly, $100 each quarter",
+		Conditions:       "Enroll first. At U.S. Resy restaurants.",
+		SourceURL:        "https://www.americanexpress.com/us/credit-cards/card/platinum/",
+		ReviewedOn:       "2027-01-01",
+		SourceVerifiedOn: "2027-01-01",
+		EvidenceVersion:  "benefit-display-2027-01-01-v1",
+	},
+	{
+		CardID:           "20000000-0000-4000-8000-000000000017",
+		ProductID:        "us-amex-platinum",
+		ID:               "us-amex-platinum:digital-entertainment-credit",
+		Title:            "digital entertainment credit",
+		FaceCents:        30000,
+		Category:         "everyday",
+		Frequency:        "monthly, $25",
+		Conditions:       "Enroll first. For services such as Disney+, Hulu, Peacock, YouTube TV and The New York Times.",
+		SourceURL:        "https://www.americanexpress.com/us/credit-cards/card/platinum/",
+		ReviewedOn:       "2027-01-01",
+		SourceVerifiedOn: "2027-01-01",
+		EvidenceVersion:  "benefit-display-2027-01-01-v1",
+	},
+	{
+		CardID:           "20000000-0000-4000-8000-000000000017",
+		ProductID:        "us-amex-platinum",
+		ID:               "us-amex-platinum:lululemon-credit",
+		Title:            "lululemon credit",
+		FaceCents:        30000,
+		Category:         "everyday",
+		Frequency:        "quarterly, $75 each quarter",
+		Conditions:       "Enroll first. At U.S. stores and lululemon.com, not outlets.",
+		SourceURL:        "https://www.americanexpress.com/us/credit-cards/card/platinum/",
+		ReviewedOn:       "2027-01-01",
+		SourceVerifiedOn: "2027-01-01",
+		EvidenceVersion:  "benefit-display-2027-01-01-v1",
+	},
+	{
+		CardID:           "20000000-0000-4000-8000-000000000017",
+		ProductID:        "us-amex-platinum",
+		ID:               "us-amex-platinum:clear-credit",
+		Title:            "CLEAR+ credit",
+		FaceCents:        21900,
+		Category:         "travel",
+		Frequency:        "calendar year",
+		Conditions:       "For an auto-renewing CLEAR+ membership.",
+		SourceURL:        "https://www.americanexpress.com/us/credit-cards/card/platinum/",
+		ReviewedOn:       "2027-01-01",
+		SourceVerifiedOn: "2027-01-01",
+		EvidenceVersion:  "benefit-display-2027-01-01-v1",
+	},
+	{
+		CardID:           "20000000-0000-4000-8000-000000000017",
+		ProductID:        "us-amex-platinum",
+		ID:               "us-amex-platinum:oura-credit",
+		Title:            "Oura Ring credit",
+		FaceCents:        20000,
+		Category:         "everyday",
+		Frequency:        "calendar year",
+		Conditions:       "Enroll first. At ouraring.com.",
+		SourceURL:        "https://www.americanexpress.com/us/credit-cards/card/platinum/",
+		ReviewedOn:       "2027-01-01",
+		SourceVerifiedOn: "2027-01-01",
+		EvidenceVersion:  "benefit-display-2027-01-01-v1",
+	},
+	{
+		CardID:           "20000000-0000-4000-8000-000000000017",
+		ProductID:        "us-amex-platinum",
+		ID:               "us-amex-platinum:walmart-plus-credit",
+		Title:            "Walmart+ credit",
+		FaceCents:        15540,
+		Category:         "everyday",
+		Frequency:        "monthly, $12.95",
+		Conditions:       "For a Walmart+ membership you pay for monthly.",
+		SourceURL:        "https://www.americanexpress.com/us/credit-cards/card/platinum/",
+		ReviewedOn:       "2027-01-01",
+		SourceVerifiedOn: "2027-01-01",
+		EvidenceVersion:  "benefit-display-2027-01-01-v1",
+	},
+	{
+		CardID:           "20000000-0000-4000-8000-000000000013",
+		ProductID:        "us-chase-sapphire-reserve",
+		ID:               "us-chase-sapphire-reserve:stubhub-credit",
+		Title:            "StubHub credit",
+		FaceCents:        30000,
+		Category:         "everyday",
+		Frequency:        "half-year, $150 each half",
+		Conditions:       "Activate first. For StubHub and viagogo.",
+		SourceURL:        "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve",
+		ReviewedOn:       "2027-01-01",
+		SourceVerifiedOn: "2027-01-01",
+		EvidenceVersion:  "benefit-display-2027-01-01-v1",
+		EndsOn:           "2027-12-31",
+	},
+	{
+		CardID:           "20000000-0000-4000-8000-000000000013",
+		ProductID:        "us-chase-sapphire-reserve",
+		ID:               "us-chase-sapphire-reserve:lyft-credit",
+		Title:            "Lyft credit",
+		FaceCents:        12000,
+		Category:         "travel",
+		Frequency:        "monthly, $10",
+		Conditions:       "In the Lyft app, for rides.",
+		SourceURL:        "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve",
+		ReviewedOn:       "2027-01-01",
+		SourceVerifiedOn: "2027-01-01",
+		EvidenceVersion:  "benefit-display-2027-01-01-v1",
+		EndsOn:           "2027-09-30",
+	},
+	{
+		CardID:           "20000000-0000-4000-8000-000000000013",
+		ProductID:        "us-chase-sapphire-reserve",
+		ID:               "us-chase-sapphire-reserve:peloton-credit",
+		Title:            "Peloton credit",
+		FaceCents:        12000,
+		Category:         "everyday",
+		Frequency:        "monthly, $10",
+		Conditions:       "Activate first. For eligible Peloton memberships.",
+		SourceURL:        "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve",
+		ReviewedOn:       "2027-01-01",
+		SourceVerifiedOn: "2027-01-01",
+		EvidenceVersion:  "benefit-display-2027-01-01-v1",
+		EndsOn:           "2027-12-31",
+	},
+	{
+		CardID:           "20000000-0000-4000-8000-000000000022",
+		ProductID:        "us-citi-strata-premier",
+		ID:               "us-citi-strata-premier:hotel-credit",
+		Title:            "hotel credit",
+		FaceCents:        10000,
+		Category:         "travel",
+		Frequency:        "calendar year",
+		Conditions:       "For one hotel stay of $500 or more, before taxes and fees, booked on cititravel.com.",
+		SourceURL:        "https://www.citi.com/credit-cards/citi-strata-premier-credit-card",
+		ReviewedOn:       "2027-01-01",
+		SourceVerifiedOn: "2027-01-01",
+		EvidenceVersion:  "benefit-display-2027-01-01-v1",
+	},
+	{
+		CardID:           "20000000-0000-4000-8000-000000000025",
+		ProductID:        "us-amex-blue-cash-everyday",
+		ID:               "us-amex-blue-cash-everyday:disney-streaming-credit",
+		Title:            "Disney streaming credit",
+		FaceCents:        8400,
+		Category:         "everyday",
+		Frequency:        "monthly, $7",
+		Conditions:       "Enroll first. For an auto-renewing Disney+, Hulu or ESPN subscription.",
+		SourceURL:        "https://www.americanexpress.com/us/credit-cards/card/blue-cash-everyday/",
+		ReviewedOn:       "2027-01-01",
+		SourceVerifiedOn: "2027-01-01",
+		EvidenceVersion:  "benefit-display-2027-01-01-v1",
+	},
 }
 
 // Build deterministically derives all current reminders from the member's
@@ -134,6 +306,9 @@ func Build(now time.Time, wallet []domain.WalletCard, playbook *strategy.Playboo
 		// 1. Sourced recurring card credits (never on terms_unknown cards).
 		if !card.TermsUnknown {
 			for _, rule := range rulesByCard[card.ID] {
+				if rule.EndsOn != "" && today.Format(time.DateOnly) > rule.EndsOn {
+					continue
+				}
 				rem := buildCreditReminder(today, item, rule, renewalMonth)
 				applyState(&rem, nowUTC, states)
 				out.Reminders = append(out.Reminders, rem)
@@ -260,6 +435,19 @@ func buildCreditReminder(now time.Time, item domain.WalletCard, rule valuation.C
 			priority = PriorityHigh
 		}
 
+	case strings.Contains(freqLower, "quarterly"):
+		quarter := (int(now.Month()) - 1) / 3
+		first := time.Month(quarter*3 + 1)
+		end := endOfMonth(now.Year(), first+2)
+		periodKey = fmt.Sprintf("%04d-q%d", now.Year(), quarter+1)
+		periodLabel = fmt.Sprintf("%s–%s %d", first.String()[:3], end.Month().String()[:3], now.Year())
+		dueAt = &end
+		cadenceNote = fmt.Sprintf("Quarterly credit · Resets %s 1", end.Add(time.Second).Month().String()[:3])
+		periodAmount = rule.FaceCents / 4
+		if daysBetween(now, end) <= 14 {
+			priority = PriorityHigh
+		}
+
 	case strings.Contains(freqLower, "half-year"):
 		if now.Month() <= time.June {
 			periodKey = fmt.Sprintf("%04d-h1", now.Year())
@@ -381,6 +569,10 @@ func buildAnnualFeeReminder(now time.Time, item domain.WalletCard, renewalMonth 
 	}
 
 	m := time.Month(renewalMonth)
+	// A card opened this month renews a year from now, not today.
+	if item.RenewalMonth == nil && item.OpenedOn != nil && now.Month() == m && item.OpenedOn.UTC().Year() >= now.Year() {
+		return Reminder{}, false
+	}
 	if now.Month() == m {
 		end := endOfMonth(now.Year(), m)
 		return Reminder{

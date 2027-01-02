@@ -470,7 +470,7 @@ func LadderReasons(pb strategy.Playbook) []string {
 		}
 		reasons := []string{}
 		if step.Position > 0 {
-			reasons = append(reasons, fmt.Sprintf("Card %d in the %s strategy ladder.", step.Position, pb.Title))
+			reasons = append(reasons, fmt.Sprintf("Card %d in the %s plan.", step.Position, pb.Title))
 		}
 		if step.Use != "" {
 			reasons = append(reasons, step.Use)
