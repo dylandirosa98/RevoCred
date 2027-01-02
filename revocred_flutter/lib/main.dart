@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'app.dart';
 import 'core/config/app_config.dart';
 import 'core/data/api_app_repository.dart';
+import 'core/data/auth_link.dart';
 import 'core/data/auth_timeout_client.dart';
 import 'core/data/app_repository.dart';
 import 'core/data/mock_app_repository.dart';
@@ -40,11 +41,15 @@ Future<void> main() async {
   }
 
   SupabaseClient? supabaseClient;
+  final authLinks = AuthLinkInbox();
   if (!config.useMocks && config.hasSupabaseConfiguration) {
     await Supabase.initialize(
       url: config.supabaseUrl,
       publishableKey: config.supabaseAnonKey,
       httpClient: AuthTimeoutClient(http.Client()),
+      authOptions: FlutterAuthClientOptions(
+        detectSessionInUriPredicate: authLinks.accepts,
+      ),
     );
     supabaseClient = Supabase.instance.client;
   }
@@ -55,6 +60,7 @@ Future<void> main() async {
           baseUrl: config.apiUrl,
           supabaseClient: supabaseClient,
           authRedirectUrl: resolveAuthRedirectUrl(config, isWeb: kIsWeb),
+          authLinks: authLinks,
         );
 
   if (repository is ApiAppRepository) {

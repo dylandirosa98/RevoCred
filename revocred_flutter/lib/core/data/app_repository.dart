@@ -1,14 +1,23 @@
 import '../models/app_models.dart';
 import '../models/chat_disclosure.dart';
 import '../models/explore_rewards.dart';
+import 'auth_link.dart';
 import 'chat_stream.dart';
 
+export 'auth_link.dart' show AuthLinkEvent, AuthLinkProblem;
 export 'chat_stream.dart';
 
 class AuthResult {
-  const AuthResult({required this.success, this.message});
+  const AuthResult({
+    required this.success,
+    this.message,
+    this.needsVerification = false,
+  });
   final bool success;
   final String? message;
+
+  /// The password was right, but the email still has to be verified.
+  final bool needsVerification;
 }
 
 abstract interface class AppRepository {
@@ -20,6 +29,17 @@ abstract interface class AppRepository {
   bool get isPasswordRecovery;
   Future<void> requestPasswordReset(String email);
   Future<void> resendVerification(String email);
+
+  /// Signs in with the code from a confirmation or password reset email. It
+  /// works on any device and in any mail app, unlike the link beside it.
+  Future<AuthResult> verifyEmailCode(
+    String email,
+    String code, {
+    bool recovery = false,
+  });
+
+  /// Emailed links that opened the app but could not sign the member in.
+  Stream<AuthLinkEvent> get linkEvents;
   Future<void> updatePassword(String password);
   Future<void> updateEmail(String email);
   bool get emailNotificationsOptIn;

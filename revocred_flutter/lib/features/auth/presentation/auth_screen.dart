@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/data/app_repository.dart';
 import '../../../core/data/demo_seed.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
@@ -16,9 +17,13 @@ class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({
     this.savePlan = false,
     this.returnToReport = false,
+    this.signIn = false,
     super.key,
   });
   final bool savePlan;
+
+  /// Opens on the sign-in form, for an email verified on another device.
+  final bool signIn;
   final bool returnToReport;
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -38,11 +43,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   /// Set after a sign-up that still needs its emailed link.
   String? awaitingEmail;
+  bool emailJustSent = true;
 
   @override
   void initState() {
     super.initState();
-    showForm = widget.savePlan;
+    showForm = widget.savePlan || widget.signIn;
+    if (widget.signIn) signingUp = false;
     // Carry the guest's own strategy name into the editable sign-up field.
     // AuthScreen can also be embedded by previews/tests before the repository
     // provider is installed. Prefill opportunistically without making the
@@ -58,6 +65,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       if (savedName.trim().isNotEmpty) name.text = savedName.trim();
     } catch (_) {
       // The field remains editable and empty when no app repository exists.
+    }
+  }
+
+  @override
+  void didUpdateWidget(AuthScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.signIn && !oldWidget.signIn) {
+      awaitingEmail = null;
+      showForm = true;
+      signingUp = false;
+      message = null;
     }
   }
 
@@ -85,6 +103,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     ? CheckEmailPage(
                         key: const ValueKey('auth-check-email'),
                         email: awaitingEmail!,
+                        justSent: emailJustSent,
+                        onCode: _verifyCode,
                         onResend: () => ref
                             .read(appRepositoryProvider)
                             .resendVerification(awaitingEmail!),
@@ -147,7 +167,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     child: TextButton(
                       key: const ValueKey('footer-account-help'),
                       style: _footerLink,
-                      onPressed: () => context.push('/account-recovery'),
+                      onPressed: () => context.push(
+                        '/account-recovery',
+                        extra: email.text.trim(),
+                      ),
                       child: const FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
@@ -194,6 +217,25 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       signingUp = signUp;
       message = null;
     });
+  }
+
+  Future<AuthResult> _verifyCode(String code) async {
+    final result = await ref
+        .read(appControllerProvider.notifier)
+        .verifyEmailCode(awaitingEmail!, code);
+    if (mounted && result.success) _openAccount();
+    return result;
+  }
+
+  /// Without loaded account data (slow or failed load) stay here: an existing
+  /// member must not land on a blank questionnaire. The app shell routes away
+  /// from /welcome once the account data arrives.
+  void _openAccount() {
+    final state = ref.read(appControllerProvider);
+    if (!state.isAuthenticated || state.data == null) return;
+    context.go(
+      state.data!.questionnaireAnswers == null ? '/questionnaire' : '/home',
+    );
   }
 
   void _leaveCheckEmail({required bool signUp}) => setState(() {
@@ -253,6 +295,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             password.clear();
             obscurePassword = true;
             awaitingEmail = email.text.trim();
+            emailJustSent = true;
+            message = null;
+            return;
+          }
+          if (result.needsVerification) {
+            password.clear();
+            obscurePassword = true;
+            awaitingEmail = email.text.trim();
+            emailJustSent = false;
             message = null;
             return;
           }
@@ -260,15 +311,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               result.message ??
               (result.success ? 'Signed in.' : 'Authentication failed.');
         });
-        // Without loaded account data (slow or failed load) stay here: an
-        // existing member must not land on a blank questionnaire. The app
-        // shell routes away from /welcome once the account data arrives.
-        final data = ref.read(appControllerProvider).data;
-        if (result.success && authenticated && data != null) {
-          context.go(
-            data.questionnaireAnswers == null ? '/questionnaire' : '/home',
-          );
-        }
+        if (result.success) _openAccount();
       }
     } catch (_) {
       if (mounted) {

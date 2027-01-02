@@ -59,8 +59,7 @@ final applicationForCardProvider = Provider.autoDispose
       if (config.useMocks) return null;
       final state = ref.watch(appControllerProvider);
       if ((!state.isAuthenticated && state.data?.isPersonalPreview != true) ||
-          state.isLoading ||
-          state.error != null) {
+          state.isLoading) {
         return null;
       }
       final data = state.data;

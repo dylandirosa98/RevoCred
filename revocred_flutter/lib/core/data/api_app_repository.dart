@@ -4,12 +4,14 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../logic/auth_error.dart';
 import '../models/ai_plan.dart';
 import '../models/app_models.dart';
 import '../models/chat_disclosure.dart';
 import '../models/chat_errors.dart';
 import '../models/explore_rewards.dart';
 import 'app_repository.dart';
+import 'auth_link.dart';
 import 'explore_rewards_asset.dart';
 
 class ApiAppRepository implements AppRepository, AIPlanSource {
@@ -20,6 +22,7 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
     String? Function()? accessTokenProvider,
     String? Function()? emailProvider,
     this.authRedirectUrl,
+    this.authLinks,
   }) : _supabase = supabaseClient,
        _http = httpClient ?? http.Client(),
        _accessTokenProvider =
@@ -30,6 +33,9 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
 
   final String baseUrl;
   final String? authRedirectUrl;
+
+  /// The links that open the app, when the platform delivers any.
+  final AuthLinkInbox? authLinks;
   final SupabaseClient? _supabase;
   final http.Client _http;
   final String? Function() _accessTokenProvider;
@@ -57,21 +63,33 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
   bool get isPasswordRecovery => isAuthenticated && _passwordRecovery;
   @override
   Stream<AccountSession> get sessionChanges =>
-      _supabase?.auth.onAuthStateChange.map((state) {
-        if (state.event == AuthChangeEvent.passwordRecovery) {
-          _passwordRecovery = true;
-        }
-        if (state.event == AuthChangeEvent.signedOut ||
-            state.event == AuthChangeEvent.signedIn) {
-          _passwordRecovery = false;
-        }
-        return AccountSession(
-          authenticated: state.session != null,
-          userId: state.session?.user.id,
-          passwordRecovery: _passwordRecovery,
-        );
-      }) ??
+      _supabase?.auth.onAuthStateChange
+          .map((state) {
+            if (state.event == AuthChangeEvent.passwordRecovery) {
+              _passwordRecovery = true;
+            }
+            if (state.event == AuthChangeEvent.signedOut ||
+                state.event == AuthChangeEvent.signedIn) {
+              _passwordRecovery = false;
+            }
+            if (state.event == AuthChangeEvent.signedIn ||
+                state.event == AuthChangeEvent.passwordRecovery) {
+              authLinks?.succeeded();
+            }
+            return AccountSession(
+              authenticated: state.session != null,
+              userId: state.session?.user.id,
+              passwordRecovery: _passwordRecovery,
+            );
+          })
+          .handleError((Object error, StackTrace stack) {
+            authLinks?.failed(error);
+            Error.throwWithStackTrace(error, stack);
+          }) ??
       const Stream.empty();
+  @override
+  Stream<AuthLinkEvent> get linkEvents =>
+      authLinks?.events ?? const Stream.empty();
 
   SupabaseClient get _authClient =>
       _supabase ?? (throw StateError('Authentication is not configured.'));
@@ -97,6 +115,33 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
         email: email,
         emailRedirectTo: authRedirectUrl,
       );
+  @override
+  Future<AuthResult> verifyEmailCode(
+    String email,
+    String code, {
+    bool recovery = false,
+  }) async {
+    if (_supabase == null) return _configurationError();
+    final generation = ++_authGeneration;
+    try {
+      final result = await _supabase.auth.verifyOTP(
+        email: email,
+        token: code,
+        type: recovery ? OtpType.recovery : OtpType.signup,
+      );
+      if (generation != _authGeneration) {
+        await _discardStaleAuth(result);
+        return const AuthResult(
+          success: false,
+          message: 'Sign-in cancelled. Please try again.',
+        );
+      }
+      return const AuthResult(success: true);
+    } on AuthException catch (error) {
+      return AuthResult(success: false, message: friendlyAuthError(error));
+    }
+  }
+
   @override
   Future<void> updatePassword(String password) async {
     await _authClient.auth.updateUser(UserAttributes(password: password));
@@ -215,7 +260,11 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
       }
       return const AuthResult(success: true);
     } on AuthException catch (error) {
-      return AuthResult(success: false, message: error.message);
+      return AuthResult(
+        success: false,
+        message: friendlyAuthError(error),
+        needsVerification: error.code == 'email_not_confirmed',
+      );
     }
   }
 
@@ -283,7 +332,7 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
           message: 'Check your email to confirm your account.',
         );
       }
-      return AuthResult(success: false, message: error.message);
+      return AuthResult(success: false, message: friendlyAuthError(error));
     }
   }
 

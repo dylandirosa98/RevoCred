@@ -59,7 +59,7 @@ void main() {
       find.textContaining('member@example.test', findRichText: true),
       findsOneWidget,
     );
-    expect(find.textContaining('signed in automatically'), findsOneWidget);
+    expect(find.textContaining('or type its code here'), findsOneWidget);
     expect(find.byKey(const ValueKey('auth-password')), findsNothing);
     // Resend opens after the mail service's one-minute limit.
     final resend = find.byKey(const ValueKey('check-email-resend'));

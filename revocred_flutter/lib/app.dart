@@ -15,6 +15,7 @@ import 'core/state/app_controller.dart';
 import 'core/theme/app_theme.dart';
 import 'core/state/theme_controller.dart';
 import 'features/auth/presentation/auth_screen.dart';
+import 'features/auth/presentation/link_problem.dart';
 
 class RevoCredBootstrap extends StatelessWidget {
   const RevoCredBootstrap({
@@ -64,6 +65,16 @@ class _RevoCredAppState extends ConsumerState<RevoCredApp> {
     );
   }
 
+  Future<void> _explainLink(AuthLinkProblem problem) async {
+    final navigator = appRouter.routerDelegate.navigatorKey.currentContext;
+    if (!mounted || navigator == null || !navigator.mounted) return;
+    final signedIn = ref.read(appControllerProvider).isAuthenticated;
+    // Someone already signed in has nothing left to do.
+    if (signedIn && problem == AuthLinkProblem.verifiedSignIn) return;
+    final path = await showLinkProblem(navigator, problem, signedIn: signedIn);
+    if (path != null && mounted) appRouter.go(path);
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(appControllerProvider);
@@ -92,6 +103,13 @@ class _RevoCredAppState extends ConsumerState<RevoCredApp> {
           ),
         );
       ref.read(appControllerProvider.notifier).clearActionMessage();
+    });
+    ref.listen(authLinkEventsProvider, (_, next) {
+      final event = next.asData?.value;
+      if (event == null) return;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_explainLink(event.problem)),
+      );
     });
     final variant = ref.watch(themeControllerProvider);
     return MaterialApp.router(

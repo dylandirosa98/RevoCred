@@ -2,20 +2,29 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/data/app_repository.dart';
 import '../../../core/theme/app_theme.dart';
+import 'email_code_form.dart';
 
 /// Shown right after sign-up, in place of any form: the account only opens
-/// once the emailed link is tapped, and that tap signs the member in.
+/// once the emailed link is tapped or its code is typed in here.
 class CheckEmailPage extends StatefulWidget {
   const CheckEmailPage({
     required this.email,
+    required this.onCode,
     required this.onResend,
     required this.onChangeEmail,
     required this.onSignIn,
+    this.justSent = true,
     super.key,
   });
 
   final String email;
+  final Future<AuthResult> Function(String code) onCode;
+
+  /// False when a member signs in to an account they never verified: the
+  /// email may be long gone, so another can be sent right away.
+  final bool justSent;
   final Future<void> Function() onResend;
   final VoidCallback onChangeEmail;
   final VoidCallback onSignIn;
@@ -37,7 +46,11 @@ class _CheckEmailPageState extends State<CheckEmailPage> {
   @override
   void initState() {
     super.initState();
-    _startCooldown();
+    if (widget.justSent) {
+      _startCooldown();
+    } else {
+      wait = 0;
+    }
   }
 
   @override
@@ -128,7 +141,9 @@ class _CheckEmailPageState extends State<CheckEmailPage> {
                     const SizedBox(height: 12),
                     Text.rich(
                       TextSpan(
-                        text: 'One last step. We sent a link to ',
+                        text: widget.justSent
+                            ? 'One last step. We sent an email to '
+                            : 'This account still needs one step. Use the email we sent to ',
                         children: [
                           TextSpan(
                             text: widget.email,
@@ -155,20 +170,30 @@ class _CheckEmailPageState extends State<CheckEmailPage> {
                         border: Border.all(color: product.action, width: 1.5),
                         borderRadius: BorderRadius.circular(product.radius),
                       ),
-                      child: Text(
-                        'Tap the link in that email to open your account. You’ll be signed in automatically.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: product.ink,
-                          fontSize: 16,
-                          height: 1.45,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Tap the link in that email to open your account, or type its code here.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: product.ink,
+                              fontSize: 16,
+                              height: 1.45,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          EmailCodeForm(
+                            onSubmit: widget.onCode,
+                            actionLabel: 'Verify',
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'Open it on this device. Can’t find it? Check your spam folder.',
+                      'Can’t find it? Check your spam folder.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: product.muted, height: 1.45),
                     ),

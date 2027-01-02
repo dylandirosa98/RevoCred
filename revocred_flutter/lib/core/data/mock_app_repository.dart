@@ -71,6 +71,17 @@ class MockAppRepository implements AppRepository, AIPlanSource {
   @override
   Future<void> resendVerification(String email) => requestPasswordReset(email);
   @override
+  Future<AuthResult> verifyEmailCode(
+    String email,
+    String code, {
+    bool recovery = false,
+  }) async => const AuthResult(
+    success: false,
+    message: 'Email codes are available in real mode.',
+  );
+  @override
+  Stream<AuthLinkEvent> get linkEvents => const Stream.empty();
+  @override
   Future<void> updatePassword(String password) async =>
       throw StateError('Account changes are available in real mode.');
   @override

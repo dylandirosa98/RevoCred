@@ -1,4 +1,4 @@
-import '../../../core/logic/friendly_error.dart';
+import '../../../core/logic/auth_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,24 +10,34 @@ import '../../../core/services/file_download.dart';
 import '../../../core/services/subscriptions.dart';
 import '../../../core/state/app_controller.dart';
 import '../../subscription/presentation/revo_ai_paywall.dart';
+import 'email_code_form.dart';
 import 'email_notifications_setting.dart';
 
 class AccountScreen extends ConsumerStatefulWidget {
-  const AccountScreen({this.recovery = false, this.help = false, super.key});
+  const AccountScreen({
+    this.recovery = false,
+    this.help = false,
+    this.initialEmail = '',
+    super.key,
+  });
   final bool recovery;
   final bool help;
+  final String initialEmail;
   @override
   ConsumerState<AccountScreen> createState() => _AccountScreenState();
 }
 
 class _AccountScreenState extends ConsumerState<AccountScreen> {
-  final email = TextEditingController();
+  late final email = TextEditingController(text: widget.initialEmail);
   final password = TextEditingController();
   final deletionPassword = TextEditingController();
   bool busy = false;
   bool obscurePassword = true;
   bool obscureDeletionPassword = true;
   String? message;
+
+  /// The last account email asked for here, whose code can be typed in.
+  ({String email, bool recovery})? sentCode;
 
   String validatedEmail() {
     final value = email.text.trim();
@@ -37,7 +47,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     return value;
   }
 
-  Future<void> sendAccountEmail(Future<void> Function(String) send) async {
+  Future<void> sendAccountEmail(
+    Future<void> Function(String) send, {
+    required bool recovery,
+  }) async {
     final value = validatedEmail();
     try {
       await send(value);
@@ -45,6 +58,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       // Never reveal whether this email has an account. Operational failures
       // (offline, rate limited, mail delivery) still need actionable feedback.
       if (error.code != 'user_not_found') rethrow;
+    }
+    if (mounted) {
+      setState(() => sentCode = (email: value, recovery: recovery));
     }
   }
 
@@ -75,7 +91,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   ? 'For your security, sign in again before changing your account.'
                   : error.code == 'invalid_credentials'
                   ? 'That password is incorrect. Please try again.'
-                  : friendlyError(error),
+                  : friendlyAuthError(error),
             SessionExpiredException() =>
               'Your session has expired. Please sign in again.',
             StateError() => error.message.toString(),
@@ -88,6 +104,11 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       if (mounted) setState(() => busy = false);
     }
   }
+
+  Widget _status() => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: Semantics(liveRegion: true, child: Text(message!)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -139,8 +160,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                           : () => run(
                               () => sendAccountEmail(
                                 repository.requestPasswordReset,
+                                recovery: true,
                               ),
-                              'If an account exists, a recovery email has been sent. Check your inbox.',
+                              'If an account exists, a recovery email has been sent. Tap its link on this device, or type its code below.',
                             ),
                       child: const Text('Send password reset'),
                     ),
@@ -150,11 +172,40 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                           : () => run(
                               () => sendAccountEmail(
                                 repository.resendVerification,
+                                recovery: false,
                               ),
-                              'If confirmation is needed, check your inbox.',
+                              'If confirmation is needed, an email is on its way. Tap its link, or type its code below.',
                             ),
                       child: const Text('Resend account confirmation'),
                     ),
+                    if (message != null) _status(),
+                    if (sentCode case final sent?) ...[
+                      const SizedBox(height: 20),
+                      EmailCodeForm(
+                        key: ValueKey('account-code-${sent.recovery}'),
+                        actionLabel: sent.recovery
+                            ? 'Choose a new password'
+                            : 'Verify email',
+                        onSubmit: (code) async {
+                          final result = await ref
+                              .read(appControllerProvider.notifier)
+                              .verifyEmailCode(
+                                sent.email,
+                                code,
+                                recovery: sent.recovery,
+                              );
+                          // A recovery code opens the new-password screen by
+                          // itself. From here the app shell picks the page.
+                          if (result.success &&
+                              !sent.recovery &&
+                              context.mounted) {
+                            context.go('/welcome');
+                          }
+                          return result;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     TextButton(
                       onPressed: busy ? null : () => context.go('/welcome'),
                       child: const Text('Back to sign in'),
@@ -332,7 +383,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'Deleting your account permanently removes your profile, wallet, questionnaire answers, recommendations and chat from the live service. Backup copies expire under the operator’s backup policy.',
+                      'Deleting your account permanently removes your profile, wallet, questionnaire answers, recommendations and chat from the live service. Backup copies expire within 7 days.',
                     ),
                     // Apple keeps billing an App Store subscription until
                     // the member cancels it there.
@@ -415,11 +466,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     child: const Text('Cancel recovery and sign out'),
                   ),
                 if (busy) const LinearProgressIndicator(),
-                if (message != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: Semantics(liveRegion: true, child: Text(message!)),
-                  ),
+                if (message != null && !widget.help) _status(),
               ],
             ),
           ),

@@ -51,6 +51,17 @@ class RecordingRepository extends MockAppRepository {
     if (accountPending != null) await accountPending!.future;
   }
 
+  final codes = <String>[];
+  @override
+  Future<AuthResult> verifyEmailCode(
+    String email,
+    String code, {
+    bool recovery = false,
+  }) async {
+    codes.add('$email $code $recovery');
+    return const AuthResult(success: false, message: 'Wrong code');
+  }
+
   @override
   Future<void> requestPasswordReset(String email) => resendVerification(email);
   @override
@@ -343,7 +354,7 @@ void main() {
     expect(find.text('User not found'), findsNothing);
     expect(
       find.text(
-        'If an account exists, a recovery email has been sent. Check your inbox.',
+        'If an account exists, a recovery email has been sent. Tap its link on this device, or type its code below.',
       ),
       findsOneWidget,
     );
@@ -438,6 +449,70 @@ void main() {
       );
     },
   );
+
+  testWidgets('a typed email code verifies the account', (tester) async {
+    final repository = RecordingRepository()..pending = Completer<AuthResult>();
+    await mount(tester, repository);
+    await credentials(tester);
+    await tester.tap(find.byKey(const ValueKey('auth-submit')));
+    await tester.pump();
+    repository.pending!.complete(const AuthResult(success: true));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('email-code'));
+    final submit = find.byKey(const ValueKey('email-code-submit'));
+    await tester.ensureVisible(submit);
+    await tester.enterText(field, '123');
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(repository.codes, isEmpty);
+    expect(find.text('Enter the full code from the email.'), findsOneWidget);
+    // Pasted with a space, and wrong the first time.
+    await tester.enterText(field, '1234 5678');
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(repository.codes, ['member@example.test 12345678 false']);
+    expect(find.text('Wrong code'), findsOneWidget);
+  });
+
+  testWidgets('signing in before verifying opens the verify screen', (
+    tester,
+  ) async {
+    final repository = RecordingRepository()..pending = Completer<AuthResult>();
+    await mount(tester, repository);
+    await credentials(tester);
+    await tester.tap(find.byKey(const ValueKey('auth-submit')));
+    await tester.pump();
+    repository.pending!.complete(
+      const AuthResult(success: false, needsVerification: true),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Verify your email'), findsOneWidget);
+    // The first email may be long gone, so there is no wait to send another.
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(const ValueKey('check-email-resend')),
+          )
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('a reset email can be finished with its code', (tester) async {
+    final repository = RecordingRepository();
+    await mount(tester, repository, screen: const AccountScreen(help: true));
+    expect(find.byKey(const ValueKey('email-code')), findsNothing);
+    await tester.enterText(find.byType(TextField).first, 'member@example.test');
+    await tester.tap(find.text('Send password reset'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('email-code')),
+      '12345678',
+    );
+    await tester.tap(find.byKey(const ValueKey('email-code-submit')));
+    await tester.pumpAndSettle();
+    expect(repository.codes, ['member@example.test 12345678 true']);
+  });
 
   testWidgets('resend and email change validate before repository calls', (
     tester,

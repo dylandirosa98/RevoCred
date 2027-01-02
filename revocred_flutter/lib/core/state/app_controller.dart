@@ -66,6 +66,11 @@ class AppState {
   );
 }
 
+/// Emailed links that opened the app but need explaining.
+final authLinkEventsProvider = StreamProvider<AuthLinkEvent>(
+  (ref) => ref.watch(appRepositoryProvider).linkEvents,
+);
+
 final appControllerProvider = NotifierProvider<AppController, AppState>(
   AppController.new,
 );
@@ -119,11 +124,11 @@ class AppController extends Notifier<AppState> {
         }
       },
       onError: (Object error, StackTrace stack) {
-        // GoTrue reports retryable refresh and rejected callback errors on this
-        // stream. Only its signedOut event revokes an existing local session.
-        state = state.copyWith(
-          error: 'Could not update your session. Please try again.',
-        );
+        // GoTrue reports retryable refreshes and failed links on this stream.
+        // Neither ends a session (only its signedOut event does), and loaded
+        // data stays good, so nothing is marked as failed: a dropped signal
+        // must not hide parts of the app until a restart. Failed links are
+        // explained through [AppRepository.linkEvents].
       },
     );
     ref.onDispose(subscription.cancel);
@@ -265,6 +270,25 @@ class AppController extends Notifier<AppState> {
           : null,
     );
     if (result.success && _repository.isAuthenticated) {
+      state = state.copyWith(isAuthenticated: true);
+      await _settle();
+    }
+    return result;
+  }
+
+  /// Signs in with an emailed code. A recovery code opens the new-password
+  /// screen through the session stream; a confirmation code loads the account.
+  Future<AuthResult> verifyEmailCode(
+    String email,
+    String code, {
+    bool recovery = false,
+  }) async {
+    final result = await _repository.verifyEmailCode(
+      email,
+      code,
+      recovery: recovery,
+    );
+    if (!recovery && result.success && _repository.isAuthenticated) {
       state = state.copyWith(isAuthenticated: true);
       await _settle();
     }

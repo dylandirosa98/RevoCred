@@ -53,8 +53,8 @@ void main() {
           );
           expect(paths.add(path), isTrue, reason: 'Two products share $path');
           final bytes = await rootBundle.load(path);
-          expect(bytes.getUint32(16), 2400, reason: path);
-          expect(bytes.getUint32(20), 1512, reason: path);
+          expect(bytes.getUint32(16), 1200, reason: path);
+          expect(bytes.getUint32(20), 756, reason: path);
         }
       }
       expect(paths.length, greaterThanOrEqualTo(88));

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Render original, issuer-inspired illustrations (not payment-card replicas).
 
-Requires Pillow. No issuer artwork, cardholder details or account numbers are
-used. The same local PNGs are used by Flutter and PDF export.
+Requires Pillow. No issuer artwork, payment-network marks, cardholder details
+or account numbers are used: card and issuer names identify the product in
+plain text only. The same local PNGs are used by Flutter and PDF export.
 """
 from pathlib import Path
 import ast
@@ -18,7 +19,7 @@ SCALE = 2
 
 
 class ScaledDraw:
-    """Keep design coordinates readable while rasterizing at 2400 x 1512."""
+    """Keep design coordinates readable; drawn at 2x, saved at 1200 x 756."""
     def __init__(self, image):
         self.draw = ImageDraw.Draw(image)
 
@@ -53,7 +54,7 @@ def gradient(top, bottom):
     return image
 
 
-def render(key, issuer, title, top, bottom, motif, network='VISA', light=False):
+def render(key, issuer, title, top, bottom, motif, light=False):
     image = gradient(top, bottom).convert('RGBA')
     layer = Image.new('RGBA', (W * SCALE, H * SCALE))
     d = ScaledDraw(layer)
@@ -91,7 +92,6 @@ def render(key, issuer, title, top, bottom, motif, network='VISA', light=False):
         d.rounded_rectangle((768, 167, 972, 538), radius=105, outline=(255,255,255,80), width=3)
     elif motif == 'venture':
         d.polygon([(180, H), (890, 0), (W, 0), (505, H)], fill=(104, 119, 151, 28))
-        d.arc((560, 285, 1420, 820), 183, 265, fill=(212, 79, 91, 220), width=7)
         for i in range(8):
             d.line((740+i*27, 0, 140+i*27, H), fill=(199,213,244,18), width=2)
     elif motif == 'orbit':
@@ -134,46 +134,37 @@ def render(key, issuer, title, top, bottom, motif, network='VISA', light=False):
     d.rounded_rectangle((114, 340, 160, 391), radius=8, fill=(214,212,194), outline=(129,134,126), width=3)
     for r in [20, 33, 46]:
         d.arc((214-r, 364-r, 214+r, 364+r), -55, 55, fill=fg, width=5)
-    d.text((65, 641), 'REWARDS STRATEGY', font=font(21), fill=muted)
-    d.text((65, 681), 'STYLIZED ILLUSTRATION', font=font(14), fill=muted)
-    if network == 'Mastercard':
-        d.ellipse((987, 594, 1100, 707), fill=(222,94,62) if not light else (141,145,149))
-        d.ellipse((1050, 594, 1163, 707), fill=(236,176,69) if not light else (186,189,191))
-    else:
-        network_size = 49
-        while d.textlength(network, font=font(network_size)) > 185:
-            network_size -= 1
-        d.text((W-235, 619), network, font=font(network_size), fill=fg)
-        d.text((W-224, 678), 'REWARDS', font=font(15), fill=muted)
+    d.text((65, 672), 'STYLIZED ILLUSTRATION', font=font(26), fill=muted)
     mask = Image.new('L', (W * SCALE,H * SCALE))
     ScaledDraw(mask).rounded_rectangle((0,0,W-1,H-1), radius=48, fill=255)
     image.putalpha(mask)
     OUT.mkdir(parents=True, exist_ok=True)
+    image = image.resize((W, H), Image.LANCZOS)
     image.save(OUT / f'{key}.png', optimize=True)
 
 
 def main():
-    render('double-cash', 'citi', 'Double Cash', (10,58,119), (6,117,161), 'cash', 'Mastercard')
-    render('freedom-flex', 'CHASE', 'freedom flex', (0,170,220), (5,102,166), 'flex', 'Mastercard')
+    render('double-cash', 'Citi', 'Double Cash', (10,58,119), (6,117,161), 'cash')
+    render('freedom-flex', 'CHASE', 'freedom flex', (0,170,220), (5,102,166), 'flex')
     render('freedom-unlimited', 'CHASE', 'freedom unlimited', (31,102,188), (8,43,99), 'flex')
     render('freedom-rise', 'CHASE', 'freedom rise', (24,138,201), (4,57,121), 'flex')
     render('sapphire-preferred', 'CHASE', 'Sapphire Preferred', (10,26,62), (4,10,25), 'sapphire')
     render('sapphire-reserve', 'CHASE', 'Sapphire Reserve', (38,47,65), (10,15,26), 'sapphire')
-    render('strata', 'citi', 'Strata', (138,144,149), (56,59,64), 'contour', 'Mastercard')
-    render('strata-premier', 'citi', 'Strata Premier', (123,128,132), (44,47,51), 'contour', 'Mastercard')
-    render('strata-elite', 'citi', 'Strata Elite', (65,70,77), (19,23,30), 'contour', 'Mastercard')
-    render('amex-gold', 'AMERICAN EXPRESS', 'Gold', (235,203,132), (169,123,57), 'metal', 'AMEX', True)
-    render('amex-platinum', 'AMERICAN EXPRESS', 'Platinum', (224,229,230), (140,149,157), 'metal', 'AMEX', True)
+    render('strata', 'Citi', 'Strata', (138,144,149), (56,59,64), 'contour')
+    render('strata-premier', 'Citi', 'Strata Premier', (123,128,132), (44,47,51), 'contour')
+    render('strata-elite', 'Citi', 'Strata Elite', (65,70,77), (19,23,30), 'contour')
+    render('amex-gold', 'AMERICAN EXPRESS', 'Gold', (235,203,132), (169,123,57), 'metal', True)
+    render('amex-platinum', 'AMERICAN EXPRESS', 'Platinum', (224,229,230), (140,149,157), 'metal', True)
     render('venture-x', 'Capital One', 'Venture X', (35,46,63), (12,18,32), 'venture')
-    render('savor', 'Capital One', 'Savor', (188,112,69), (97,48,27), 'orbit', 'Mastercard')
-    render('quicksilver', 'Capital One', 'Quicksilver', (213,222,231), (128,143,160), 'metal', 'Mastercard', True)
-    render('discover', 'DISCOVER', 'Cash Back', (50,56,66), (17,21,30), 'orbit', 'DISCOVER')
-    render('bilt', 'BILT', 'Rewards', (48,49,55), (15,16,21), 'contour', 'Mastercard')
+    render('savor', 'Capital One', 'Savor', (188,112,69), (97,48,27), 'orbit')
+    render('quicksilver', 'Capital One', 'Quicksilver', (213,222,231), (128,143,160), 'metal', True)
+    render('discover', 'DISCOVER', 'Cash Back', (50,56,66), (17,21,30), 'orbit')
+    render('bilt', 'BILT', 'Rewards', (48,49,55), (15,16,21), 'contour')
     render('generic', 'REWARDS', 'Your card', (36,73,111), (16,28,52), 'sapphire')
     for issuer, names in catalog().items():
         for name in names:
-            top, bottom, motif, network, light = recipe(issuer, name)
-            render(f'{identity(issuer)}-{identity(name)}', issuer, name, top, bottom, motif, network, light)
+            top, bottom, motif, light = recipe(issuer, name)
+            render(f'{identity(issuer)}-{identity(name)}', issuer, name, top, bottom, motif, light)
 
 
 def identity(value):
@@ -191,107 +182,107 @@ def recipe(issuer, name):
     n = identity(name)
     if issuer == 'American Express':
         if 'bluecash' in n:
-            return (108,181,221) if 'everyday' in n else (29,57,106), (34,83,150) if 'everyday' in n else (8,23,54), 'metal', 'AMEX', False
+            return (108,181,221) if 'everyday' in n else (29,57,106), (34,83,150) if 'everyday' in n else (8,23,54), 'metal', False
         if 'delta' in n:
             if 'reserve' in n:
-                return (88,65,115), (28,21,44), 'venture', 'AMEX', False
+                return (88,65,115), (28,21,44), 'venture', False
             if 'platinum' in n:
-                return (199,208,217), (121,137,157), 'venture', 'AMEX', True
+                return (199,208,217), (121,137,157), 'venture', True
             if 'gold' in n:
-                return (211,182,123), (140,108,47), 'venture', 'AMEX', True
-            return (46,93,164), (14,39,89), 'venture', 'AMEX', False
+                return (211,182,123), (140,108,47), 'venture', True
+            return (46,93,164), (14,39,89), 'venture', False
         if 'hilton' in n:
-            return (36,66,91) if 'aspire' in n else (77,122,169), (13,27,43), 'contour', 'AMEX', False
+            return (36,66,91) if 'aspire' in n else (77,122,169), (13,27,43), 'contour', False
         if 'marriott' in n:
-            return (72,68,77) if 'brilliant' in n else (181,149,112), (26,23,32) if 'brilliant' in n else (97,70,47), 'metal', 'AMEX', 'brilliant' not in n
+            return (72,68,77) if 'brilliant' in n else (181,149,112), (26,23,32) if 'brilliant' in n else (97,70,47), 'metal', 'brilliant' not in n
         if 'gold' in n:
-            return (235,203,132), (169,123,57), 'metal', 'AMEX', True
-        return (224,229,230), (140,149,157), 'metal', 'AMEX', True
+            return (235,203,132), (169,123,57), 'metal', True
+        return (224,229,230), (140,149,157), 'metal', True
     if issuer == 'Chase':
         if 'sapphire' in n:
-            return (10,26,62) if 'preferred' in n else (38,47,65), (4,10,25), 'sapphire', 'VISA', False
+            return (10,26,62) if 'preferred' in n else (38,47,65), (4,10,25), 'sapphire', False
         if 'freedomflex' in n:
-            return (0,170,220), (5,102,166), 'flex', 'Mastercard', False
+            return (0,170,220), (5,102,166), 'flex', False
         if 'freedom' in n:
-            return (31,102,188), (8,43,99), 'flex', 'VISA', False
+            return (31,102,188), (8,43,99), 'flex', False
         if 'united' in n:
-            return (40,75,137), (9,21,46), 'venture', 'VISA', False
+            return (40,75,137), (9,21,46), 'venture', False
         if 'southwest' in n:
-            return (52,81,166), (19,37,102), 'orbit', 'VISA', False
+            return (52,81,166), (19,37,102), 'orbit', False
         if 'marriott' in n:
-            return (112,102,101), (41,36,42), 'contour', 'VISA', False
+            return (112,102,101), (41,36,42), 'contour', False
         if 'ihg' in n:
-            return (48,83,83), (10,29,30), 'metal', 'Mastercard', False
+            return (48,83,83), (10,29,30), 'metal', False
         if 'disney' in n:
-            return (125,32,48), (44,13,37), 'orbit', 'VISA', False
+            return (125,32,48), (44,13,37), 'orbit', False
         if 'amazon' in n or 'prime' in n:
-            return (76,82,91), (16,22,31), 'metal', 'VISA', False
+            return (76,82,91), (16,22,31), 'metal', False
         if 'slate' in n:
-            return (182,199,213), (93,115,137), 'flex', 'VISA', True
+            return (182,199,213), (93,115,137), 'flex', True
         if 'instacart' in n:
-            return (53,146,89), (13,66,34), 'orbit', 'Mastercard', False
+            return (53,146,89), (13,66,34), 'orbit', False
         if 'doordash' in n:
-            return (206,54,54), (117,17,34), 'flex', 'Mastercard', False
+            return (206,54,54), (117,17,34), 'flex', False
         if 'aircanada' in n:
-            return (95,52,64), (26,25,34), 'venture', 'Mastercard', False
+            return (95,52,64), (26,25,34), 'venture', False
         if 'aerlingus' in n:
-            return (16,132,115), (8,50,53), 'venture', 'VISA', False
-        return (41,64,118), (9,23,58), 'venture', 'VISA', False
+            return (16,132,115), (8,50,53), 'venture', False
+        return (41,64,118), (9,23,58), 'venture', False
     if issuer == 'Capital One':
         if 'savor' in n:
-            return (188,112,69), (97,48,27), 'orbit', 'Mastercard', False
+            return (188,112,69), (97,48,27), 'orbit', False
         if 'quicksilver' in n or 'platinum' in n:
-            return (213,222,231), (128,143,160), 'metal', 'Mastercard', True
+            return (213,222,231), (128,143,160), 'metal', True
         if 'venture' in n:
-            return (35,46,63) if 'venturex' in n else (40,72,112), (12,18,32), 'venture', 'VISA', False
+            return (35,46,63) if 'venturex' in n else (40,72,112), (12,18,32), 'venture', False
         if 'tmobile' in n:
-            return (198,0,114), (77,9,58), 'flex', 'VISA', False
+            return (198,0,114), (77,9,58), 'flex', False
         if 'rei' in n or 'cabela' in n:
-            return (74,112,69), (25,55,35), 'contour', 'Mastercard', False
+            return (74,112,69), (25,55,35), 'contour', False
         if 'basspro' in n:
-            return (194,164,70), (94,83,27), 'orbit', 'Mastercard', True
+            return (194,164,70), (94,83,27), 'orbit', True
         if 'bjs' in n:
-            return (161,34,55), (58,13,27), 'flex', 'Mastercard', False
-        return (127,125,91), (52,49,40), 'metal', 'VISA', False
+            return (161,34,55), (58,13,27), 'flex', False
+        return (127,125,91), (52,49,40), 'metal', False
     if issuer == 'Citi':
         if 'doublecash' in n:
-            return (10,58,119), (6,117,161), 'cash', 'Mastercard', False
+            return (10,58,119), (6,117,161), 'cash', False
         if 'strata' in n:
-            return (65,70,77) if 'elite' in n else (123,128,132), (44,47,51), 'contour', 'Mastercard', False
+            return (65,70,77) if 'elite' in n else (123,128,132), (44,47,51), 'contour', False
         if 'costco' in n:
-            return (219,221,224), (132,141,152), 'metal', 'VISA', True
+            return (219,221,224), (132,141,152), 'metal', True
         if 'homedepot' in n:
-            return (240,129,28), (151,62,9), 'flex', 'STORE', False
+            return (240,129,28), (151,62,9), 'flex', False
         if 'bestbuy' in n:
-            return (24,68,131), (4,24,69), 'flex', 'STORE', False
+            return (24,68,131), (4,24,69), 'flex', False
         if 'macys' in n:
-            return (195,47,58), (89,17,32), 'orbit', 'STORE', False
+            return (195,47,58), (89,17,32), 'orbit', False
         if 'aadvantage' in n:
-            return (172,186,202), (64,83,108), 'venture', 'Mastercard', False
-        return (22,101,166), (5,38,87), 'sapphire', 'Mastercard', False
+            return (196,207,220), (128,145,166), 'venture', True
+        return (22,101,166), (5,38,87), 'sapphire', False
     if issuer == 'Discover':
         if 'miles' in n:
-            return (83,179,205), (13,72,104), 'flex', 'DISCOVER', False
+            return (83,179,205), (13,72,104), 'flex', False
         if 'chrome' in n:
-            return (195,204,211), (89,106,120), 'metal', 'DISCOVER', True
-        return (50,56,66), (17,21,30), 'orbit', 'DISCOVER', False
+            return (195,204,211), (89,106,120), 'metal', True
+        return (50,56,66), (17,21,30), 'orbit', False
     if issuer == 'Wells Fargo':
         if 'activecash' in n:
-            return (48,102,164), (15,37,92), 'flex', 'VISA', False
+            return (48,102,164), (15,37,92), 'flex', False
         if 'autograph' in n:
-            return (164,42,65), (52,24,63), 'sapphire', 'VISA', False
+            return (164,42,65), (52,24,63), 'sapphire', False
         if 'reflect' in n:
-            return (229,232,224), (159,165,166), 'metal', 'VISA', True
-        return (39,75,103), (7,26,46), 'contour', 'Mastercard', False
+            return (229,232,224), (159,165,166), 'metal', True
+        return (39,75,103), (7,26,46), 'contour', False
     if issuer == 'U.S. Bank':
         if 'altitudego' in n:
-            return (187,39,52), (84,11,35), 'flex', 'VISA', False
+            return (187,39,52), (84,11,35), 'flex', False
         if 'smartly' in n or 'shield' in n:
-            return (177,188,194), (85,102,116), 'metal', 'VISA', True
-        return (24,85,139), (9,29,56), 'sapphire', 'VISA', False
+            return (177,188,194), (85,102,116), 'metal', True
+        return (24,85,139), (9,29,56), 'sapphire', False
     if issuer == 'Bank of America':
-        return (50,70,78) if 'summit' in n else (167,191,194), (14,30,41) if 'summit' in n else (83,112,125), 'venture', 'VISA', 'summit' not in n
-    return (48,49,55), (15,16,21), 'contour', 'Mastercard', False
+        return (50,70,78) if 'summit' in n else (167,191,194), (14,30,41) if 'summit' in n else (83,112,125), 'venture', 'summit' not in n
+    return (48,49,55), (15,16,21), 'contour', False
 
 
 if __name__ == '__main__':

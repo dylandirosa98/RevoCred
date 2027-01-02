@@ -79,7 +79,10 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/account-recovery',
-      builder: (context, state) => const AccountScreen(help: true),
+      builder: (context, state) => AccountScreen(
+        help: true,
+        initialEmail: state.extra is String ? state.extra! as String : '',
+      ),
     ),
     GoRoute(path: '/legal', builder: (context, state) => const LegalScreen()),
     StatefulShellRoute.indexedStack(
@@ -140,6 +143,7 @@ final appRouter = GoRouter(
       builder: (context, state) => AuthScreen(
         savePlan: state.uri.queryParameters['save'] == 'true',
         returnToReport: state.uri.queryParameters['from'] == 'report',
+        signIn: state.uri.queryParameters['signin'] == 'true',
       ),
     ),
   ],
