@@ -423,7 +423,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'Deleting your account permanently removes your profile, wallet, questionnaire answers, recommendations and chat from the live service. Backup copies expire within 7 days.',
+                      'Deleting your account permanently removes your profile, wallet, questionnaire answers, recommendations and chat. Backup copies expire within 7 days.',
                     ),
                     // Apple keeps billing an App Store subscription until
                     // the member cancels it there.

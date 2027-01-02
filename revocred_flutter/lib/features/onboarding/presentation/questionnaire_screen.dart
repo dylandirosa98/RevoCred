@@ -18,7 +18,6 @@ import '../../../shared/widgets/card_terms_sheet.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/custom_card_form.dart';
 import '../../../shared/widgets/issuer_mark.dart';
-import '../../../shared/widgets/tap_guard.dart';
 import '../../../core/logic/friendly_error.dart';
 
 class QuestionnaireScreen extends ConsumerStatefulWidget {
@@ -59,6 +58,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     'other': 0,
   };
   bool saving = false;
+  String? saveError;
   Timer? _progressTimer;
 
   /// Runs for a moment after a step changes, so a double tap on Next does not
@@ -430,11 +430,25 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
                         style: TextStyle(color: context.product.muted),
                       ),
                     ),
+                  // Above the button, which a message bar would cover.
+                  if (saveError != null && !saving)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          saveError!,
+                          key: const ValueKey('questionnaire-save-error'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: context.product.danger),
+                        ),
+                      ),
+                    ),
                   // As wide as the questions above it on a large screen.
                   Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 720),
-                      child: TapGuard(id: step, child: _navigation()),
+                      child: _navigation(),
                     ),
                   ),
                 ],
@@ -1032,7 +1046,10 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
       _goToStep(step + 1);
       return;
     }
-    setState(() => saving = true);
+    setState(() {
+      saving = true;
+      saveError = null;
+    });
     final answers = _answers();
     try {
       final controller = ref.read(appControllerProvider.notifier);
@@ -1043,14 +1060,10 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              error is PlanNotLoadedException
-                  ? 'Your answers are saved, but your plan did not load. ${friendlyError(error.cause)}'
-                  : 'Could not save your answers. ${friendlyError(error)}',
-            ),
-          ),
+        setState(
+          () => saveError = error is PlanNotLoadedException
+              ? 'Your answers are saved, but your plan did not load. ${friendlyError(error.cause)}'
+              : 'Could not save your answers. ${friendlyError(error)}',
         );
       }
     } finally {

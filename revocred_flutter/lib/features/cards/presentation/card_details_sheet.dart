@@ -204,7 +204,7 @@ class ReferenceCardDetailsSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    [card.issuer, ?_networkName(card.network)].join(' · '),
+                    {card.issuer, ?_networkName(card.network)}.join(' · '),
                     style: TextStyle(color: product.muted),
                   ),
                 ],

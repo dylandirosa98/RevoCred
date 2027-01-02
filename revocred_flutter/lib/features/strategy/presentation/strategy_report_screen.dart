@@ -183,6 +183,12 @@ class _StrategyReportScreenState extends ConsumerState<StrategyReportScreen> {
             const SizedBox(height: 14),
             const CheatSheetEntry(),
           ],
+          SizedBox(height: product.sectionGap),
+          Text(
+            'Educational information, not financial advice. Pay your statements in full, and check the issuer’s current terms before you apply.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: product.muted, fontSize: 12, height: 1.4),
+          ),
         ],
       ),
     );

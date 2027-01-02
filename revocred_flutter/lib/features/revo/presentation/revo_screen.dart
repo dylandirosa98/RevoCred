@@ -392,12 +392,20 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
       if (draft.isEmpty || draft == prompt) controller.text = prompt;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
-    try {
-      final sent = await sendRevoMessage(context, ref, prompt);
-      if (mounted && sent && controller.text.trim() == prompt) {
+    // The question moves into the chat once it is on its way, and comes back
+    // to be changed when it was not answered.
+    final onItsWay = ref.listenManual(chatProgressProvider, (_, progress) {
+      if (progress.waiting && controller.text.trim() == prompt) {
         controller.clear();
       }
+    });
+    try {
+      final sent = await sendRevoMessage(context, ref, prompt);
+      if (mounted && !sent && controller.text.trim().isEmpty) {
+        controller.text = prompt;
+      }
     } finally {
+      onItsWay.close();
       if (mounted) setState(() => submitting = false);
     }
   }
