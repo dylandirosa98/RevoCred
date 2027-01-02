@@ -59,6 +59,10 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
   bool saving = false;
   Timer? _progressTimer;
 
+  /// Runs for a moment after a step changes, so a double tap on Next does not
+  /// also answer the step that just arrived.
+  Timer? _arrival;
+
   // The client's factoring questions: credit stage, spending, and travel vs
   // cash back (with flights / hotels / both for travel). Name, life stage and
   // current cards are needed to address the member, confirm they are 18+ and
@@ -76,6 +80,8 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
   // Each step starts at the top. Without this a long step, such as the card
   // list, leaves the next question scrolled out of view.
   void _goToStep(int value) {
+    _arrival?.cancel();
+    _arrival = Timer(const Duration(milliseconds: 350), () {});
     setState(() => step = value);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -239,6 +245,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
   void dispose() {
     _searchDebounce?.cancel();
     _progressTimer?.cancel();
+    _arrival?.cancel();
     _scroll.dispose();
     firstName.dispose();
     lastName.dispose();
@@ -452,8 +459,8 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     return switch (step) {
       0 => _Question(
         key: const ValueKey('question-life-stage'),
-        title: 'What adult life stage fits best?',
-        hint: 'Tell us who the strategy is for, then choose the closest fit.',
+        title: 'Who is this plan for?',
+        hint: 'Add your name, then choose what fits you best today.',
         child: Column(
           children: [
             _nameInputs(),
@@ -475,7 +482,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         key: const ValueKey('question-existing-cards'),
         title: 'Which cards do you already have?',
         hint:
-            'Search any card you already have, or confirm you have none. Cards you add from search can carry your own terms; we never recommend applying for a card you already hold.',
+            'Pick the ones you have, or check that you have none. We never suggest applying for a card you already hold.',
         child: _cardSelector(_ownedCardOptions(catalog)),
       ),
       2 => _Question(
@@ -505,7 +512,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         key: const ValueKey('question-goal'),
         title: 'What is your primary rewards goal?',
         hint:
-            'Your goal and credit stage choose your card ladder. No credit check or guaranteed approval.',
+            'Your goal and credit stage decide which cards come first. This is not a credit check, and approval is never guaranteed.',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -790,7 +797,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
           textInputAction: TextInputAction.search,
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.search),
-            hintText: 'Search by card or bank, e.g. Discover or Sapphire',
+            labelText: 'Search by card or bank',
           ),
         ),
         const SizedBox(height: 12),
@@ -988,7 +995,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
   }
 
   Future<void> _next() async {
-    if (!canContinue) return;
+    if (!canContinue || saving || (_arrival?.isActive ?? false)) return;
     if (step < totalSteps - 1) {
       _goToStep(step + 1);
       return;
@@ -1220,7 +1227,10 @@ class _Question extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(title, style: Theme.of(context).textTheme.headlineMedium),
+      Semantics(
+        header: true,
+        child: Text(title, style: Theme.of(context).textTheme.headlineMedium),
+      ),
       const SizedBox(height: 8),
       Text(hint, style: TextStyle(color: context.product.muted, fontSize: 15)),
       const SizedBox(height: 25),

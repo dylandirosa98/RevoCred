@@ -101,25 +101,28 @@ class SectionLabel extends StatelessWidget {
       PanelTreatment.wallet => text.toUpperCase(),
       _ => text.toUpperCase(),
     };
-    return Text(
-      label,
-      style: TextStyle(
-        color: product.panelTreatment == PanelTreatment.paper
-            ? product.secondary
-            : product.muted,
-        fontFamily: product.panelTreatment == PanelTreatment.paper
-            ? product.headingFontFamily
-            : product.bodyFontFamily,
-        fontSize: product.panelTreatment == PanelTreatment.paper ? 13 : 11,
-        fontStyle: product.panelTreatment == PanelTreatment.paper
-            ? FontStyle.italic
-            : FontStyle.normal,
-        fontWeight: FontWeight.w800,
-        letterSpacing: product.panelTreatment == PanelTreatment.paper
-            ? .2
-            : product.compact
-            ? 1.2
-            : 1.5,
+    return Semantics(
+      header: true,
+      child: Text(
+        label,
+        style: TextStyle(
+          color: product.panelTreatment == PanelTreatment.paper
+              ? product.secondary
+              : product.muted,
+          fontFamily: product.panelTreatment == PanelTreatment.paper
+              ? product.headingFontFamily
+              : product.bodyFontFamily,
+          fontSize: product.panelTreatment == PanelTreatment.paper ? 13 : 11,
+          fontStyle: product.panelTreatment == PanelTreatment.paper
+              ? FontStyle.italic
+              : FontStyle.normal,
+          fontWeight: FontWeight.w800,
+          letterSpacing: product.panelTreatment == PanelTreatment.paper
+              ? .2
+              : product.compact
+              ? 1.2
+              : 1.5,
+        ),
       ),
     );
   }

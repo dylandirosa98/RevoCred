@@ -98,6 +98,8 @@ class ReportScore extends StatelessWidget {
                         children: [
                           Text(
                             '$score',
+                            // The number belongs to the drawing around it.
+                            textScaler: TextScaler.noScaling,
                             style: const TextStyle(
                               fontFamily: 'Anton',
                               fontSize: 32,

@@ -41,6 +41,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool notificationsOptIn = false;
   String? message;
   bool messageIsError = true;
+  String? emailError;
 
   /// Set after a sign-up that still needs its emailed link.
   String? awaitingEmail;
@@ -127,6 +128,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             setState(() => notificationsOptIn = value),
                         message: message,
                         messageIsError: messageIsError,
+                        emailError: emailError,
                         onBack: () {
                           if (widget.returnToReport) {
                             context.go('/strategy-report');
@@ -135,6 +137,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           setState(() {
                             showForm = false;
                             message = null;
+                            emailError = null;
                           });
                         },
                         onTogglePassword: () =>
@@ -145,6 +148,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           password.clear();
                           obscurePassword = true;
                           message = null;
+                          emailError = null;
                         }),
                       )
                     : _WelcomePage(
@@ -250,17 +254,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     if (submitting) return;
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email.text.trim())) {
       setState(() {
-        messageIsError = true;
-        message = 'Enter a valid email address.';
+        message = null;
+        emailError = 'Enter a valid email address.';
       });
       return;
     }
+    emailError = null;
     if (password.text.isEmpty || (signUp && password.text.length < 12)) {
       setState(() {
         messageIsError = true;
         message = signUp
-            ? 'Enter an email and a password of at least 12 characters.'
-            : 'Enter your email and password.';
+            ? 'Choose a password of at least 12 characters.'
+            : 'Enter your password.';
       });
       return;
     }
@@ -705,6 +710,7 @@ class _AuthFormPage extends StatelessWidget {
     required this.onNotificationsChanged,
     this.message,
     this.messageIsError = true,
+    this.emailError,
     super.key,
   });
 
@@ -716,6 +722,7 @@ class _AuthFormPage extends StatelessWidget {
   final bool obscurePassword;
   final String? message;
   final bool messageIsError;
+  final String? emailError;
   final VoidCallback onBack;
   final VoidCallback onTogglePassword;
   final VoidCallback onSubmit;
@@ -825,7 +832,7 @@ class _AuthFormPage extends StatelessWidget {
         onSubmitted: (_) => FocusScope.of(context).nextFocus(),
         autocorrect: false,
         autofillHints: const [AutofillHints.email],
-        decoration: const InputDecoration(labelText: 'Email'),
+        decoration: InputDecoration(labelText: 'Email', errorText: emailError),
       ),
       const SizedBox(height: 12),
       TextField(
@@ -856,12 +863,15 @@ class _AuthFormPage extends StatelessWidget {
       ),
       if (message != null) ...[
         const SizedBox(height: 14),
-        Text(
-          message!,
-          style: TextStyle(
-            color: messageIsError
-                ? context.product.danger
-                : context.product.muted,
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            message!,
+            style: TextStyle(
+              color: messageIsError
+                  ? context.product.danger
+                  : context.product.muted,
+            ),
           ),
         ),
       ],
@@ -951,9 +961,9 @@ class _AuthSideNote extends StatelessWidget {
       ),
       const SizedBox(height: 30),
       for (final item in const [
-        'Deterministic card rankings',
-        'Transparent value estimates',
-        'Strategy grounded in your wallet',
+        'The same clear rules for everyone',
+        'Value estimates you can check',
+        'A plan built on the cards you have',
       ])
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -1199,7 +1209,7 @@ class BrandedLoadingScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Building your strategy',
+                          'Loading your account',
                           style: TextStyle(
                             color: context.product.muted,
                             fontWeight: FontWeight.w600,

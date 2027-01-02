@@ -203,7 +203,7 @@ func Build(code string, walletNames []string, prefs *Preferences) Playbook {
 		playbook.Unused = append(playbook.Unused, UnusedCard{
 			Name:   held,
 			Action: "avoid_for_this_strategy",
-			Note:   "Keep it if you want, but do not use it as a primary card in this playbook.",
+			Note:   "Keep it if you like. Your plan uses other cards first.",
 		})
 	}
 	Schedule(&playbook)
@@ -256,7 +256,7 @@ func Schedule(playbook *Playbook) {
 		case "have":
 			step.Timing = "Already covered"
 			if step.CompletedRecommendation {
-				step.Timing = "Completed recommendation"
+				step.Timing = "Done"
 			}
 			step.TimingNote = "No new application needed."
 			if step.Position > 0 {

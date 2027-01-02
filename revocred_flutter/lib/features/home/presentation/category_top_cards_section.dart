@@ -39,7 +39,7 @@ class CategoryTopCardsSection extends ConsumerWidget {
           ),
     ].whereType<ApplicationLink>().where((link) => link.isCurrent).toList();
     final description = homeCategoryDescriptions[category]?.trim() ?? '';
-    return Container(
+    return Ink(
       key: const ValueKey('home-category-top-cards'),
       padding: const EdgeInsets.fromLTRB(15, 14, 15, 8),
       decoration: BoxDecoration(
@@ -118,7 +118,6 @@ class _TopCardRowState extends ConsumerState<_TopCardRow> {
     final keyId = card?.id ?? item.tableName;
     return Semantics(
       button: card != null,
-      label: card == null ? null : 'Open ${item.displayName} details',
       child: InkWell(
         key: ValueKey('home-top-card-$keyId'),
         onTap: card == null ? null : () => widget.onDetails(card),
@@ -212,7 +211,9 @@ class _TopCardRowState extends ConsumerState<_TopCardRow> {
                     key: ValueKey('home-top-card-apply-$keyId'),
                     onPressed: opening ? null : () => _open(link),
                     style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
+                      // Apple's smallest comfortable tap size.
+                      minimumSize: const Size(64, 44),
+                      visualDensity: VisualDensity.standard,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
                     icon: const Icon(Icons.open_in_new, size: 14),

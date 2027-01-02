@@ -80,7 +80,7 @@ class StrategyRoadmapView extends StatelessWidget {
           children: [
             const SectionLabel('Your strategy roadmap'),
             Text(
-              '$covered OF ${slots.length} CARDS COVERED',
+              '$covered OF ${slots.length} CARDS IN PLACE',
               style: TextStyle(
                 color: product.muted,
                 fontSize: 10,
@@ -293,7 +293,7 @@ class _OwnedWallet extends StatelessWidget {
                               true) ...[
                             const SizedBox(height: 6),
                             Text(
-                              'Completed recommendation',
+                              'Done: this was in your plan',
                               maxLines: 3,
                               style: TextStyle(
                                 color: product.success,
@@ -582,10 +582,10 @@ class _PlanStep extends StatelessWidget {
         ? 'COMPLETED'
         : switch (slot.status) {
             StrategySlotStatus.completed => 'IN YOUR WALLET',
-            StrategySlotStatus.substituted => 'COVERED BY OWNED CARD',
+            StrategySlotStatus.substituted => 'YOUR CARD DOES THIS JOB',
             StrategySlotStatus.next => 'RECOMMENDED NEXT',
-            StrategySlotStatus.later => 'FUTURE OPTION',
-            StrategySlotStatus.unavailable => 'NOT CURRENTLY NEEDED',
+            StrategySlotStatus.later => 'LATER',
+            StrategySlotStatus.unavailable => 'NOT NEEDED NOW',
           };
     final eligibility =
         slot.status == StrategySlotStatus.next ||
@@ -861,7 +861,7 @@ class _HowTheyWorkTogether extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final slots = strategyRoadmapSlots(data);
+    final slots = strategyUsageSlots(data);
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = MediaQuery.textScalerOf(context).scale(12) > 16
@@ -928,7 +928,7 @@ class _UsageTile extends StatelessWidget {
           slot.isCovered
               ? 'Ready to use'
               : slot.status == StrategySlotStatus.unavailable
-              ? 'Not currently recommended'
+              ? 'Not needed now'
               : 'Once you have it',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11, color: context.product.muted),

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/logic/card_line.dart';
+import '../../../core/logic/money.dart';
 import '../../../core/models/affiliate_offer.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/state/app_controller.dart';
@@ -93,6 +95,13 @@ class _CatalogCardDetailsSheetState
               color: product.success,
             ),
           ),
+          if (card.termsUnknown) ...[
+            const SizedBox(height: 8),
+            Text(
+              'You did not enter earn rates for this card, so RevoCred leaves it out of your score.',
+              style: TextStyle(color: product.muted),
+            ),
+          ],
         ],
         // Shown only when a current official (or disclosed affiliate) link
         // exists for a card the user does not own; never a made-up link.
@@ -106,8 +115,14 @@ class _CatalogCardDetailsSheetState
             child: FilledButton.icon(
               key: ValueKey('card-details-add-${card.id}'),
               onPressed: adding || state.isLoading ? null : _add,
-              icon: const Icon(Icons.add),
-              label: const Text('Add to wallet'),
+              icon: adding
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.add),
+              label: Text(adding ? 'Adding…' : 'Add to wallet'),
             ),
           ),
         const SizedBox(height: 18),
@@ -124,7 +139,7 @@ class _CatalogCardDetailsSheetState
         const SizedBox(height: 18),
         _Disclaimer(
           text: card.sourceDisclaimer.isEmpty
-              ? 'Confirm current rewards, fees, eligibility, and terms with the issuer. Educational use only.'
+              ? cardTermsReminder
               : card.sourceDisclaimer,
         ),
       ],
@@ -165,11 +180,11 @@ class ReferenceCardDetailsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final product = context.product;
-    final rates = card.rewardRates.entries
-        .map(
-          (entry) => '${_rate(entry.value)}x ${entry.key.replaceAll('_', ' ')}',
-        )
-        .toList();
+    final cashBack = card.rewardsType == 'cash_back';
+    final rates = [
+      for (final entry in card.rewardRates.entries)
+        '${_rate(entry.value)}${cashBack ? '%' : 'x'} ${rewardRateLabel(entry.key).toLowerCase()}',
+    ];
     return _SheetFrame(
       title: 'Card details',
       children: [
@@ -187,7 +202,7 @@ class ReferenceCardDetailsSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${card.issuer} | ${card.network}',
+                    [card.issuer, ?_networkName(card.network)].join(' · '),
                     style: TextStyle(color: product.muted),
                   ),
                 ],
@@ -218,11 +233,7 @@ class ReferenceCardDetailsSheet extends StatelessWidget {
           ),
         const SizedBox(height: 18),
         if (card.hasTerms) ...[
-          _FeeRow(
-            annualFee: card.annualFeeCents == 0
-                ? r'$0'
-                : '\$${(card.annualFeeCents / 100).toStringAsFixed(0)}',
-          ),
+          _FeeRow(annualFee: formatDollars(card.annualFeeCents / 100)),
           const SizedBox(height: 18),
           const SectionLabel('Rewards'),
           const SizedBox(height: 8),
@@ -230,25 +241,36 @@ class ReferenceCardDetailsSheet extends StatelessWidget {
             _DetailRow(icon: Icons.bolt_outlined, text: rate),
         ] else
           Text(
-            'RevoCred does not have sourced rewards, credits or fee details for this card yet, so it is not part of the scored catalog. Check the issuer’s current terms.',
+            'RevoCred does not have this card’s fee and rewards yet. You can still add it and enter what it earns.',
             style: TextStyle(color: product.muted),
           ),
         if (card.sourceUrl.isNotEmpty) ...[
           const SizedBox(height: 14),
-          SelectableText(
-            'Source: ${card.sourceUrl}'
-            '${card.sourceCapturedOn.isEmpty ? '' : ' (checked ${card.sourceCapturedOn})'}',
-            style: TextStyle(color: product.muted, fontSize: 12),
+          if (card.sourceCapturedOn.isNotEmpty)
+            Text(
+              'Checked ${formatIsoDate(card.sourceCapturedOn)}.',
+              style: TextStyle(color: product.muted, fontSize: 12),
+            ),
+          IssuerTermsLink(
+            key: ValueKey('card-issuer-terms-${card.id}'),
+            url: card.sourceUrl,
           ),
         ],
         const SizedBox(height: 18),
-        const _Disclaimer(
-          text:
-              'Confirm current rewards, fees, eligibility, and terms with the issuer. Educational use only.',
-        ),
+        const _Disclaimer(text: cardTermsReminder),
       ],
     );
   }
+
+  /// The card network as people write it, or null when it is not known.
+  static String? _networkName(String network) =>
+      switch (network.toLowerCase()) {
+        'visa' => 'Visa',
+        'mastercard' => 'Mastercard',
+        'amex' || 'american express' => 'American Express',
+        'discover' => 'Discover',
+        _ => null,
+      };
 
   static String _rate(double value) =>
       value == value.roundToDouble() ? value.toStringAsFixed(0) : '$value';

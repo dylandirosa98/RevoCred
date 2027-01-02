@@ -218,14 +218,17 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                 onAlerts: widget.onOpenReminders,
               ),
               const SizedBox(height: 27),
-              Text(
-                'Make the next swipe count.',
-                style: TextStyle(
-                  color: product.ink,
-                  fontSize: 29,
-                  height: 1.05,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -1.1,
+              Semantics(
+                header: true,
+                child: Text(
+                  'Make the next swipe count.',
+                  style: TextStyle(
+                    color: product.ink,
+                    fontSize: 29,
+                    height: 1.05,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -1.1,
+                  ),
                 ),
               ),
               const SizedBox(height: 7),
@@ -326,12 +329,28 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
               ),
               const SizedBox(height: 11),
               if (category == 'Travel') _travelBooking(context),
-              if (card == null)
+              if (widget.cards.isEmpty)
                 AppPanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Add the cards you have and RevoCred shows which one to use.',
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        key: const ValueKey('home-add-first-card'),
+                        onPressed: () => context.go('/cards?search=1'),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add a card'),
+                      ),
+                    ],
+                  ),
+                )
+              else if (card == null)
+                const AppPanel(
                   child: Text(
-                    widget.cards.isEmpty
-                        ? 'Add a card to get a recommendation.'
-                        : 'None of your cards has a known rate for this purchase. Tap Compare & options to see why.',
+                    'None of your cards has a known rate for this purchase. Tap Compare & options to see why.',
                   ),
                 )
               else ...[
@@ -356,15 +375,16 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                   ),
                 ),
               ],
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: const ValueKey('decision-comparison-options'),
-                  onPressed: _showComparison,
-                  icon: const Icon(Icons.tune, size: 16),
-                  label: const Text('Compare & options'),
+              if (widget.cards.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const ValueKey('decision-comparison-options'),
+                    onPressed: _showComparison,
+                    icon: const Icon(Icons.tune, size: 16),
+                    label: const Text('Compare & options'),
+                  ),
                 ),
-              ),
               if (topCards.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 CategoryTopCardsSection(
@@ -409,27 +429,29 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
               const SizedBox(height: 14),
               const ExploreRewardsEntry(),
               const PwaInstallBanner(),
-              const SizedBox(height: 27),
-              _WalletSectionHeader(
-                label: 'Your wallet',
-                action: 'Manage  +',
-                onAction: () => context.go('/cards'),
-              ),
-              const SizedBox(height: 11),
-              SizedBox(
-                height: _StudioCard.heightFor(context),
-                child: ListView.separated(
-                  key: const ValueKey('decision-wallet-cards'),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: widget.cards.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 11),
-                  itemBuilder: (context, index) => _StudioCard(
-                    card: widget.cards[index],
-                    preferred: widget.cards[index].id == card?.id,
-                    onTap: () => context.go('/cards'),
+              if (widget.cards.isNotEmpty) ...[
+                const SizedBox(height: 27),
+                _WalletSectionHeader(
+                  label: 'Your wallet',
+                  action: 'Manage  +',
+                  onAction: () => context.go('/cards'),
+                ),
+                const SizedBox(height: 11),
+                SizedBox(
+                  height: _StudioCard.heightFor(context),
+                  child: ListView.separated(
+                    key: const ValueKey('decision-wallet-cards'),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: widget.cards.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 11),
+                    itemBuilder: (context, index) => _StudioCard(
+                      card: widget.cards[index],
+                      preferred: widget.cards[index].id == card?.id,
+                      onTap: () => context.go('/cards'),
+                    ),
                   ),
                 ),
-              ),
+              ],
               const SizedBox(height: 25),
               Text(
                 'Educational information, not financial advice. Verify current issuer terms before applying.',
@@ -1034,14 +1056,17 @@ class _StudioCard extends StatelessWidget {
     final product = context.product;
     return Semantics(
       button: true,
-      label: 'Open ${card.name}',
+      label: preferred ? '${card.name}, the card to use now' : card.name,
+      excludeSemantics: true,
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(15),
         child: SizedBox(
           key: ValueKey('wallet-studio-card-${card.id}'),
           width: width,
-          child: Container(
+          // Ink, so a keyboard's focus colour shows on top of it.
+          child: Ink(
             decoration: BoxDecoration(
               color: product.surface,
               borderRadius: BorderRadius.circular(15),
@@ -1096,7 +1121,7 @@ class _StudioCard extends StatelessWidget {
                               child: Align(
                                 alignment: Alignment.centerRight,
                                 child: Text(
-                                  'PREFERRED',
+                                  'USE NOW',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -1228,6 +1253,8 @@ class _WalletGreeting extends StatelessWidget {
       Semantics(
         button: true,
         label: 'Open profile',
+        excludeSemantics: true,
+        onTap: onProfile,
         child: InkWell(
           onTap: onProfile,
           borderRadius: BorderRadius.circular(999),
@@ -1315,13 +1342,16 @@ class _WalletSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: Text(
-          label.toUpperCase(),
-          style: TextStyle(
-            color: context.product.muted,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: .3,
+        child: Semantics(
+          header: true,
+          child: Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              color: context.product.muted,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: .3,
+            ),
           ),
         ),
       ),

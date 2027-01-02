@@ -1,20 +1,16 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-import '../../../shared/widgets/card_terms_sections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/logic/card_line.dart';
 import '../../../core/logic/card_search.dart';
 import '../../../core/logic/strategy_digest.dart';
 import '../../../core/models/app_models.dart';
-import '../../../core/models/affiliate_offer.dart';
-import '../../../shared/widgets/apply_offer_button.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/content_layout.dart';
-import '../../../shared/widgets/credit_card_view.dart';
 import '../../../shared/widgets/issuer_mark.dart';
+import '../../cards/presentation/card_details_sheet.dart';
 import '../../education/presentation/cheat_sheet_entry.dart';
 import '../../explore/presentation/explore_rewards_entry.dart';
 import 'strategy_checklist.dart';
@@ -86,7 +82,7 @@ class _StrategyScreenState extends ConsumerState<StrategyScreen> {
         const CheatSheetEntry(),
         if (playbook != null && playbook.unused.isNotEmpty) ...[
           SizedBox(height: product.sectionGap),
-          const SectionLabel('Cards to de-emphasize'),
+          const SectionLabel('Your other cards'),
           const SizedBox(height: 10),
           AppPanel(
             child: Column(
@@ -102,7 +98,7 @@ class _StrategyScreenState extends ConsumerState<StrategyScreen> {
           ),
         ],
         SizedBox(height: product.sectionGap),
-        const SectionLabel('Explore the catalog'),
+        const SectionLabel('Look up a card'),
         const SizedBox(height: 10),
         TextField(
           key: const ValueKey('card-search-field'),
@@ -111,7 +107,7 @@ class _StrategyScreenState extends ConsumerState<StrategyScreen> {
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
-            hintText: 'Search cards, issuers, rewards, or fees',
+            labelText: 'Card, bank or reward',
             suffixIcon: query.isEmpty
                 ? null
                 : IconButton(
@@ -133,17 +129,16 @@ class _StrategyScreenState extends ConsumerState<StrategyScreen> {
         Row(
           children: [
             const Expanded(child: SectionLabel('Cards worth comparing')),
-            Text(
-              ref.watch(appConfigProvider).useMocks
-                  ? 'DEMO CATALOG'
-                  : 'ISSUER TERMS',
-              style: TextStyle(
-                color: product.muted,
-                fontSize: 9,
-                fontWeight: FontWeight.w700,
-                letterSpacing: .8,
+            if (ref.watch(appConfigProvider).useMocks)
+              Text(
+                'DEMO CATALOG',
+                style: TextStyle(
+                  color: product.muted,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: .8,
+                ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -173,13 +168,7 @@ class _StrategyScreenState extends ConsumerState<StrategyScreen> {
     );
   }
 
-  Future<void> _showDetails(CreditCard card) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: context.product.canvas,
-    builder: (context) => _CardDetailSheet(card: card),
-  );
+  void _showDetails(CreditCard card) => showCatalogCardDetails(context, card);
 }
 
 class _SearchResults extends StatelessWidget {
@@ -208,7 +197,11 @@ class _SearchResults extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 7),
-            child: SectionLabel('${results.length} matching cards'),
+            child: SectionLabel(
+              results.length == 1
+                  ? '1 matching card'
+                  : '${results.length} matching cards',
+            ),
           ),
           for (var index = 0; index < results.length; index++) ...[
             if (index > 0) Divider(height: 1, color: context.product.border),
@@ -242,9 +235,7 @@ class _SearchResult extends StatelessWidget {
         style: const TextStyle(fontWeight: FontWeight.w800),
       ),
       subtitle: Text(
-        '${card.issuer} | ${card.multiplier} | Fee ${card.annualFee}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+        '${card.issuer} · Up to ${card.multiplier} · ${annualFeeLabel(card.annualFee)}',
       ),
       trailing: const Icon(Icons.arrow_forward, size: 17),
     ),
@@ -283,7 +274,7 @@ class _PopularCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${card.multiplier} | Fee ${card.annualFee}',
+                    'Up to ${card.multiplier} · ${annualFeeLabel(card.annualFee)}',
                     style: TextStyle(
                       color: context.product.muted,
                       fontSize: 11,
@@ -299,134 +290,4 @@ class _PopularCard extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _CardDetailSheet extends ConsumerWidget {
-  const _CardDetailSheet({required this.card});
-
-  final CreditCard card;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final product = context.product;
-    final data = ref.watch(appControllerProvider).data!;
-    final owned = data.wallet.any((item) => item.id == card.id);
-    return SafeArea(
-      top: false,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * .92,
-        ),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            product.pagePadding,
-            4,
-            product.pagePadding,
-            product.pagePadding,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Card details',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Close card details',
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final width = math.min(constraints.maxWidth, 240.0);
-                      return Align(
-                        alignment: Alignment.centerLeft,
-                        child: CreditCardArt(
-                          card: card,
-                          width: width,
-                          height: width / 1.586,
-                          preferred: true,
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    card.name,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${card.issuer} | Annual fee ${card.annualFee}',
-                    style: TextStyle(color: product.muted),
-                  ),
-                  if (owned)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        card.termsUnknown
-                            ? 'Already in your wallet. You did not add terms for this card, so RevoCred leaves it out of your score and your score may be less accurate than it could be.'
-                            : 'Already in your wallet — use this card in your strategy rather than applying again.',
-                      ),
-                    ),
-                  ApplyOfferButton(
-                    placement: ApplyPlacement.cardDetails,
-                    cardId: card.id,
-                  ),
-                  if (card.bestUse.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      'Best for: ${card.bestUse}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                  if (card.transferablePoints) ...[
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: StatusPill(
-                        label: 'TRANSFERABLE',
-                        color: product.success,
-                      ),
-                    ),
-                  ],
-                  // Key terms first, everything else in its dropdown; the
-                  // same sections as every other card view.
-                  CardTermsSections(card: card),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: product.warning.withValues(alpha: .08),
-                      borderRadius: BorderRadius.circular(product.radius),
-                    ),
-                    child: Text(
-                      card.sourceDisclaimer.isEmpty
-                          ? 'Confirm current rewards, fees, eligibility, and terms with the issuer. Educational use only.'
-                          : card.sourceDisclaimer,
-                      style: TextStyle(
-                        color: product.muted,
-                        fontSize: 11,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

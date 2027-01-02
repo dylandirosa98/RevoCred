@@ -21,7 +21,9 @@ class ThemeController extends Notifier<AppThemeVariant?> {
 
   @override
   AppThemeVariant? build() {
-    final stored = _preferences.getString(themePreferenceKey);
+    // `get`, not `getString`: a stored value of another type must not stop the
+    // app from starting.
+    final stored = _preferences.get(themePreferenceKey);
     // Retired themes and no choice yet follow the phone.
     return availableAppThemeVariants
         .where((variant) => variant.name == stored)

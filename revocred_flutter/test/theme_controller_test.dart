@@ -26,6 +26,16 @@ void main() {
     expect(AppTheme.decisionFlowDark.brightness, Brightness.dark);
   });
 
+  test('a stored theme of another type falls back to the phone', () async {
+    SharedPreferences.setMockInitialValues({themePreferenceKey: 42});
+    final preferences = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(themeControllerProvider), isNull);
+  });
+
   test('defaults to following the phone and persists choices', () async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();

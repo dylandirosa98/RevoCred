@@ -374,6 +374,11 @@ void main() {
       '2.85¢ / point',
     );
     expect(find.byKey(const ValueKey('explore-affordability')), findsOneWidget);
+    // The app does not know where each card's points can go, so it says so.
+    expect(
+      find.textContaining('First check that your points transfer to'),
+      findsOneWidget,
+    );
 
     // A below-baseline example says so plainly instead of claiming savings.
     // JFK → Cabo: $223 cash vs 15,000 points + $103.

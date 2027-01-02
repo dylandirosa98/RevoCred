@@ -145,6 +145,13 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ? 'Account recovery'
               : 'Account settings',
         ),
+        // At the top, where it shows wherever the page is scrolled to.
+        bottom: busy
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(3),
+                child: LinearProgressIndicator(minHeight: 3),
+              )
+            : null,
       ),
       body: SafeArea(
         top: false,
@@ -473,7 +480,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                           }, null),
                     child: const Text('Cancel recovery and sign out'),
                   ),
-                if (busy) const LinearProgressIndicator(),
               ],
             ),
           ),

@@ -15,6 +15,25 @@ class OnboardingDraftStore {
   final SharedPreferences? preferences;
   String? _memory;
   static const _key = 'onboarding_draft_v1';
+
+  // A full or blocked browser store leaves the copy in memory, which is enough
+  // to finish: it must not fail a plan or a sign-up.
+  Future<void> _write(String key, String value) async {
+    try {
+      await preferences?.setString(key, value);
+    } catch (_) {
+      /* The copy in memory still works. */
+    }
+  }
+
+  Future<void> _remove(String key) async {
+    try {
+      await preferences?.remove(key);
+    } catch (_) {
+      /* Nothing was stored. */
+    }
+  }
+
   Map<String, dynamic>? get _value {
     try {
       final raw = preferences?.getString(_key) ?? _memory;
@@ -82,7 +101,7 @@ class OnboardingDraftStore {
     if (value == null) return;
     value['display_name'] = name.trim();
     _memory = jsonEncode(value);
-    await preferences?.setString(_key, _memory!);
+    await _write(_key, _memory!);
   }
 
   Future<void> save(QuestionnaireAnswers answers, {String? email}) async {
@@ -92,7 +111,7 @@ class OnboardingDraftStore {
       'card_labels': _cardLabels(answers),
       'email': email?.trim().toLowerCase(),
     });
-    await preferences?.setString(_key, _memory!);
+    await _write(_key, _memory!);
   }
 
   Future<void> bind(String email) async {
@@ -104,12 +123,12 @@ class OnboardingDraftStore {
     if (value['email'] != null && value['email'] != normalized) return;
     value['email'] = normalized;
     _memory = jsonEncode(value);
-    await preferences?.setString(_key, _memory!);
+    await _write(_key, _memory!);
   }
 
   Future<void> clear() async {
     _memory = null;
-    await preferences?.remove(_key);
+    await _remove(_key);
     await clearProgress();
   }
 
@@ -153,12 +172,12 @@ class OnboardingDraftStore {
       'answers': answers.toRecommendationJson(),
       'card_labels': _cardLabels(answers),
     });
-    await preferences?.setString(_progressKey, _progressMemory!);
+    await _write(_progressKey, _progressMemory!);
   }
 
   Future<void> clearProgress() async {
     _progressMemory = null;
-    await preferences?.remove(_progressKey);
+    await _remove(_progressKey);
   }
 
   static Map<String, dynamic> _cardLabels(QuestionnaireAnswers answers) => {

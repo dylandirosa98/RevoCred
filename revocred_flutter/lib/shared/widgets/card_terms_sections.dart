@@ -13,6 +13,45 @@ const _noRewards =
 const _noBenefits =
     'RevoCred does not have this card’s benefits yet. Check with the issuer.';
 
+/// Closes every card view.
+const cardTermsReminder =
+    'Rates, fees and benefits can change. Check the issuer’s terms before you apply. For education only.';
+
+/// Opens the issuer's own page for a card in the browser.
+class IssuerTermsLink extends StatelessWidget {
+  const IssuerTermsLink({required this.url, super.key});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton(
+      onPressed: () => _open(context),
+      child: const Text('See the issuer’s terms'),
+    ),
+  );
+
+  Future<void> _open(BuildContext context) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+        webOnlyWindowName: '_blank',
+      );
+    } catch (_) {
+      /* Explained below. */
+    }
+    if (opened || !context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Could not open this link. Please try again.'),
+      ),
+    );
+  }
+}
+
 /// The three things people check first (best reward rates, yearly credits and
 /// top perks), with every term in a dropdown underneath. Cards with nothing
 /// more to show skip the dropdown. Display only; never a scoring input.
@@ -175,29 +214,13 @@ class _FullCardTerms extends StatelessWidget {
         if (card.sourceUrl.startsWith('https://'))
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: TextButton(
+            child: IssuerTermsLink(
               key: ValueKey('card-issuer-terms-${card.id}'),
-              onPressed: () => _openIssuerPage(context, card.sourceUrl),
-              child: const Text('See the issuer’s terms'),
+              url: card.sourceUrl,
             ),
           ),
       ],
     );
-  }
-
-  static Future<void> _openIssuerPage(BuildContext context, String url) async {
-    final opened = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-      webOnlyWindowName: '_blank',
-    );
-    if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not open this link. Please try again.'),
-        ),
-      );
-    }
   }
 }
 

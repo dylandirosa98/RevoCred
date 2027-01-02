@@ -109,6 +109,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.text('Searching the web…'), findsOneWidget);
+    // The second tap of a double tap on Send lands on Stop. It is ignored.
+    await tester.tap(find.byTooltip('Stop'));
+    await tester.pump();
+    expect(find.text('Searching the web…'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(find.byTooltip('Stop'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));

@@ -284,7 +284,7 @@ func assertCompletedRecommendation(t *testing.T, data domain.Bootstrap, id strin
 	for _, step := range data.Playbook.Steps {
 		if step.CompletedRecommendation && step.CardID == id {
 			count++
-			if step.Status != "have" || step.Timing != "Completed recommendation" {
+			if step.Status != "have" || step.Timing != "Done" {
 				t.Fatalf("invalid completion: %+v", step)
 			}
 			if step.CompletedOrder < 1 {

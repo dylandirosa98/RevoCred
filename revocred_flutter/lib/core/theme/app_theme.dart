@@ -52,8 +52,7 @@ extension AppThemeVariantDetails on AppThemeVariant {
     AppThemeVariant.walletFlow => 'Bright, compact, and wallet-first',
     AppThemeVariant.walletStudio => 'Refined, branded, and card-first',
     AppThemeVariant.decisionFlow => 'Bright, focused, and action-oriented',
-    AppThemeVariant.decisionFlowDark =>
-      'Low-glare focus with the same workflow',
+    AppThemeVariant.decisionFlowDark => 'Easier on your eyes at night',
   };
 
   String get previewLine => switch (this) {
@@ -451,7 +450,7 @@ abstract final class AppTheme {
     brightAccent: Color(0xFF8C72EA),
     secondary: Color(0xFFF17E50),
     // Darkened to reach WCAG AA (4.5:1) on the light canvas and surfaces.
-    success: Color(0xFF207969),
+    success: Color(0xFF1C6C5D),
     warning: Color(0xFF9D5B25),
     danger: Color(0xFFCA2953),
     userQuery: Color(0xFFECE7FB),
@@ -788,7 +787,11 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: product.raised,
-        contentTextStyle: TextStyle(color: product.ink),
+        contentTextStyle: TextStyle(
+          color: product.ink,
+          fontFamily: product.bodyFontFamily,
+          fontSize: 14,
+        ),
       ),
     );
   }

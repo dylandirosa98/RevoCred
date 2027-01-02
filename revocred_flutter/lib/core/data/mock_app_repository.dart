@@ -187,12 +187,12 @@ class MockAppRepository implements AppRepository, AIPlanSource {
       brand: card.network,
       name: card.name,
       annualFee: '\$${card.annualFeeDollars}',
-      bestUse: card.bestUse.isEmpty ? 'User-supplied card' : card.bestUse,
+      bestUse: card.bestUse,
       multiplier: card.termsUnknown ? '—' : '${card.rates['other'] ?? 1}x',
       benefits: [
         card.termsUnknown
-            ? 'Terms not supplied; excluded from scoring'
-            : 'User-supplied terms',
+            ? 'No earn rates entered, so it is left out of your score.'
+            : 'Uses the earn rates you entered.',
       ],
       pointMultipliers: multipliers,
       transferablePoints: card.transferablePoints,

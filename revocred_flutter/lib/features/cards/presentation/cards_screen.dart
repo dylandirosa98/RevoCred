@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/logic/card_line.dart';
 import '../../../core/logic/card_search.dart';
 import '../../../core/logic/strategy_digest.dart';
 import '../../../core/models/app_models.dart';
@@ -35,6 +36,10 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
   List<ReferenceCard> _indexResults = const [];
   bool _indexSearching = false;
   String? _indexError;
+
+  /// The card being added or removed. Other changes wait until it is done.
+  String? _addingId;
+  bool _removing = false;
 
   @override
   void dispose() {
@@ -112,7 +117,8 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
           children: [
             const Expanded(child: SectionLabel('Wallet')),
             StatusPill(
-              label: '${data.wallet.length} ACTIVE',
+              label:
+                  '${data.wallet.length} ${data.wallet.length == 1 ? 'CARD' : 'CARDS'}',
               color: product.success,
             ),
           ],
@@ -123,10 +129,11 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 7),
-        Text(
-          'Tap a partially visible card to make it preferred and see its best use.',
-          style: TextStyle(color: product.muted),
-        ),
+        Text(switch (data.wallet.length) {
+          0 => 'Add the cards you already have to see which one to use.',
+          1 => 'Add your other cards to see which one to use where.',
+          _ => 'Tap a card to see what it earns and when to use it.',
+        }, style: TextStyle(color: product.muted)),
         SizedBox(height: product.sectionGap),
         OutlinedButton.icon(
           key: const ValueKey('add-card-top-button'),
@@ -179,7 +186,7 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                     textInputAction: TextInputAction.search,
                     onChanged: _searchChanged,
                     decoration: InputDecoration(
-                      hintText: 'Search by issuer or card name',
+                      labelText: 'Bank or card name',
                       prefixIcon: const Icon(Icons.search),
                       suffixIcon: query.isEmpty
                           ? null
@@ -202,7 +209,7 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                   if (query.isEmpty && nextCard != null) ...[
                     const SizedBox(height: 6),
                     Text(
-                      'Other results are catalog cards, not additional recommendations.',
+                      'Only the first card is your next step. The others are here in case you already have one.',
                       style: TextStyle(color: product.muted, fontSize: 12),
                     ),
                   ],
@@ -256,40 +263,23 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                           ],
                         ),
                         subtitle: Text(
-                          '${card.issuer} | ${card.annualFee} | ${card.bestUse}',
+                          [
+                            card.issuer,
+                            annualFeeLabel(card.annualFee),
+                            if (card.bestUse.isNotEmpty) card.bestUse,
+                          ].join(' · '),
                         ),
                         trailing: activeIds.contains(card.id)
                             ? const Icon(Icons.chevron_right)
-                            : FilledButton(
-                                onPressed: state.isLoading
+                            : _AddButton(
+                                adding: _addingId == card.id,
+                                onPressed: state.isLoading || _addingId != null
                                     ? null
-                                    : () async {
-                                        final added = await ref
-                                            .read(
-                                              appControllerProvider.notifier,
-                                            )
-                                            .addCard(card.id);
-                                        if (!context.mounted) return;
-                                        if (added) {
-                                          _closeCardPicker();
-                                        } else {
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                ref
-                                                        .read(
-                                                          appControllerProvider,
-                                                        )
-                                                        .error ??
-                                                    'Could not add this card.',
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                      },
-                                child: const Text('Add'),
+                                    : () => _add(
+                                        card.id,
+                                        (controller) =>
+                                            controller.addCard(card.id),
+                                      ),
                               ),
                       ),
                   for (final card in indexOnly)
@@ -321,19 +311,19 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                       ),
                       subtitle: Text(
                         card.hasTerms
-                            ? '${card.issuer} | issuer terms on file'
-                            : '${card.issuer} | add your card terms or skip scoring',
+                            ? '${card.issuer} · Earn rates on file'
+                            : '${card.issuer} · Earn rates not on file. You can enter them.',
                       ),
                       trailing:
                           walletIdentities.contains(
                             '${card.issuer}|${card.name}'.toLowerCase(),
                           )
                           ? const Icon(Icons.chevron_right)
-                          : FilledButton(
-                              onPressed: state.isLoading
+                          : _AddButton(
+                              adding: _addingId == card.id,
+                              onPressed: state.isLoading || _addingId != null
                                   ? null
                                   : () => _addReferenceCard(card),
-                              child: const Text('Add'),
                             ),
                     ),
                   if (_indexError != null)
@@ -370,18 +360,21 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
           ),
         ],
         SizedBox(height: product.sectionGap),
-        WalletCardStack(
-          cards: data.wallet,
-          onAskRevo: _askRevo,
-          onRemove: _confirmRemove,
-        ),
-        SizedBox(height: product.sectionGap),
-        OutlinedButton.icon(
-          key: const ValueKey('add-card-button'),
-          onPressed: _openCardPicker,
-          icon: const Icon(Icons.add),
-          label: const Text('Add a card to wallet'),
-        ),
+        if (data.wallet.isNotEmpty) ...[
+          WalletCardStack(
+            cards: data.wallet,
+            onAskRevo: _askRevo,
+            onRemove: _confirmRemove,
+            removing: _removing,
+          ),
+          SizedBox(height: product.sectionGap),
+          OutlinedButton.icon(
+            key: const ValueKey('add-card-button'),
+            onPressed: _openCardPicker,
+            icon: const Icon(Icons.add),
+            label: const Text('Add a card to wallet'),
+          ),
+        ],
       ],
     );
   }
@@ -442,20 +435,38 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final walletCardId = card.walletCardId ?? card.id;
+    setState(() => _removing = true);
     final removed = await ref
         .read(appControllerProvider.notifier)
-        .removeCard(walletCardId);
-    if (!mounted || removed) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ref.read(appControllerProvider).error ??
-              'Could not remove this card.',
-        ),
-      ),
-    );
+        .removeCard(card.walletCardId ?? card.id);
+    if (!mounted) return;
+    setState(() => _removing = false);
+    if (!removed) _showProblem('Could not remove this card.');
   }
+
+  /// Adds one card with its button showing the progress. The list stays open
+  /// on failure, so the same card can be tried again.
+  Future<void> _add(
+    String id,
+    Future<bool> Function(AppController controller) send,
+  ) async {
+    setState(() => _addingId = id);
+    final added = await send(ref.read(appControllerProvider.notifier));
+    if (!mounted) return;
+    setState(() => _addingId = null);
+    if (added) {
+      _closeCardPicker();
+    } else {
+      _showProblem('Could not add this card.');
+    }
+  }
+
+  void _showProblem(String fallback) =>
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ref.read(appControllerProvider).error ?? fallback),
+        ),
+      );
 
   void _askRevo(String prompt) {
     sendRevoMessage(context, ref, prompt, openChat: true);
@@ -505,34 +516,17 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
   Future<void> _addReferenceCard(ReferenceCard card) async {
     final choice = await showCardTermsSheet(context, card);
     if (choice == null || !mounted) return;
-    final added = await ref
-        .read(appControllerProvider.notifier)
-        .addCustomCard(
-          CustomCardDraft(
-            name: card.name,
-            issuer: card.issuer,
-            network: _supportedNetwork(card.network),
-            annualFeeDollars: choice.annualFeeCents ~/ 100,
-            rates: choice.rewardRates,
-            transferablePoints: choice.transferable,
-            bestUse: choice.skipped
-                ? 'Terms not supplied; excluded from scoring'
-                : card.rewardsType,
-            termsUnknown: choice.skipped,
-          ),
-        );
-    if (!mounted) return;
-    if (added) {
-      _closeCardPicker();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            ref.read(appControllerProvider).error ?? 'Could not add this card.',
-          ),
-        ),
-      );
-    }
+    final draft = CustomCardDraft(
+      name: card.name,
+      issuer: card.issuer,
+      network: _supportedNetwork(card.network),
+      annualFeeDollars: choice.annualFeeCents ~/ 100,
+      rates: choice.rewardRates,
+      transferablePoints: choice.transferable,
+      bestUse: choice.skipped ? '' : card.rewardsType,
+      termsUnknown: choice.skipped,
+    );
+    await _add(card.id, (controller) => controller.addCustomCard(draft));
   }
 
   String _supportedNetwork(String value) => switch (value.toLowerCase()) {
@@ -542,6 +536,28 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
     'discover' => 'Discover',
     _ => 'Other',
   };
+}
+
+class _AddButton extends StatelessWidget {
+  const _AddButton({required this.adding, required this.onPressed});
+
+  final bool adding;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: onPressed,
+    child: adding
+        ? const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              semanticsLabel: 'Adding',
+            ),
+          )
+        : const Text('Add'),
+  );
 }
 
 class _InWalletBadge extends StatelessWidget {

@@ -85,12 +85,16 @@ class WalletCardStack extends StatefulWidget {
     super.key,
     this.onAskRevo,
     this.onRemove,
+    this.removing = false,
     this.showDetails = true,
   });
 
   final List<CreditCard> cards;
   final ValueChanged<String>? onAskRevo;
   final ValueChanged<CreditCard>? onRemove;
+
+  /// A card is being removed: the button shows progress and waits.
+  final bool removing;
   final bool showDetails;
 
   @override
@@ -163,13 +167,16 @@ class _WalletCardStackState extends State<WalletCardStack> {
                               (card) => card.id == ordered[index].id,
                             ),
                           ),
-                          child: GestureDetector(
+                          // Reachable with a keyboard on a computer, where
+                          // the focus ring is drawn over the card.
+                          child: _FocusFrame(
                             key: ValueKey('wallet-card-${ordered[index].id}'),
                             onTap: () => setState(
                               () => selectedIndex = widget.cards.indexWhere(
                                 (card) => card.id == ordered[index].id,
                               ),
                             ),
+                            radius: (cardWidth - index * widthStep) * .04,
                             child: CreditCardArt(
                               card: ordered[index],
                               width: cardWidth - index * widthStep,
@@ -194,26 +201,20 @@ class _WalletCardStackState extends State<WalletCardStack> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              selected.name,
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                          ),
-                          StatusPill(
-                            label: 'PREFERRED',
-                            icon: Icons.check_circle_outline,
-                            color: product.success,
-                          ),
-                        ],
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          selected.name,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        selected.bestUse,
-                        style: TextStyle(color: product.muted),
-                      ),
+                      if (selected.bestUse.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Best for: ${selected.bestUse}',
+                          style: TextStyle(color: product.muted),
+                        ),
+                      ],
                       const SizedBox(height: 18),
                       _WalletDetailRow(
                         icon: Icons.payments_outlined,
@@ -239,12 +240,26 @@ class _WalletCardStackState extends State<WalletCardStack> {
                         const SizedBox(height: 8),
                         TextButton.icon(
                           key: ValueKey('remove-card-${selected.id}'),
-                          onPressed: () => widget.onRemove!(selected),
-                          icon: const Icon(
-                            Icons.remove_circle_outline,
-                            size: 17,
+                          onPressed: widget.removing
+                              ? null
+                              : () => widget.onRemove!(selected),
+                          icon: widget.removing
+                              ? const SizedBox(
+                                  width: 17,
+                                  height: 17,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.remove_circle_outline,
+                                  size: 17,
+                                ),
+                          label: Text(
+                            widget.removing
+                                ? 'Removing…'
+                                : 'Remove from wallet',
                           ),
-                          label: const Text('Remove from wallet'),
                         ),
                       ],
                     ],
@@ -257,6 +272,54 @@ class _WalletCardStackState extends State<WalletCardStack> {
       },
     );
   }
+}
+
+/// A tappable picture that a keyboard can also reach, with a visible ring.
+class _FocusFrame extends StatefulWidget {
+  const _FocusFrame({
+    required this.onTap,
+    required this.radius,
+    required this.child,
+    super.key,
+  });
+
+  final VoidCallback onTap;
+  final double radius;
+  final Widget child;
+
+  @override
+  State<_FocusFrame> createState() => _FocusFrameState();
+}
+
+class _FocusFrameState extends State<_FocusFrame> {
+  bool focused = false;
+
+  @override
+  Widget build(BuildContext context) => FocusableActionDetector(
+    mouseCursor: SystemMouseCursors.click,
+    onShowFocusHighlight: (value) => setState(() => focused = value),
+    actions: {
+      ActivateIntent: CallbackAction<ActivateIntent>(
+        onInvoke: (_) {
+          widget.onTap();
+          return null;
+        },
+      ),
+    },
+    child: GestureDetector(
+      onTap: widget.onTap,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.radius),
+          border: focused
+              ? Border.all(color: context.product.action, width: 3)
+              : null,
+        ),
+        child: widget.child,
+      ),
+    ),
+  );
 }
 
 class _WalletDetailRow extends StatelessWidget {

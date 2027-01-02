@@ -1,3 +1,4 @@
+import '../logic/money.dart';
 import '../logic/person_name.dart';
 import '../logic/playbook.dart';
 import 'ongoing_value.dart';
@@ -8,6 +9,14 @@ import 'reminder.dart';
 export 'reminder.dart';
 
 enum MessageRole { user, assistant }
+
+/// Cards added from search used to store the kind of rewards as their best use.
+String _bestUse(String value) => switch (value) {
+  'cash_back' => 'Cash back',
+  'points' || 'hybrid' => 'Points',
+  'unknown' || 'Terms not supplied; excluded from scoring' => '',
+  _ => value,
+};
 
 /// A rate as its card states it: "3%" on a cash back card, "3x" otherwise.
 String _rateText(num rate, String rewardsType) =>
@@ -118,10 +127,8 @@ class CreditCard {
       issuer: (json['issuer'] ?? '').toString(),
       brand: (json['network'] ?? json['issuer'] ?? '').toString(),
       name: (json['name'] ?? '').toString(),
-      annualFee: annualFeeCents == 0
-          ? r'$0'
-          : '\$${(annualFeeCents / 100).toStringAsFixed(0)}',
-      bestUse: (json['best_use'] ?? '').toString(),
+      annualFee: formatDollars(annualFeeCents / 100),
+      bestUse: _bestUse((json['best_use'] ?? '').toString()),
       multiplier: _rateText(strongestRate ?? 1, rewardsType),
       benefits: benefits,
       pointMultipliers: rates,

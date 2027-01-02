@@ -393,8 +393,7 @@ PlaybookAssignment? buildPlaybook({
         UnusedPlaybookCard(
           name: held,
           action: 'avoid_for_this_strategy',
-          note:
-              'Keep it if you want, but do not use it as a primary card in this playbook.',
+          note: 'Keep it if you like. Your plan uses other cards first.',
         ),
   ];
   return PlaybookAssignment(
@@ -433,9 +432,7 @@ List<PlaybookStep> scheduleLadder(
         }
         out.add(
           step.copyWith(
-            timing: step.completedRecommendation
-                ? 'Completed recommendation'
-                : 'Already covered',
+            timing: step.completedRecommendation ? 'Done' : 'Already covered',
             timingNote: 'No new application needed.',
             minMonthsAfterPrevious: gap,
             afterCard: '',

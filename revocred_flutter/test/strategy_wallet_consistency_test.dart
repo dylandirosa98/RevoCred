@@ -217,7 +217,7 @@ void main() {
         findsWidgets,
       );
       await toggleDropdown(tester, 'report-section-wallet');
-      expect(find.text('Completed recommendation'), findsWidgets);
+      expect(find.text('Done: this was in your plan'), findsWidgets);
       final role = find.byKey(const ValueKey('strategy-roadmap-card-1'));
       expect(
         tester
@@ -262,7 +262,7 @@ void main() {
         find.textContaining('Consider next: Freedom Unlimited'),
         findsOneWidget,
       );
-      expect(find.text('0 OF 3 CARDS COVERED'), findsOneWidget);
+      expect(find.text('0 OF 3 CARDS IN PLACE'), findsOneWidget);
       expect(strategyNextCardName(data), 'Freedom Unlimited');
       // The ladder, not the modeled ranking, names the next card.
       expect(data.recommendedCardId, 'freedom-unlimited');
@@ -288,9 +288,9 @@ void main() {
     (tester) async {
       final data = _currentWallet(fourRoles: true);
       await _pump(tester, data);
-      expect(find.text('2 OF 4 CARDS COVERED'), findsOneWidget);
+      expect(find.text('2 OF 4 CARDS IN PLACE'), findsOneWidget);
       expect(find.text('CARD 1: IN YOUR WALLET'), findsOneWidget);
-      expect(find.text('CARD 2: COVERED BY OWNED CARD'), findsOneWidget);
+      expect(find.text('CARD 2: YOUR CARD DOES THIS JOB'), findsOneWidget);
       expect(find.text('CARD 3: RECOMMENDED NEXT'), findsOneWidget);
       await toggleDropdown(tester, 'report-section-wallet');
       expect(find.text('Already owned'), findsNWidgets(2));
@@ -303,46 +303,45 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Cards picker and Strategy name the same personalized next card',
-    (tester) async {
-      final data = _currentWallet();
-      await _pump(tester, data, location: '/cards?search=1');
-      final next = find.byKey(
-        const ValueKey('wallet-search-result-freedom-unlimited'),
-      );
-      expect(
-        find.descendant(of: next, matching: find.text('Next in your strategy')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('wallet-search-result-double-cash')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const ValueKey('wallet-search-result-discover-it')),
-        findsNothing,
-      );
-      expect(
-        find.text(
-          'Other results are catalog cards, not additional recommendations.',
-        ),
-        findsOneWidget,
-      );
-      appRouter.go('/strategy-report');
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Consider next: Freedom Unlimited'),
-        findsOneWidget,
-      );
-      await toggleDropdown(tester, 'report-section-wallet');
-      expect(
-        find.byKey(const ValueKey('strategy-owned-card-double-cash')),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('Cards picker and Strategy name the same personalized next card', (
+    tester,
+  ) async {
+    final data = _currentWallet();
+    await _pump(tester, data, location: '/cards?search=1');
+    final next = find.byKey(
+      const ValueKey('wallet-search-result-freedom-unlimited'),
+    );
+    expect(
+      find.descendant(of: next, matching: find.text('Next in your strategy')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('wallet-search-result-double-cash')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('wallet-search-result-discover-it')),
+      findsNothing,
+    );
+    expect(
+      find.text(
+        'Only the first card is your next step. The others are here in case you already have one.',
+      ),
+      findsOneWidget,
+    );
+    appRouter.go('/strategy-report');
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Consider next: Freedom Unlimited'),
+      findsOneWidget,
+    );
+    await toggleDropdown(tester, 'report-section-wallet');
+    expect(
+      find.byKey(const ValueKey('strategy-owned-card-double-cash')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   test(
     'A just-added owned next card is completed without promoting a later card locally',

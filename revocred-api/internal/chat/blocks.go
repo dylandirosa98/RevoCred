@@ -331,7 +331,7 @@ func rateChart(facts snapshot, title string) (Chart, bool) {
 // comparison; the whole wallet's value is a different measure and is left out.
 func recommendationChart(facts snapshot, title string) (Chart, bool) {
 	chart := Chart{Title: firstNonEmpty(title, "What each option adds per year"), Unit: "usd",
-		Note: "What each card would add to your wallet in a normal year, after its annual fee. Your plan also weighs the order that gets you approved."}
+		Note: "What each card would add to your wallet in a normal year, after its annual fee. Your plan also decides the order."}
 	for _, option := range facts.Ranking {
 		if option.OngoingUSD <= 0 {
 			continue

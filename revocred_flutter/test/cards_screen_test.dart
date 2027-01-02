@@ -211,7 +211,7 @@ void main() {
     await tester.tap(add);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('wallet-card-search')), findsNothing);
-    expect(find.text('4 ACTIVE'), findsOneWidget);
+    expect(find.text('4 CARDS'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -344,7 +344,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Card details'), findsNothing);
     expect(find.byKey(const ValueKey('wallet-card-search')), findsNothing);
-    expect(find.text('4 ACTIVE'), findsOneWidget);
+    expect(find.text('4 CARDS'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -366,7 +366,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Card details'), findsOneWidget);
     expect(
-      find.textContaining('does not have sourced rewards'),
+      find.textContaining('does not have this card’s fee'),
       findsOneWidget,
     );
     await tester.tap(

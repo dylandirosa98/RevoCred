@@ -109,7 +109,7 @@ class LegalScreen extends ConsumerWidget {
                       ),
                     ),
                 const Text(
-                  'Do not enter card numbers, security codes or bank credentials in chat. Public sources may be incomplete or outdated. Recommendations and scores are selected deterministically by our server, never by AI.',
+                  'Do not enter card numbers, security codes or bank credentials in chat. Public sources may be incomplete or outdated. Recommendations and scores follow fixed rules on our server and are never chosen by AI.',
                 ),
                 const SizedBox(height: 16),
                 const Text(

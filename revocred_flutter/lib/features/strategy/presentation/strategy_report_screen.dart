@@ -36,9 +36,22 @@ class _StrategyReportScreenState extends ConsumerState<StrategyReportScreen> {
       return Scaffold(
         appBar: AppBar(title: const Text('Strategy report')),
         body: Center(
-          child: FilledButton(
-            onPressed: () => context.go('/questionnaire'),
-            child: const Text('Complete your questionnaire first'),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'You do not have a plan yet. Answer five short steps to get one.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => context.go('/questionnaire'),
+                  child: const Text('Build my strategy'),
+                ),
+              ],
+            ),
           ),
         ),
       );

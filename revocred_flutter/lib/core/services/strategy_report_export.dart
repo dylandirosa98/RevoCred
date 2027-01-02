@@ -586,10 +586,10 @@ pw.Widget _card(
       ? 'COMPLETED'
       : switch (slot.status) {
           StrategySlotStatus.completed => 'IN YOUR WALLET',
-          StrategySlotStatus.substituted => 'COVERED BY YOUR CARD',
+          StrategySlotStatus.substituted => 'YOUR CARD DOES THIS JOB',
           StrategySlotStatus.next => 'RECOMMENDED NEXT',
-          StrategySlotStatus.later => 'APPLY LATER',
-          StrategySlotStatus.unavailable => 'DO NOT APPLY NOW',
+          StrategySlotStatus.later => 'LATER',
+          StrategySlotStatus.unavailable => 'NOT NEEDED NOW',
         };
   return pw.Container(
     decoration: pw.BoxDecoration(

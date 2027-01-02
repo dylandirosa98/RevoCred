@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/app_models.dart';
@@ -34,6 +38,13 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
   bool forceNextScroll = false;
   bool answered = false;
 
+  /// Send and Stop share a place. For a moment after sending, a second tap is
+  /// the end of a double tap and not a wish to stop.
+  Timer? sendGrace;
+
+  /// A suggested question asked while something else was half typed.
+  String? retryPrompt;
+
   @override
   void initState() {
     super.initState();
@@ -42,6 +53,7 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
 
   @override
   void dispose() {
+    sendGrace?.cancel();
     controller.dispose();
     scrollController.dispose();
     super.dispose();
@@ -92,11 +104,14 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            'Ask REVO',
-                            style: keyboardOpen
-                                ? Theme.of(context).textTheme.titleLarge
-                                : Theme.of(context).textTheme.headlineMedium,
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              'Ask REVO',
+                              style: keyboardOpen
+                                  ? Theme.of(context).textTheme.titleLarge
+                                  : Theme.of(context).textTheme.headlineMedium,
+                            ),
                           ),
                         ),
                         if (data.messages.isNotEmpty)
@@ -169,7 +184,7 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                           ),
                           const SizedBox(height: 12),
                           const Text(
-                            'Explain your cards, plan and purchases.\nLook up current card terms.\nRevoCred’s server picks cards; REVO only explains them.',
+                            'Ask which card to use, what your plan means or what a card offers today.\nREVO explains your plan. It does not change it.',
                           ),
                           const SizedBox(height: 12),
                           Text(
@@ -248,7 +263,7 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                           TextButton(
                             onPressed: submitting
                                 ? null
-                                : () => _submit(controller.text),
+                                : () => _submit(retryPrompt ?? controller.text),
                             child: const Text('Try again'),
                           ),
                           TextButton(
@@ -279,16 +294,28 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                         Expanded(
                           child: Semantics(
                             label: 'Ask REVO',
-                            child: TextField(
-                              key: const ValueKey('revo-composer'),
-                              controller: controller,
-                              minLines: 1,
-                              maxLines: 4,
-                              maxLength: 1000,
-                              textInputAction: TextInputAction.newline,
-                              decoration: const InputDecoration(
-                                hintText: 'Ask about your wallet or next move',
-                                counterText: '',
+                            // With a real keyboard Enter sends and Shift+Enter
+                            // starts a new line. A phone's return key does not.
+                            child: CallbackShortcuts(
+                              bindings: {
+                                if (_desktop)
+                                  const SingleActivator(
+                                    LogicalKeyboardKey.enter,
+                                  ): () =>
+                                      _submit(controller.text),
+                              },
+                              child: TextField(
+                                key: const ValueKey('revo-composer'),
+                                controller: controller,
+                                minLines: 1,
+                                maxLines: 4,
+                                maxLength: 1000,
+                                textInputAction: TextInputAction.newline,
+                                decoration: const InputDecoration(
+                                  hintText:
+                                      'Ask about your wallet or next move',
+                                  counterText: '',
+                                ),
                               ),
                             ),
                           ),
@@ -298,9 +325,12 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                           key: const ValueKey('revo-send'),
                           tooltip: sending ? 'Stop' : 'Send message',
                           onPressed: sending
-                              ? () => ref
-                                    .read(appControllerProvider.notifier)
-                                    .cancelPendingMessage()
+                              ? () {
+                                  if (sendGrace?.isActive ?? false) return;
+                                  ref
+                                      .read(appControllerProvider.notifier)
+                                      .cancelPendingMessage();
+                                }
                               : submitting
                               ? null
                               : () => _submit(controller.text),
@@ -322,11 +352,18 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
   Future<void> _submit(String value) async {
     final prompt = value.trim();
     if (prompt.isEmpty || submitting) return;
+    final draft = controller.text.trim();
     setState(() {
       submitting = true;
       localError = null;
       status = "REVO is thinking…";
-      controller.text = prompt;
+      // A suggestion never replaces something already being typed.
+      if (draft.isEmpty || draft == prompt) {
+        controller.text = prompt;
+        retryPrompt = null;
+      } else {
+        retryPrompt = prompt;
+      }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
     try {
@@ -341,6 +378,8 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
           if (mounted) setState(() => localError = message);
         },
         onSending: () {
+          sendGrace?.cancel();
+          sendGrace = Timer(const Duration(milliseconds: 600), () {});
           setState(() {
             sending = true;
             forceNextScroll = true;
@@ -360,6 +399,13 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
       }
     }
   }
+
+  static bool get _desktop => switch (defaultTargetPlatform) {
+    TargetPlatform.macOS ||
+    TargetPlatform.windows ||
+    TargetPlatform.linux => true,
+    _ => false,
+  };
 
   Future<void> _clearConversation() async {
     final confirmed = await showDialog<bool>(
@@ -556,7 +602,13 @@ class _MessageDocument extends StatelessWidget {
               ),
             ],
           ),
-          if (message.isBasic)
+          // Short answers from the plan already say so themselves.
+          if (message.isBasic &&
+              !message.blocks.any(
+                (block) =>
+                    block.type == 'note' &&
+                    block.text.startsWith('Basic answer'),
+              ))
             Text(
               'Basic answer (no AI)',
               style: TextStyle(color: product.muted, fontSize: 11),
@@ -609,11 +661,17 @@ class _QuickPromptButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => ActionChip(
+  Widget build(BuildContext context) => OutlinedButton(
     onPressed: onPressed,
-    label: label,
-    labelStyle: TextStyle(color: context.product.action),
-    side: BorderSide(color: context.product.border),
+    style: OutlinedButton.styleFrom(
+      foregroundColor: context.product.action,
+      minimumSize: const Size(0, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      side: BorderSide(color: context.product.border),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+    ),
+    child: label,
   );
 }
 

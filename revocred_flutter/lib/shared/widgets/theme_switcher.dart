@@ -103,6 +103,9 @@ class _ThemeOption extends StatelessWidget {
           button: true,
           selected: selected,
           label: '${_label(variant)} theme',
+          // The row's own text would be read a second time.
+          excludeSemantics: true,
+          onTap: onTap,
           child: Material(
             color: product.surface,
             shape: RoundedRectangleBorder(

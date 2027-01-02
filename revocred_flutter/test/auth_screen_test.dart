@@ -98,7 +98,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Building your strategy'), findsWidgets);
+      expect(find.text('Loading your account'), findsWidgets);
       expect(tester.takeException(), isNull);
       repository.pending.complete(createDemoAppData());
       await tester.pumpAndSettle();
@@ -109,7 +109,7 @@ void main() {
       await container.read(appControllerProvider.notifier).signOut();
       await tester.pumpAndSettle();
       expect(appRouter.routeInformationProvider.value.uri.path, '/welcome');
-      expect(find.text('Building your strategy'), findsNothing);
+      expect(find.text('Loading your account'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -187,7 +187,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('auth-submit')));
     await tester.pumpAndSettle();
 
-    expect(find.text('What adult life stage fits best?'), findsOneWidget);
+    expect(find.text('Who is this plan for?'), findsOneWidget);
     expect(appRouter.routeInformationProvider.value.uri.path, '/questionnaire');
   });
 

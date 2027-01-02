@@ -254,9 +254,7 @@ class AppController extends Notifier<AppState> {
   }
 
   Future<AuthResult> signIn(String email, String password) async {
-    if (!state.isAuthenticated && state.data?.isPersonalPreview == true) {
-      await draftStore.bind(email);
-    }
+    if (!state.isAuthenticated) await draftStore.bind(email);
     final result = await _repository.signIn(email, password);
     if (result.success && _repository.isAuthenticated) {
       state = state.copyWith(isAuthenticated: true);
@@ -272,9 +270,9 @@ class AppController extends Notifier<AppState> {
     bool notificationsOptIn = false,
   }) async {
     final trimmedName = displayName.trim();
-    if (!state.isAuthenticated && state.data?.isPersonalPreview == true) {
-      await draftStore.bind(email);
-    }
+    // The answers on this device count even when their preview could not be
+    // loaded, such as after reopening the app without a connection.
+    if (!state.isAuthenticated) await draftStore.bind(email);
     // The name is saved with the plan, so it also has to survive a reload
     // between signing up and confirming the email.
     if (trimmedName.isNotEmpty) await draftStore.saveName(trimmedName);
@@ -284,7 +282,8 @@ class AppController extends Notifier<AppState> {
       displayName: trimmedName,
       notificationsOptIn: notificationsOptIn,
       pendingPlan:
-          !state.isAuthenticated && state.data?.isPersonalPreview == true
+          !state.isAuthenticated &&
+              draftStore.email == email.trim().toLowerCase()
           ? draftStore.handoff
           : null,
     );
@@ -360,43 +359,77 @@ class AppController extends Notifier<AppState> {
     await refresh();
   }
 
-  Future<bool> addCard(String cardId) async {
-    final generation = _sessionGeneration;
-    try {
-      await _repository.addCard(cardId);
-      if (generation != _sessionGeneration) return false;
-      await refresh();
-      if (generation != _sessionGeneration) return false;
-      state = state.copyWith(actionMessage: 'Card added to your wallet.');
-      return true;
-    } catch (error) {
-      if (generation != _sessionGeneration) return false;
-      state = state.copyWith(
-        error: 'Could not add card. ${friendlyError(error)}',
-      );
-      return false;
-    }
+  /// Changes still being saved, by what they change. A second tap joins the
+  /// first one instead of sending the same change again.
+  final _pendingChanges = <String, Future<Object?>>{};
+
+  Future<T> _once<T>(String key, Future<T> Function() change) {
+    final scoped = '$_sessionGeneration:$key';
+    final running = _pendingChanges[scoped];
+    if (running != null) return running as Future<T>;
+    // A block, not an arrow: returning the removed future would wait on itself.
+    final future = change().whenComplete(() {
+      _pendingChanges.remove(scoped);
+    });
+    _pendingChanges[scoped] = future;
+    return future;
   }
 
-  Future<bool> addCustomCard(CustomCardDraft card) async {
+  /// Saves one wallet change and loads the account again. Resolves to false,
+  /// with the reason in [AppState.error], when the change was not saved.
+  /// [alreadyDone] recognizes a refusal that means the wallet already looks as
+  /// asked, for example after an answer was lost on the way.
+  Future<bool> _changeWallet(
+    String key, {
+    required Future<void> Function() send,
+    required String done,
+    required String failed,
+    bool Function(ApiRequestException error)? alreadyDone,
+  }) => _once(key, () async {
     final generation = _sessionGeneration;
     try {
-      await _repository.addCustomCard(card);
+      try {
+        await send();
+      } on ApiRequestException catch (error) {
+        if (!(alreadyDone?.call(error) ?? false)) rethrow;
+      }
       if (generation != _sessionGeneration) return false;
+      // A load that started before the change would bring back the old wallet.
+      if (_refreshing case final running?
+          when _refreshGeneration == generation) {
+        await running;
+        if (generation != _sessionGeneration) return false;
+      }
       await refresh();
       if (generation != _sessionGeneration) return false;
+      final problem = state.error;
       state = state.copyWith(
-        actionMessage: '${card.name} added to your wallet.',
+        actionMessage: problem == null
+            ? done
+            : '$done The app could not refresh yet. ${friendlyError(problem)}',
       );
       return true;
     } catch (error) {
       if (generation != _sessionGeneration) return false;
-      state = state.copyWith(
-        error: 'Could not add custom card. ${friendlyError(error)}',
-      );
+      state = state.copyWith(error: '$failed ${friendlyError(error)}');
       return false;
     }
-  }
+  });
+
+  Future<bool> addCard(String cardId) => _changeWallet(
+    'add:$cardId',
+    send: () => _repository.addCard(cardId),
+    done: 'Card added to your wallet.',
+    failed: 'Could not add this card.',
+    alreadyDone: (error) => error.code == 'wallet_card_exists',
+  );
+
+  Future<bool> addCustomCard(CustomCardDraft card) => _changeWallet(
+    'custom:${card.issuer}|${card.name}',
+    send: () => _repository.addCustomCard(card),
+    done: '${card.name} added to your wallet.',
+    failed: 'Could not add this card.',
+  );
 
   /// Saves a card typed in by hand. Returns what to fix, or null when saved.
   Future<String?> saveCustomCard(CustomCardDraft card) async {
@@ -412,23 +445,13 @@ class AppController extends Notifier<AppState> {
     }
   }
 
-  Future<bool> removeCard(String walletCardId) async {
-    final generation = _sessionGeneration;
-    try {
-      await _repository.removeCard(walletCardId);
-      if (generation != _sessionGeneration) return false;
-      await refresh();
-      if (generation != _sessionGeneration) return false;
-      state = state.copyWith(actionMessage: 'Card removed from your wallet.');
-      return true;
-    } catch (error) {
-      if (generation != _sessionGeneration) return false;
-      state = state.copyWith(
-        error: 'Could not remove card. ${friendlyError(error)}',
-      );
-      return false;
-    }
-  }
+  Future<bool> removeCard(String walletCardId) => _changeWallet(
+    'remove:$walletCardId',
+    send: () => _repository.removeCard(walletCardId),
+    done: 'Card removed from your wallet.',
+    failed: 'Could not remove this card.',
+    alreadyDone: (error) => error.status == 404,
+  );
 
   VoidCallback? _cancelPendingMessage;
 
@@ -643,12 +666,15 @@ class AppController extends Notifier<AppState> {
       clearRecommendation: recommendation == null,
       actionMessage: _config.useMocks
           ? 'Demo recommendation calculated locally. Answers were not sent.'
-          : 'Your plan is updated.',
+          : 'Your plan is ready.',
     );
     return recommendation;
   }
 
-  Future<void> updateDisplayName(String name) async {
+  Future<void> updateDisplayName(String name) =>
+      _once('name', () => _updateDisplayName(name));
+
+  Future<void> _updateDisplayName(String name) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) throw StateError('Enter a name.');
     final generation = _sessionGeneration;

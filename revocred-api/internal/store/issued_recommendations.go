@@ -136,7 +136,7 @@ func restoreCompletedRecommendations(playbook *strategy.Playbook, completed, wal
 			CardID: held.CatalogCardID, Name: held.Card.Name, Status: "have", CoveredBy: held.Card.Name,
 			CompletedRecommendation: true, Use: "Previously recommended by RevoCred; now in your wallet.",
 			CompletedOrder: order + 1,
-			Note:           "Completed recommendation. No new application needed. This does not replace a different template role.",
+			Note:           "You got a card RevoCred recommended. No new application needed.",
 		})
 	}
 }

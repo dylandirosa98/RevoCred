@@ -102,7 +102,7 @@ void main() {
     expect(find.byKey(const ValueKey('strategy-timeline')), findsOneWidget);
     expect(find.text('Freedom Flex'), findsWidgets);
     expect(find.textContaining('Consider next: Freedom Flex'), findsOneWidget);
-    expect(find.text('1 OF 3 CARDS COVERED'), findsOneWidget);
+    expect(find.text('1 OF 3 CARDS IN PLACE'), findsOneWidget);
     expect(find.text('CARD 1: IN YOUR WALLET'), findsOneWidget);
     expect(find.text('CARD 2: RECOMMENDED NEXT'), findsOneWidget);
     expect(
@@ -247,8 +247,8 @@ void main() {
     appRouter.go('/strategy-report');
     await tester.pumpAndSettle();
 
-    expect(find.text('2 OF 3 CARDS COVERED'), findsOneWidget);
-    expect(find.text('CARD 2: COVERED BY OWNED CARD'), findsOneWidget);
+    expect(find.text('2 OF 3 CARDS IN PLACE'), findsOneWidget);
+    expect(find.text('CARD 2: YOUR CARD DOES THIS JOB'), findsOneWidget);
     await toggleDropdown(tester, 'strategy-roadmap-card-2');
     expect(find.text('Discover it Cash Back'), findsWidgets);
     expect(

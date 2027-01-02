@@ -400,6 +400,7 @@ class _ExploreBodyState extends State<_ExploreBody> {
     final rateText = fixedMultiplier != null
         ? (cash ? '$fixedMultiplier%' : '${fixedMultiplier}x')
         : '${_rate(wallet.multiplier)}${cash ? '%' : 'x'} · $_walletRateLabel';
+    final shownSpend = spend == _startSpend ? wallet.monthlySpend : spend;
     // Few cash-back wallets average more than 3% across all spending.
     final rates = cash ? const [1, 2, 3] : const [1, 2, 3, 4, 5];
     final valueStyle = TextStyle(
@@ -450,49 +451,37 @@ class _ExploreBodyState extends State<_ExploreBody> {
                 ),
               ),
             ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Monthly card spending',
-                  style: TextStyle(color: product.muted, fontSize: 13),
-                ),
-              ),
-              Text(
-                _money(spend == _startSpend ? wallet.monthlySpend : spend),
-                style: valueStyle,
-              ),
-            ],
+          _LabelledValue(
+            label: 'Monthly card spending',
+            value: Text(_money(shownSpend), style: valueStyle),
           ),
-          Slider(
-            key: const ValueKey('explore-spend-slider'),
-            min: _minSpend.toDouble(),
-            max: maxSpend.toDouble(),
-            divisions: (maxSpend - _minSpend) ~/ _spendStep,
-            value: spend.toDouble(),
-            label: _money(spend),
-            // At the starting position the screen shows the exact wallet
-            // spend; announce that same number.
-            semanticFormatterCallback: (value) =>
-                '${_money(value.round() == _startSpend ? wallet.monthlySpend : value.round())} a month',
-            onChanged: (value) => setState(() => spend = value.round()),
+          MergeSemantics(
+            child: Semantics(
+              label: 'Monthly card spending',
+              child: Slider(
+                key: const ValueKey('explore-spend-slider'),
+                min: _minSpend.toDouble(),
+                max: maxSpend.toDouble(),
+                divisions: (maxSpend - _minSpend) ~/ _spendStep,
+                value: spend.toDouble(),
+                label: _money(shownSpend),
+                // At the starting position the screen shows the exact wallet
+                // spend; announce that same number.
+                semanticFormatterCallback: (value) =>
+                    '${_money(value.round() == _startSpend ? wallet.monthlySpend : value.round())} a month',
+                onChanged: (value) => setState(() => spend = value.round()),
+              ),
+            ),
           ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  cash
-                      ? 'Average cash back rate'
-                      : 'Average rewards multiplier',
-                  style: TextStyle(color: product.muted, fontSize: 13),
-                ),
-              ),
-              Text(
-                rateText,
-                key: const ValueKey('explore-rate'),
-                style: valueStyle,
-              ),
-            ],
+          _LabelledValue(
+            label: cash
+                ? 'Average cash back rate'
+                : 'Average rewards multiplier',
+            value: Text(
+              rateText,
+              key: const ValueKey('explore-rate'),
+              style: valueStyle,
+            ),
           ),
           const SizedBox(height: 10),
           Semantics(
@@ -569,22 +558,15 @@ class _ExploreBodyState extends State<_ExploreBody> {
                   ),
                 ],
                 Divider(height: 26, color: product.border),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        cash ? 'Monthly cash back' : 'Monthly points earned',
-                        style: TextStyle(color: product.muted, fontSize: 13),
-                      ),
-                    ),
-                    Text(
-                      cash
-                          ? _money((annualPoints / 1200).round())
-                          : _count(monthlyPoints),
-                      key: const ValueKey('explore-monthly-points'),
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ],
+                _LabelledValue(
+                  label: cash ? 'Monthly cash back' : 'Monthly points earned',
+                  value: Text(
+                    cash
+                        ? _money((annualPoints / 1200).round())
+                        : _count(monthlyPoints),
+                    key: const ValueKey('explore-monthly-points'),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
                 ),
               ],
             ),
@@ -597,7 +579,11 @@ class _ExploreBodyState extends State<_ExploreBody> {
   Widget _regionGrid(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       const gap = 9.0;
-      final columns = constraints.maxWidth >= 520 ? 3 : 2;
+      final columns = _largeText(context)
+          ? 1
+          : constraints.maxWidth >= 520
+          ? 3
+          : 2;
       final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
       return Wrap(
         spacing: gap,
@@ -797,6 +783,7 @@ class _ExploreBodyState extends State<_ExploreBody> {
                 points: fare.points,
                 annualPoints: annualPoints,
                 whose: _whose,
+                program: fare.airline,
               ),
             ],
           ],
@@ -843,8 +830,11 @@ class _ExploreBodyState extends State<_ExploreBody> {
                   ],
                 ),
               ),
+              // The rows choose a hotel; they do not open another page.
               Icon(
-                Icons.chevron_right,
+                item.name == selected.name
+                    ? Icons.check_circle
+                    : Icons.circle_outlined,
                 size: 18,
                 color: item.name == selected.name
                     ? product.action
@@ -891,6 +881,7 @@ class _ExploreBodyState extends State<_ExploreBody> {
                 annualPoints: annualPoints,
                 whose: _whose,
                 unit: 'night',
+                program: selected.program,
               ),
             ],
           ],
@@ -1064,8 +1055,12 @@ class _SegmentedTrack<T> extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),
                     decoration: BoxDecoration(
+                      // Lighter than the track in light mode, and the lavender
+                      // fill in dark mode, where the surface is darker.
                       color: value == selected
-                          ? product.surface
+                          ? Theme.of(context).brightness == Brightness.dark
+                                ? product.subtle
+                                : product.surface
                           : Colors.transparent,
                       borderRadius: radius,
                       boxShadow: value == selected
@@ -1084,9 +1079,11 @@ class _SegmentedTrack<T> extends StatelessWidget {
                         key: ValueKey(keyFor(value)),
                         borderRadius: radius,
                         onTap: () => onSelected(value),
-                        child: Padding(
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 44),
+                          alignment: Alignment.center,
                           padding: const EdgeInsets.symmetric(
-                            vertical: 11,
+                            vertical: 6,
                             horizontal: 6,
                           ),
                           child: Text(
@@ -1146,8 +1143,10 @@ class _Pill extends StatelessWidget {
         child: InkWell(
           customBorder: shape,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Text(
               label,
               textAlign: TextAlign.center,
@@ -1498,20 +1497,13 @@ class _Summary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Divider(height: 26, color: product.border),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Redemption value',
-                style: TextStyle(color: product.muted, fontSize: 13),
-              ),
-            ),
-            Text(
-              '${cents.toStringAsFixed(2)}¢ / point',
-              key: const ValueKey('explore-redemption-value'),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-            ),
-          ],
+        _LabelledValue(
+          label: 'Redemption value',
+          value: Text(
+            '${cents.toStringAsFixed(2)}¢ / point',
+            key: const ValueKey('explore-redemption-value'),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
         ),
         const SizedBox(height: 12),
         Container(
@@ -1557,8 +1549,40 @@ class _Summary extends StatelessWidget {
   }
 }
 
+/// Large text leaves no room for a label beside its value.
+bool _largeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(10) > 14;
+
+/// A muted label with its value on the right, or below it in large text.
+class _LabelledValue extends StatelessWidget {
+  const _LabelledValue({required this.label, required this.value});
+
+  final String label;
+  final Widget value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      label,
+      style: TextStyle(color: context.product.muted, fontSize: 13),
+    );
+    return _largeText(context)
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [text, value],
+          )
+        : Row(
+            children: [
+              Expanded(child: text),
+              value,
+            ],
+          );
+  }
+}
+
 /// Ties the example back to the wallet's own earning: how many of these
-/// trips or nights a year, and how long one takes to earn.
+/// trips or nights a year, and how long one takes to earn. The app does not
+/// know where each card's points can go, so for points it says to check.
 class _Affordability extends StatelessWidget {
   const _Affordability({
     required this.points,
@@ -1566,6 +1590,7 @@ class _Affordability extends StatelessWidget {
     required this.whose,
     this.unit = 'trip',
     this.cashBack = false,
+    this.program = '',
   });
 
   /// Points needed, or for cash back the price in cents.
@@ -1574,6 +1599,9 @@ class _Affordability extends StatelessWidget {
   final String whose;
   final String unit;
   final bool cashBack;
+
+  /// The airline or hotel program the points have to reach.
+  final String program;
 
   @override
   Widget build(BuildContext context) {
@@ -1587,10 +1615,12 @@ class _Affordability extends StatelessWidget {
         ? 'about 1 month'
         : 'about ${months.round()} months';
     final plural = perYear == 1 ? unit : '${unit}s';
-    final earn = cashBack ? 'enough cash back' : 'enough';
+    final what = cashBack
+        ? 'this much cash back takes'
+        : 'this many points take';
     final text = perYear >= 1
-        ? 'With $whose, you earn $earn for this $unit in $timing — about $perYear $plural a year.'
-        : 'With $whose, this $unit takes $timing of earning${cashBack ? ' cash back' : ''}.';
+        ? 'With $whose, $what $timing to earn, or about $perYear $plural a year.'
+        : 'With $whose, $what $timing to earn.';
     return Container(
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.all(12),
@@ -1604,10 +1634,27 @@ class _Affordability extends StatelessWidget {
           Icon(Icons.calendar_month_outlined, color: product.action, size: 20),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              text,
-              key: const ValueKey('explore-affordability'),
-              style: const TextStyle(fontWeight: FontWeight.w600),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  text,
+                  key: const ValueKey('explore-affordability'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                if (!cashBack && program.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'First check that your points transfer to $program, and at what rate. Not every card’s points do.',
+                    key: const ValueKey('explore-transfer-note'),
+                    style: TextStyle(
+                      color: product.muted,
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],

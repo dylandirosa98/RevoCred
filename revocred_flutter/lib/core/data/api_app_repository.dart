@@ -396,7 +396,14 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
   Future<AppData> loadAppData() async {
     final responses = await Future.wait([
       _request('GET', '/v1/bootstrap'),
-      _request('GET', '/v1/chat/messages?limit=100'),
+      // The plan and wallet still open when only the conversation is down.
+      _request('GET', '/v1/chat/messages?limit=100').onError((
+        ApiRequestException error,
+        _,
+      ) {
+        if (error.status < 500) throw error;
+        return const <String, dynamic>{};
+      }),
     ]);
     final json = responses[0];
     final payload = json['data'] is Map ? json['data'] as Map : json;
@@ -455,8 +462,8 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
         'best_use': card.bestUse,
         'benefits': [
           card.termsUnknown
-              ? 'Terms not supplied; excluded from scoring'
-              : 'User-supplied terms',
+              ? 'No earn rates entered, so it is left out of your score.'
+              : 'Uses the earn rates you entered.',
         ],
         'terms_unknown': card.termsUnknown,
       },

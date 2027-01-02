@@ -36,9 +36,7 @@ String strategyTimingCaption(StrategyRoadmapSlot slot) => switch (slot.status) {
         ? 'Check eligibility first'
         : slot.timing,
   StrategySlotStatus.later =>
-    slot.timing == 'Timing not available'
-        ? 'Timing not yet known'
-        : slot.timing,
+    slot.timing == 'Timing not available' ? 'Date not set' : slot.timing,
   StrategySlotStatus.unavailable => 'No application recommended',
 };
 
@@ -163,6 +161,28 @@ class StrategyRoadmapSlot {
       status == StrategySlotStatus.substituted;
 }
 
+/// The plan's cards, then the member's own cards that are outside the plan.
+List<StrategyRoadmapSlot> strategyUsageSlots(AppData data) {
+  final slots = strategyRoadmapSlots(data);
+  final shown = {
+    for (final slot in slots)
+      if (strategySlotCard(data, slot) case final card?) card.id,
+  };
+  return [
+    ...slots,
+    for (final card in data.wallet)
+      if (!shown.contains(card.id))
+        StrategyRoadmapSlot(
+          cardId: card.id,
+          targetName: card.name,
+          displayName: card.name,
+          use: card.bestUse,
+          note: card.bestUse,
+          status: StrategySlotStatus.completed,
+        ),
+  ];
+}
+
 /// Resolves the selected strategy into wallet-aware roles. Substitutes only
 /// appear when the server/playbook has matched one of the member's owned cards;
 /// this helper never advertises an unowned alternative.
@@ -228,7 +248,7 @@ List<StrategyRoadmapSlot> strategyRoadmapSlots(AppData data) {
         note: step.note.isEmpty ? step.use : step.note,
         timing: status == 'have'
             ? step.completedRecommendation
-                  ? 'Completed recommendation'
+                  ? 'Done'
                   : 'Already covered'
             : status == 'unavailable'
             ? 'Do not apply now'
