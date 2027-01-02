@@ -41,11 +41,17 @@ def main():
                     '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4')
                 print(name, sim('install', udid, str(APP)).stderr, flush=True)
                 for flow in FLOWS:
-                    with (place / f'{flow}.log').open('w') as output:
-                        done = subprocess.run(
-                            ['maestro', '--device', udid, 'test', '--no-ansi',
-                             '--debug-output', str(place / f'{flow}-debug'), str(HERE / f'{flow}.yaml')],
-                            cwd=place, stdout=output, stderr=subprocess.STDOUT, timeout=1200)
+                    # The first start on a cold simulator can miss a tap.
+                    for attempt in (1, 2):
+                        with (place / f'{flow}.log').open('w') as output:
+                            done = subprocess.run(
+                                ['maestro', '--device', udid, 'test', '--no-ansi',
+                                 '--debug-output', str(place / f'{flow}-debug-{attempt}'),
+                                 str(HERE / f'{flow}.yaml')],
+                                cwd=place, stdout=output, stderr=subprocess.STDOUT, timeout=1200)
+                        if not done.returncode:
+                            break
+                        sim('io', udid, 'screenshot', str(place / f'{flow}-stopped-{attempt}.png'))
                     print((place / f'{flow}.log').read_text()[-2500:], flush=True)
                     if done.returncode:
                         failed.append(f'{name}: {flow}')

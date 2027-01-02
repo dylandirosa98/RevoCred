@@ -60,4 +60,6 @@ jobs:
         with:
           name: ios-tour
           retention-days: 14
+          # Maestro keeps its screenshots under .maestro.
+          include-hidden-files: true
           path: ios-tour-out/

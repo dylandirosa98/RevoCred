@@ -11,19 +11,43 @@ appId: com.revocred.mobile
 - tapOn: '.*First name.*'
 - inputText: 'Jordan'
 - takeScreenshot: shots/02-name-keyboard
-- tapOn: '.*Established and expanding rewards.*'
 - hideKeyboard:
     optional: true
+- scrollUntilVisible:
+    element: '.*Established and expanding rewards.*'
+- tapOn: '.*Established and expanding rewards.*'
 - tapOn: 'Next'
+- extendedWaitUntil:
+    visible: '.*Which cards do you already have.*'
+    timeout: 20000
+- scrollUntilVisible:
+    element: '.*I do not have any credit cards.*'
 - tapOn: '.*I do not have any credit cards.*'
+- waitForAnimationToEnd
 - takeScreenshot: shots/03-cards-step
 - tapOn: 'Next'
+- extendedWaitUntil:
+    visible: '.*Where are you in your credit journey.*'
+    timeout: 20000
+- scrollUntilVisible:
+    element: '.*Excellent credit.*'
 - tapOn: '.*Excellent credit.*'
+- waitForAnimationToEnd
+- takeScreenshot: shots/03b-credit
 - tapOn: 'Next'
-- assertVisible: '.*Estimate your monthly spending.*'
+- extendedWaitUntil:
+    visible: '.*Estimate your monthly spending.*'
+    timeout: 20000
+- waitForAnimationToEnd
 - takeScreenshot: shots/04-spending
 - tapOn: 'Next'
+- extendedWaitUntil:
+    visible: '.*What is your primary rewards goal.*'
+    timeout: 20000
 - tapOn: '.*Travel rewards.*'
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: 'Hotels'
 - tapOn: 'Hotels'
 - takeScreenshot: shots/05-goal
 - tapOn: '.*Build my strategy.*'

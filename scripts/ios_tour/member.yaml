@@ -7,6 +7,9 @@ appId: com.revocred.mobile
     visible: '.*I already have an account.*'
     timeout: 90000
 - tapOn: '.*I already have an account.*'
+- extendedWaitUntil:
+    visible: 'Email.*'
+    timeout: 30000
 - tapOn: 'Email.*'
 - inputText: 'jordan@example.com'
 - tapOn: 'Password.*'
@@ -54,3 +57,11 @@ appId: com.revocred.mobile
 - tapOn: '.*Card reminders.*'
 - waitForAnimationToEnd
 - takeScreenshot: shots/21-reminders
+- tapOn: 'Close reminders.*'
+- waitForAnimationToEnd
+- tapOn: '.*Ask REVO.*Tab 4 of 5.*'
+- waitForAnimationToEnd
+- tapOn: '.*Ask about.*'
+- inputText: 'Which card should I use for groceries?'
+- waitForAnimationToEnd
+- takeScreenshot: shots/22-revo-keyboard
