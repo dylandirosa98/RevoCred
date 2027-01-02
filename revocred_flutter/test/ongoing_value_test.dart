@@ -5,6 +5,7 @@ import 'package:revocred_flutter/core/data/reviewed_benefits.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:revocred_flutter/core/models/app_models.dart';
 import 'package:revocred_flutter/core/logic/ongoing_value.dart';
+import 'package:revocred_flutter/core/theme/app_theme.dart';
 
 import 'package:revocred_flutter/features/home/presentation/ongoing_value_breakdown.dart';
 
@@ -69,18 +70,6 @@ void main() {
         ).totalCents,
         0,
       );
-      final missing = CreditCard.fromApiJson({
-        ...json,
-        'community_data': null,
-      }, isActive: true);
-      expect(
-        estimateOngoingValue(
-          [missing],
-          {'everyday': 1000, 'travel': 200},
-          'both',
-        ).totalCents,
-        -10700,
-      );
     },
   );
   test(
@@ -102,6 +91,14 @@ void main() {
       expect(value.rewardsCents, 28800);
     },
   );
+  test('says in words how each yearly credit was counted', () {
+    String counted(String status) =>
+        benefitCountedAs({'status': status, 'face_cents': 12000});
+    expect(counted('conditional_on_renewal'), contains('after you renew'));
+    expect(counted('no_relevant_budget'), contains('no spending'));
+    expect(counted('incompatible_profile'), contains('do not travel'));
+    expect(counted('source_missing_or_changed'), r'$120 a year. Not counted.');
+  });
   testWidgets(
     'expands ongoing value with assumptions and evidence at mobile width',
     (tester) async {
@@ -121,6 +118,8 @@ void main() {
             'title': 'Travel credit',
             'card_name': 'Venture X',
             'estimated_cents': 21000,
+            'face_cents': 30000,
+            'kind': 'credit',
             'frequency': 'annual',
             'conditions': 'Capital One Travel eligible bookings required.',
             'source_url': 'https://www.capitalone.com/credit-cards/venture-x/',
@@ -128,10 +127,17 @@ void main() {
             'evidence_version': 'reviewed-v1',
             'status': 'conditional_70_percent',
           },
+          {
+            'title': 'No yearly credits counted',
+            'card_name': 'Double Cash',
+            'kind': 'excluded',
+            'status': 'missing_data',
+          },
         ],
       });
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.decisionFlow,
           home: Scaffold(
             body: SingleChildScrollView(
               child: OngoingValueBreakdown(value: value),
@@ -142,7 +148,9 @@ void main() {
       await tester.tap(find.text('How this is estimated'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Spending rewards'), findsOneWidget);
-      expect(find.textContaining('Credits at 70%'), findsOneWidget);
+      expect(find.text('Yearly credits'), findsOneWidget);
+      expect(find.text(r'−$395'), findsOneWidget);
+      expect(find.text(r'$300 a year. Counted at up to 70%.'), findsOneWidget);
       expect(find.textContaining('Anniversary rewards'), findsOneWidget);
       expect(find.textContaining('Annual fees'), findsOneWidget);
       expect(find.textContaining('Welcome bonuses excluded'), findsOneWidget);
@@ -150,7 +158,12 @@ void main() {
         find.textContaining('Capital One Travel eligible'),
         findsOneWidget,
       );
-      expect(find.textContaining('2026-10-26'), findsOneWidget);
+      expect(find.text('Source, checked Oct 26, 2026'), findsOneWidget);
+      // Model names, raw statuses and cards with nothing to count stay out.
+      for (final internal in ['reviewed-v1', 'ongoing-v1', '70 percent']) {
+        expect(find.textContaining(internal), findsNothing);
+      }
+      expect(find.textContaining('Double Cash'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

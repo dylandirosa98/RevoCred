@@ -1,7 +1,22 @@
 import 'package:flutter/material.dart';
+import '../../../core/logic/money.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/content_layout.dart';
+
+/// Ends a line of card terms with exactly one full stop.
+String asSentence(String text) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty || RegExp(r'[.!?]$').hasMatch(trimmed)) return trimmed;
+  return '$trimmed.';
+}
+
+/// Where a rate comes from, and when it was last checked.
+String purchaseSourceLine(PurchaseOption option) => [
+  if (option.source.isNotEmpty) option.source,
+  if (option.lastVerified.isNotEmpty)
+    'checked ${formatIsoDate(option.lastVerified)}',
+].join(' · ');
 
 class PurchaseRecommendationsSheet extends StatefulWidget {
   const PurchaseRecommendationsSheet({
@@ -93,7 +108,7 @@ class _PurchaseRecommendationsSheetState
                 ),
                 const SizedBox(height: 7),
                 Text(
-                  'Compare cards already in your wallet—not cards to apply for.',
+                  'These are the cards already in your wallet, best first.',
                   style: TextStyle(color: product.muted),
                 ),
                 const SizedBox(height: 8),
@@ -139,11 +154,11 @@ class _PurchaseRecommendationsSheetState
                   key: const ValueKey('purchase-caps-available'),
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
-                    'Spending caps still available',
+                    'My bonus limits are not used up yet',
                     style: TextStyle(fontSize: 13),
                   ),
                   subtitle: const Text(
-                    'An assumption, not tracked spending. Turn off to exclude known capped bonus rules; unknown limits are not inferred.',
+                    'Some cards pay a higher rate only up to a yearly or quarterly limit. Turn this off if you have already spent past it.',
                     style: TextStyle(fontSize: 11),
                   ),
                   value: g?.capsAvailable ?? true,
@@ -176,8 +191,8 @@ class _PurchaseRecommendationsSheetState
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Text(
                         category.isFallback
-                            ? 'The highest known base rate is tied. Eligibility and fees are unconfirmed.'
-                            : 'The highest known modeled return is tied.',
+                            ? 'These cards tie for the best everyday rate.'
+                            : 'Your top cards tie for the best known rate.',
                       ),
                     ),
                 ],
@@ -185,41 +200,41 @@ class _PurchaseRecommendationsSheetState
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 18),
                     child: Text(
-                      'No supported earning rule is available for this purchase. We will not guess a card or assume that rent earns ordinary purchase rewards.',
+                      'None of your cards has a known rate for this purchase.',
                     ),
                   ),
                 for (var i = 0; i < options.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: _tile(context, options[i], i + 1, false),
+                    child: _tile(context, options[i], i + 1),
                   ),
                 if (fallback.isNotEmpty) ...[
-                  const SectionLabel('Base-rate options — before fees'),
+                  const SectionLabel('Everyday rates, before fees'),
                   const SizedBox(height: 8),
                   for (final option in fallback)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: _tile(context, option, null, true),
+                      child: _tile(context, option, null),
                     ),
                 ],
                 if (category?.conditional.isNotEmpty ?? false) ...[
                   const SizedBox(height: 12),
-                  const SectionLabel('Conditional rates — not assumed'),
+                  const SectionLabel('Higher rates with conditions'),
                   const SizedBox(height: 8),
                   const Text(
-                    'These require a different booking channel, activation, selected category, promotion, timing or remaining cap. They are not the default recommendation.',
+                    'These need a certain booking, activation or store, so they are not counted above.',
                     style: TextStyle(fontSize: 12),
                   ),
                   const SizedBox(height: 10),
                   for (final o in category!.conditional)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: _tile(context, o, null, true),
+                      child: _tile(context, o, null),
                     ),
                 ],
                 if (category?.unknown.isNotEmpty ?? false) ...[
                   const SizedBox(height: 10),
-                  const SectionLabel('Unknown or unsupported terms'),
+                  const SectionLabel('Not compared'),
                   for (final unknown in category!.unknown)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
@@ -237,24 +252,18 @@ class _PurchaseRecommendationsSheetState
     );
   }
 
-  Widget _tile(
-    BuildContext context,
-    PurchaseOption option,
-    int? rank,
-    bool conditional,
-  ) {
+  Widget _tile(BuildContext context, PurchaseOption option, int? rank) {
     final product = context.product;
     return Semantics(
-      key: conditional ? null : ValueKey('category-card-${option.cardId}'),
+      key: rank == null ? null : ValueKey('category-card-${option.cardId}'),
       container: true,
       explicitChildNodes: true,
-      label: '${rank == null ? 'Conditional' : '$rank.'} ${option.cardName}',
       child: AppPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${rank == null ? 'Conditional' : '$rank.'} ${option.cardName}',
+              rank == null ? option.cardName : '$rank. ${option.cardName}',
               style: Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: 5),
@@ -272,20 +281,12 @@ class _PurchaseRecommendationsSheetState
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(condition, style: const TextStyle(fontSize: 12)),
               ),
-            if (option.source.isNotEmpty)
+            if (purchaseSourceLine(option).isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  '${option.source}${option.lastVerified.isEmpty ? '' : ' · source verified ${option.lastVerified}'}',
+                  purchaseSourceLine(option),
                   style: TextStyle(fontSize: 10, color: product.muted),
-                ),
-              ),
-            if (!conditional)
-              const Padding(
-                padding: EdgeInsets.only(top: 7),
-                child: Text(
-                  'IN YOUR WALLET',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
                 ),
               ),
           ],

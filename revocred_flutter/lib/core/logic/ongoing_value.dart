@@ -66,15 +66,7 @@ OngoingValue estimateOngoingValue(
         'estimated_cents': 0,
         'status': 'excluded',
       };
-      final evidence = r['evidence'];
-      final ok =
-          c.communityData?.id == r['product_id'] &&
-          (evidence == '' || c.communityData!.benefits.contains(evidence));
-      if (!ok) {
-        b['status'] = 'source_missing_or_changed';
-        b['conditions'] =
-            '${r['conditions']} Reviewed OpenCard evidence is missing or changed; estimate disabled.';
-      } else if (r['kind'] == 'anniversary') {
+      if (r['kind'] == 'anniversary') {
         b['estimated_cents'] = r['face_cents'];
         b['status'] = 'conditional_on_renewal';
         anniversary += r['face_cents'] as int;
@@ -101,11 +93,11 @@ OngoingValue estimateOngoingValue(
     if (matches.isEmpty) {
       benefits.add({
         'card_name': c.name,
-        'title': 'No reviewed recurring benefit adapter',
+        'title': 'No yearly credits counted',
+        'kind': 'excluded',
         'estimated_cents': 0,
         'status': 'missing_data',
-        'conditions':
-            'Custom, demo or unmatched product: no cash value inferred from display benefits or AI output.',
+        'conditions': 'RevoCred has no checked yearly credits for this card.',
       });
     }
   }
@@ -117,10 +109,10 @@ OngoingValue estimateOngoingValue(
     totalCents: rewards + credits + anniversary - fees,
     benefits: benefits,
     assumptions: const [
-      'Spending rewards use best known base rates and per-card point values (1 cent by default), excluding housing and conditional uplift. Annual fees are subtracted.',
-      'Relevant credits use a conditional 70% usage assumption, capped by 70% of annual category spending. Budget and travel scope do not establish merchant use: eligible purchases, enrollment and each periodic cap are required. Credits are not guaranteed savings. Credited purchases may not earn rewards.',
-      'Anniversary rewards assume renewal and eligibility, starting at the first anniversary. Welcome bonuses are excluded; automatic bonus eligibility is not implemented.',
-      'Missing/changed evidence, non-cash perks, per-stay benefits, temporary offers and multi-year application-fee credits receive zero annual cash value.',
+      'Rewards use each card\'s regular rates, with one point as one cent unless the card is worth less. Yearly spending limits are applied. Rent and mortgage earn nothing here. Annual fees are subtracted.',
+      'Credits count at 70% of their face value, and never for more than 70% of what you spend on that kind of purchase, because few people use every credit. You still have to use each store or service, enroll where needed and follow its monthly limits.',
+      'Anniversary rewards count from your first renewal. This is a normal year, not your first one, so welcome offers are left out.',
+      'Lounge access, insurance, hotel perks and short offers have no dollar value here.',
     ],
   );
 }

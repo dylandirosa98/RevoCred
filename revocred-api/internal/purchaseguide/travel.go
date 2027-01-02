@@ -1,7 +1,7 @@
 package purchaseguide
 
 func travel(modes ...string) rule {
-	return rule{Categories: []string{"travel"}, Modes: modes, Note: "Only for the stated booking channel and eligible purchase type. Purchases offset by issuer credits may not earn points."}
+	return rule{Categories: []string{"travel"}, Modes: modes, Note: "Only for this kind of booking. Purchases paid back by a credit may earn no points."}
 }
 
 var travelReviewed = map[string]map[string]rule{
@@ -21,7 +21,7 @@ var travelReviewed = map[string]map[string]rule{
 		// Scope: https://www.chase.com/personal/credit-cards/rewards-category-faq
 		// Issuer travel includes trains, buses, taxis, ferries, tolls and parking.
 		// Portal-only and Reserve direct-flight/hotel rules do not share this scope.
-		"Other travel": {Categories: []string{"travel", "transit"}, Note: "Eligible travel includes passenger trains, buses, taxis, limousines, ferries, toll bridges/highways and parking lots/garages. Merchant coding applies; Chase Travel has its own separate earning rule. Scope: https://www.chase.com/personal/credit-cards/rewards-category-faq"},
+		"Other travel": {Categories: []string{"travel", "transit"}, Note: "Trains, buses, taxis, ferries, tolls and parking count too."},
 	},
 	"us-chase-sapphire-reserve": {
 		"Purchases through Chase Travel, including The Edit": travel("chase-portal"),
@@ -47,7 +47,7 @@ var travelReviewed = map[string]map[string]rule{
 }
 
 var TravelModes = map[string]string{
-	"general":                      "General travel (not a specific booking channel)",
+	"general":                      "Any travel",
 	"flights-direct":               "Flights booked directly with an airline",
 	"hotels-direct":                "Hotels booked directly",
 	"chase-portal":                 "Purchases through Chase Travel",

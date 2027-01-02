@@ -12,20 +12,17 @@ No API key, signup, cardholder data, or paid provider is involved.
   re-sourced to the base issuer page in migration `000025`, and bound to
   `us-capital-one-quicksilver`. No fuzzy matching, new
   recommendation candidates, custom-card conversion, or reference-index rewrite.
-- The API adds optional `community_data` to catalog/wallet card JSON. It retains
-  full structured earning rules (currency, unit, merchant/portal descriptions,
+- The store attaches an internal `CommunityData` record to catalog and wallet
+  cards for the yearly-value model. Since 2027-01-02 it is **not** in the API's
+  JSON, on card pages or in REVO's context: every catalog card now has its own
+  issuer-checked lines (migration 41), and the two sources disagreed in places.
+  The record retains full structured earning rules (currency, unit, merchant/portal descriptions,
   caps), flattened display rules, benefit descriptions/conditions, separate
   welcome-offer and travel-perk evidence, original sources, source verification
   date, fetch date, and snapshot SHA-256.
-- Wallet and strategy card details use readable rewards, benefits and travel
-  sections, with issuer links and a verification/age notice. Display-only
-  formatting turns structured caps into spending limits and groups credit
-  amounts/cadences, rather than printing JSON or internal field names. Cards
-  do not show provider branding or duplicate modeled/source rewards blocks.
-  Newer issuer benefits are not overwritten by older community descriptions;
-  raw source/evidence and modeled calculation inputs remain unchanged.
-  REVO receives source-labelled
-  community facts as reference material, not permission to select cards.
+- Card pages show only the catalog's own lines: credits, rewards, benefits,
+  notes and a link to the issuer's page. Cards outside the catalog show what the
+  member entered.
 - These descriptions are **not independently verified, complete issuer terms**.
   Missing benefit data means unknown, not no benefit. Some upstream records have
   no benefits; old records trigger a display warning after 90 days.
@@ -250,17 +247,5 @@ license if changing provider or importing a different artifact.
   retains its nominal earning rate, typed terms win, wallet metrics rise, and search
   `community_terms` and the guest preview work with recommendations unchanged.
 - `make check`: formatter/analyzer, complete Flutter and Go suites, SQL vet.
-- `test/community_card_data_test.dart`: model isolation, copy preservation, and
-  mobile-width readable card details with currency, earning rules, benefits,
-  dates and issuer links; attribution appears separately in Legal.
-- `test/card_detail_text_test.dart`: spending-cap and travel-field formatting,
-  preservation of missing/zero/conditional terms, no raw code across all fifteen
-  catalog products, and unchanged source evidence.
-- `uv run --no-project --with playwright python scripts/opencard_smoke.py`:
-  real shared-browser test at 390×844 with a disposable local QA account,
-  Discover/Gold spending limits, Reserve credits and travel conditions, clean
-  Cards presentation, dates and issuer links, separate Legal attribution, unchanged
-  financial inputs/evidence and no runtime errors. Deletes its own account and
-  verifies deletion. Uses installed native
-  Playwright Chromium when available; `CHROMIUM_PATH` can override it. Snap
-  Chromium cannot access Hermes scratch profiles under confinement.
+- `test/catalog_card_details_test.dart`: how each of the 19 published cards reads,
+  closed and open, at 320 points wide.

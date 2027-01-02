@@ -131,7 +131,7 @@ func TestPostgresIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(export["recommendation_runs"]), "conservative-2026") {
+	if !strings.Contains(string(export["recommendation_runs"]), "conservative-2027-01-02-v1") {
 		t.Fatal("export missing exact catalog snapshot")
 	}
 	other, err := repo.ExportAccount(ctx, b)

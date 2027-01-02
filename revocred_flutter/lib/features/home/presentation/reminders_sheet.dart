@@ -437,6 +437,9 @@ class _ReminderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final product = context.product;
     final accent = _accentColor(product, item);
+    final buttonText = Theme.of(
+      context,
+    ).textTheme.labelLarge?.copyWith(fontSize: 12);
     final subtitleParts = <String>[
       if (item.cardName.isNotEmpty) item.cardName,
       if (item.periodLabel.isNotEmpty) item.periodLabel,
@@ -541,12 +544,9 @@ class _ReminderCard extends StatelessWidget {
                 key: ValueKey('reminder-primary-${item.key}'),
                 onPressed: busy ? null : onPrimaryAction,
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 36),
+                  minimumSize: const Size(0, 44),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  textStyle: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  textStyle: buttonText,
                 ),
                 child: Text(
                   item.actionLabel.isEmpty ? 'Done' : item.actionLabel,
@@ -557,20 +557,20 @@ class _ReminderCard extends StatelessWidget {
                   key: ValueKey('reminder-snooze-${item.key}'),
                   onPressed: busy ? null : onSnooze,
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 36),
+                    minimumSize: const Size(0, 44),
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    textStyle: const TextStyle(fontSize: 12),
+                    textStyle: buttonText,
                   ),
-                  child: const Text('Snooze 7d'),
+                  child: const Text('Snooze 7 days'),
                 ),
               TextButton(
                 key: ValueKey('reminder-dismiss-${item.key}'),
                 onPressed: busy ? null : onDismiss,
                 style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 36),
+                  minimumSize: const Size(0, 44),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   foregroundColor: product.muted,
-                  textStyle: const TextStyle(fontSize: 12),
+                  textStyle: buttonText,
                 ),
                 child: const Text('Dismiss'),
               ),
@@ -580,9 +580,9 @@ class _ReminderCard extends StatelessWidget {
                 TextButton(
                   onPressed: busy ? null : onOpenRoute,
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 36),
+                    minimumSize: const Size(0, 44),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    textStyle: const TextStyle(fontSize: 12),
+                    textStyle: buttonText,
                   ),
                   child: const Text('Open card'),
                 ),

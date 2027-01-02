@@ -136,14 +136,6 @@ func snapshotHaystack(facts snapshot, cardName string) string {
 			}
 		}
 		writeList("benefits")
-		if community, ok := entry["community_product_data"].(map[string]any); ok {
-			if rules, ok := community["earning_rules"].([]string); ok {
-				write(rules...)
-			}
-			if benefits, ok := community["benefits"].([]string); ok {
-				write(benefits...)
-			}
-		}
 	}
 	for _, entry := range facts.Catalog {
 		name, _ := entry["name"].(string)

@@ -19,7 +19,7 @@ void main() {
       final hotel = card('hotel', 5, 3, value: .5).copyWith(isActive: true);
       final gold = card('gold', 4, 1);
       expect(hotel.pointValueCents, .5);
-      expect(hotel.pointMultipliers, contains('5.0x dining'));
+      expect(hotel.pointMultipliers, contains('5x dining'));
       expect(hotel.modeledRates['dining'], 5);
       expect(gold.pointValueCents, 1);
       expect(card('zero', 4, 1, value: 0).pointValueCents, 1);

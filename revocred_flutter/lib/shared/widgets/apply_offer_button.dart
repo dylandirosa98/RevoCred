@@ -31,6 +31,12 @@ class _ApplyOfferButtonState extends ConsumerState<ApplyOfferButton> {
       )),
     );
     if (link == null || !link.isCurrent) return const SizedBox.shrink();
+    // The plan may say to wait before this card. Then the wait comes first
+    // and the button steps back, so nobody applies too early.
+    final wait = link.isRecommended && data != null
+        ? strategyNextWait(data)
+        : null;
+    final label = Text('Apply for ${link.cardName}');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
@@ -46,18 +52,26 @@ class _ApplyOfferButtonState extends ConsumerState<ApplyOfferButton> {
               'Exploring another option. Your plan still prioritizes $strategyTarget.',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
+          if (wait != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              '$wait.',
+              key: const ValueKey('apply-offer-wait'),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ],
           const SizedBox(height: 8),
-          if (link.isRecommended)
+          if (link.isRecommended && wait == null)
             FilledButton.icon(
               onPressed: opening ? null : () => _open(link),
               icon: const Icon(Icons.open_in_new),
-              label: Text('Apply for ${link.cardName}'),
-            ),
-          if (!link.isRecommended)
+              label: label,
+            )
+          else
             OutlinedButton.icon(
               onPressed: opening ? null : () => _open(link),
               icon: const Icon(Icons.open_in_new),
-              label: Text('Apply for ${link.cardName}'),
+              label: label,
             ),
           const SizedBox(height: 8),
           Text(link.disclosure, style: const TextStyle(fontSize: 12)),

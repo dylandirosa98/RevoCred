@@ -116,7 +116,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('decision-category-travel')));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
-    expect(find.text('Your best option: base rate'), findsOneWidget);
+    expect(find.text('Your best everyday rate'), findsOneWidget);
     await tester.ensureVisible(
       find.byKey(const ValueKey('decision-comparison-options')),
     );
@@ -133,7 +133,7 @@ void main() {
     );
     await tester.tapAt(const Offset(8, 8));
     await tester.pumpAndSettle();
-    expect(find.text('Your best option: base rate'), findsOneWidget);
+    expect(find.text('Your best everyday rate'), findsOneWidget);
     expect(find.text('Why this card?'), findsOneWidget);
     expect(find.text('Ask REVO'), findsWidgets);
 

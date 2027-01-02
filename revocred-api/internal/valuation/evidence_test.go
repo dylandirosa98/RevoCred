@@ -2,6 +2,7 @@ package valuation
 
 import (
 	"encoding/json"
+	"github.com/revocred/revocred-api/internal/carddata"
 	"github.com/revocred/revocred-api/internal/domain"
 	"os"
 	"testing"
@@ -12,9 +13,19 @@ func TestReviewedCatalogCoverageAndBudgetOverlap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var cards []domain.CatalogCard
-	if err = json.Unmarshal(raw, &cards); err != nil {
+	// Community data is never part of a card's public JSON, so the fixture's
+	// snapshot is read on its own.
+	var snapshots []struct {
+		domain.CatalogCard
+		Community *carddata.Details `json:"community_data"`
+	}
+	if err = json.Unmarshal(raw, &snapshots); err != nil {
 		t.Fatal(err)
+	}
+	cards := []domain.CatalogCard{}
+	for _, s := range snapshots {
+		s.CatalogCard.CommunityData = s.Community
+		cards = append(cards, s.CatalogCard)
 	}
 	if len(cards) != 15 {
 		t.Fatalf("catalog coverage=%d", len(cards))

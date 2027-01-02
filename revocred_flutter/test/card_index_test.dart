@@ -23,6 +23,9 @@ ReferenceCard _reference({bool withTerms = true}) => ReferenceCard.fromJson({
   'source_captured_on': '2026-09-26',
 });
 
+/// What the last sheet returned.
+TermsChoice? _choice;
+
 Widget _sheet(ReferenceCard card) => ProviderScope(
   child: MaterialApp(
     // The sheet reads the product theme extension, so it needs the app theme.
@@ -30,13 +33,8 @@ Widget _sheet(ReferenceCard card) => ProviderScope(
     home: Scaffold(
       body: Builder(
         builder: (context) => TextButton(
-          onPressed: () async {
-            final choice = await showCardTermsSheet(context, card);
-            // ignore: avoid_print
-            print(
-              'CHOICE skipped=${choice?.skipped} fee=${choice?.annualFeeCents} rates=${choice?.rewardRates}',
-            );
-          },
+          onPressed: () async =>
+              _choice = await showCardTermsSheet(context, card),
           child: const Text('open'),
         ),
       ),
@@ -93,8 +91,10 @@ void main() {
     await tester.ensureVisible(saveTerms);
     await tester.tap(saveTerms);
     await tester.pumpAndSettle();
-    // ignore: avoid_print
-    // The printed line above proves the accepted choice carries the edits.
+    expect(_choice?.skipped, isFalse);
+    expect(_choice?.annualFeeCents, 9500);
+    expect(_choice?.rewardRates['other'], 1.5);
+    expect(_choice?.rewardRates['dining'], 3);
   });
 
   testWidgets('the index search endpoint is anonymous and bounded', (

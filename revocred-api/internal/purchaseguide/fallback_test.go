@@ -92,7 +92,34 @@ func TestOrdinaryPurchasesStillUseApplicableRateOrHighestBase(t *testing.T) {
 		t.Fatalf("lost valid category bonus: %+v", dining)
 	}
 	rent := category(t, guides, "rent")
-	if strings.Contains(rent.Assumptions, "Eligible purchases assumed") || !strings.Contains(rent.Assumptions, "before fees") {
+	if !strings.Contains(rent.Assumptions, "can be larger than the rewards") {
 		t.Fatal("rent fallback mislabeled as confirmed eligibility")
+	}
+}
+
+func TestBiltLeadsRentWithoutClaimingARate(t *testing.T) {
+	bilt := domain.WalletCard{Status: "active", Card: &domain.CatalogCard{ID: "bilt", Name: "Bilt Blue", Issuer: "Bilt", RewardsType: "travel", RewardRates: map[string]float64{"other": 1}}}
+	double := domain.WalletCard{Status: "active", Card: &domain.CatalogCard{ID: "double", Name: "Double Cash", Issuer: "Citi", RewardsType: "cash_back", RewardRates: map[string]float64{"other": 2}}}
+	rent := category(t, Build([]domain.WalletCard{double, bilt}, DefaultOptions()), "rent")
+	if len(rent.Options) != 1 || rent.Options[0].CardID != "bilt" || rent.Options[0].Rate != 0 || rent.Options[0].EarnLabel != "No card fee on rent" {
+		t.Fatalf("Bilt does not lead rent: %+v", rent.Options)
+	}
+	if fallback := fallbackOptions(t, rent); len(fallback) != 1 || fallback[0].CardID != "double" {
+		t.Fatalf("other cards were lost: %+v", fallback)
+	}
+}
+
+func TestSpendingLimitsReadAsWords(t *testing.T) {
+	for raw, want := range map[string]string{
+		`{"amount":6000,"currency":"USD","period":"year"}`:             "Up to $6,000 per year.",
+		`{"amount":25000,"currency":"USD","period":"calendar_year"}`:   "Up to $25,000 per calendar year.",
+		`{"amount":1500000,"currency":"USD","period":"calendar_year"}`: "Up to $1,500,000 per calendar year.",
+		`{"amount":null}`: "This rate has a spending limit.",
+		`null`:            "",
+		``:                "",
+	} {
+		if got := capText(json.RawMessage(raw)); got != want {
+			t.Errorf("%s = %q, want %q", raw, got, want)
+		}
 	}
 }

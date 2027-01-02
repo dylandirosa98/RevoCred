@@ -126,19 +126,6 @@ type purchaseCardFact struct {
 
 func dollars(cents int64) float64 { return float64(cents) / 100 }
 
-func communityFacts(card *domain.CatalogCard) map[string]any {
-	if card.CommunityData == nil {
-		return nil
-	}
-	d := card.CommunityData
-	return map[string]any{
-		"source":     "OpenCard DB (community-maintained, not independently verified)",
-		"source_url": d.SourceURL, "issuer_url": d.IssuerURL, "last_verified_by_source": d.LastVerified,
-		"currency": d.CurrencyLabel, "earning_rules": d.RewardRates, "benefits": d.Benefits,
-		"warning": d.Warning, "usage": "Explain conditionally and cite source; never replace modeled rankings or assume credits are guaranteed value.",
-	}
-}
-
 // communityTermsFacts tells REVO where a wallet card's modeled rates came from
 // when the member did not type them, and what was deliberately not counted.
 func communityTermsFacts(t *carddata.Terms) map[string]any {
@@ -199,9 +186,6 @@ func Snapshot(input Context) snapshot {
 			"summary":             card.Summary,
 			"benefits":            boundedBenefits(card.Benefits, &benefitBudget),
 			"transferable_points": card.TransferablePoints,
-		}
-		if card.CommunityData != nil {
-			entry["community_product_data"] = communityFacts(card)
 		}
 		if card.TermsUnknown {
 			entry["terms_known"] = false
@@ -338,15 +322,14 @@ func Snapshot(input Context) snapshot {
 			facts.IssuerSources = append(facts.IssuerSources, issuerSource{Name: card.Name, SourceURL: card.SourceURL})
 		}
 		facts.Catalog = append(facts.Catalog, compact(map[string]any{
-			"name":                   card.Name,
-			"issuer":                 card.Issuer,
-			"annual_fee_usd":         dollars(int64(card.AnnualFeeCents)),
-			"reward_rates":           card.RewardRates,
-			"best_use":               card.BestUse,
-			"summary":                card.Summary,
-			"benefits":               card.Benefits,
-			"transferable_points":    card.TransferablePoints,
-			"community_product_data": communityFacts(&card),
+			"name":                card.Name,
+			"issuer":              card.Issuer,
+			"annual_fee_usd":      dollars(int64(card.AnnualFeeCents)),
+			"reward_rates":        card.RewardRates,
+			"best_use":            card.BestUse,
+			"summary":             card.Summary,
+			"benefits":            card.Benefits,
+			"transferable_points": card.TransferablePoints,
 		}))
 	}
 

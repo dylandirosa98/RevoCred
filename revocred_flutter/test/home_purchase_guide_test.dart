@@ -83,7 +83,7 @@ void main() {
         find.byKey(const ValueKey('decision-card-double')),
         findsOneWidget,
       );
-      expect(find.text('Base-rate option for Rent'), findsOneWidget);
+      expect(find.text('Best everyday rate for Rent'), findsOneWidget);
       expect(find.text('2% cash back before fees · Rent'), findsOneWidget);
       expect(
         find.text('Rent must qualify as a purchase. Check payment fees first.'),
@@ -97,10 +97,10 @@ void main() {
               ),
             )
             .maxLines,
-        3,
+        4,
         reason: 'Do not inherit a single-line ellipsis for the rent warning.',
       );
-      expect(find.textContaining('No supported earning rule'), findsNothing);
+      expect(find.textContaining('has a known rate'), findsNothing);
       expect(find.textContaining('Cash advances'), findsNothing);
       expect(find.textContaining('Removed card'), findsNothing);
       final why = find.text('Why this card?');
@@ -111,10 +111,16 @@ void main() {
       await tester.tapAt(const Offset(8, 8));
       await tester.pumpAndSettle();
       await _openComparison(tester);
-      expect(find.text('BASE-RATE OPTIONS — BEFORE FEES'), findsOneWidget);
-      expect(find.text('Conditional Double Cash'), findsOneWidget);
+      expect(find.text('EVERYDAY RATES, BEFORE FEES'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('category-recommendations-list')),
+          matching: find.text('Double Cash'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('1. Double Cash'), findsNothing);
-      expect(find.textContaining('No supported earning rule'), findsNothing);
+      expect(find.textContaining('has a known rate'), findsNothing);
       expect(find.textContaining('Removed card'), findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -142,10 +148,10 @@ void main() {
     // shopping and general travel only earn a base rate there.
     for (final (id, result) in [
       ('groceries', 'Best in your wallet for Groceries'),
-      ('gas', 'Your best option: base rate'),
-      ('online-shopping', 'Your best option: base rate'),
+      ('gas', 'Your best everyday rate'),
+      ('online-shopping', 'Your best everyday rate'),
       ('dining', 'Best in your wallet for Dining'),
-      ('travel', 'Your best option: base rate'),
+      ('travel', 'Your best everyday rate'),
     ]) {
       await tester.tap(find.byKey(ValueKey('decision-category-$id')));
       await tester.pumpAndSettle();
@@ -359,8 +365,8 @@ void _topCardsTests() {
       find.byKey(const ValueKey('decision-card-venture-x')),
       findsOneWidget,
     );
-    expect(find.text('Your best option: base rate'), findsOneWidget);
-    expect(find.text('2x demo rate base rate · Travel'), findsOneWidget);
+    expect(find.text('Your best everyday rate'), findsOneWidget);
+    expect(find.text('2x demo rate, everyday rate · Travel'), findsOneWidget);
     await tester.tap(
       find.byKey(const ValueKey('decision-travel-mode-flights-direct')),
     );

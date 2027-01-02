@@ -55,9 +55,9 @@ func Build(wallet []domain.WalletCard, settings Settings) []Category {
 	categories := homeCategories
 	result := make([]Category, 0, len(categories))
 	for _, cat := range categories {
-		g := Category{ID: cat[0], Label: cat[1], Options: []Option{}, FallbackOptions: []Option{}, Conditional: []Option{}, Unknown: []string{}, Assumptions: "Owned active cards only. Points and miles are compared using per-card point values (1 cent by default); cash-back rates use their face value. Eligible purchases assumed; issuer terms and merchant coding apply. No welcome bonuses, statement credits, annual fees or transfer-partner uplift included."}
+		g := Category{ID: cat[0], Label: cat[1], Options: []Option{}, FallbackOptions: []Option{}, Conditional: []Option{}, Unknown: []string{}, Assumptions: "Compares the cards in your wallet by what each dollar earns. One point counts as one cent unless the card is worth less. Credits, welcome offers and annual fees are not part of this."}
 		if cat[0] == "rent" {
-			g.Assumptions = strings.Replace(g.Assumptions, "Eligible purchases assumed; issuer terms and merchant coding apply.", "Rent acceptance, reward eligibility and processing fees are unconfirmed. Base-rate alternatives are conditional and shown before fees.", 1)
+			g.Assumptions += " Not every landlord takes cards, and the fee for paying rent by card can be larger than the rewards."
 		}
 		seen := map[string]bool{}
 		for _, item := range wallet {
@@ -67,16 +67,21 @@ func Build(wallet []domain.WalletCard, settings Settings) []Category {
 			}
 			seen[card.ID] = true
 			if card.TermsUnknown {
-				g.addUnknown(*card, "terms not supplied")
+				g.addUnknown(*card, "no terms entered")
 				continue
 			}
 			rate, ok := card.RewardRates["other"]
 			explicitOnly := false
 			unit := "x"
 			currency := "points per dollar"
-			source := "Stored card terms"
+			source := "Issuer terms"
 			url := card.SourceURL
 			date := ""
+			if card.DatasetVersion == "user-supplied" {
+				source = "Terms you entered"
+			} else if card.SourcePublishedAt != nil {
+				date = card.SourcePublishedAt.UTC().Format("2006-01-02")
+			}
 			if card.RewardsType == "cash_back" {
 				unit = "%"
 				currency = "cash back"
@@ -84,7 +89,7 @@ func Build(wallet []domain.WalletCard, settings Settings) []Category {
 			if t := card.CommunityTerms; card.TermsSource == domain.TermsSourceCommunity && t != nil {
 				// Wallet-only terms mapped from OpenCard because the member
 				// skipped typing them; label them as community data.
-				source = t.SourceName + " (community, not issuer-verified), captured " + t.CapturedAt.UTC().Format("2006-01-02")
+				source = "Public card data from " + t.SourceName + ", not checked with the issuer"
 				url = t.IssuerURL
 				date = t.LastVerified
 				if t.RewardsType != "cash_back" && t.CurrencyLabel != "" {
@@ -95,16 +100,14 @@ func Build(wallet []domain.WalletCard, settings Settings) []Category {
 				d := card.CommunityData
 				for _, r := range d.Rewards.Categories {
 					if _, reviewed := scopeFor(d.ID, r.Label); !reviewed {
-						g.addUnknown(*card, "source contains unreviewed earning rules; comparison may be incomplete")
+						g.addUnknown(*card, "some of its rates are not compared here")
 						break
 					}
 				}
 				if base := d.Rewards.BaseRate.PointsPerDollar; base != nil && validRate(*base) {
 					rate = *base
 					ok = true
-					source = "OpenCard DB (community snapshot)"
 					url = d.IssuerURL
-					date = d.LastVerified
 					if d.Rewards.RateType == "cashback_percent" {
 						unit = "%"
 						currency = "cash back"
@@ -121,13 +124,23 @@ func Build(wallet []domain.WalletCard, settings Settings) []Category {
 				}
 			}
 			if !ok || !validRate(rate) {
-				g.addUnknown(*card, "base earning rate unknown")
+				g.addUnknown(*card, "no everyday rate on file")
 				continue
 			}
-			option := Option{CardID: card.ID, CardName: card.Name, Rate: rate, EarnLabel: fmt.Sprintf("%g%s %s", rate, unit, currency), Reason: "Base earning rate for a purchase without a matching category bonus.", Conditions: []string{}, Source: source, SourceURL: url, LastVerified: date, BaseRate: !explicitOnly}
+			option := Option{CardID: card.ID, CardName: card.Name, Rate: rate, EarnLabel: fmt.Sprintf("%g%s %s", rate, unit, currency), Reason: "Its rate for purchases with no bonus", Conditions: []string{}, Source: source, SourceURL: url, LastVerified: date, BaseRate: !explicitOnly}
 			option, conditional, applicable := applyRules(*card, cat[0], settings, option)
+			if cat[0] == "rent" && !applicable && strings.EqualFold(card.Issuer, "Bilt") {
+				// Bilt is the one issuer whose cards pay rent with no card fee. What
+				// it earns varies by member, so no rate is claimed.
+				option.Rate, option.BaseRate = 0, false
+				option.EarnLabel = "No card fee on rent"
+				option.Reason = "Pay your rent through Bilt"
+				option.Conditions = []string{"Points on rent depend on your spending and the option you choose with Bilt."}
+				g.Options = append(g.Options, option)
+				continue
+			}
 			if explicitOnly && applicable && cat[0] != "rent" {
-				option.Reason = "Supplied earning rule for this category; no missing catch-all rate was assumed."
+				option.Reason = "Its rate for this category"
 			}
 			option.CashEquivalentRate = card.CashEquivalentRate(option.Rate)
 			for i := range conditional {
@@ -138,12 +151,12 @@ func Build(wallet []domain.WalletCard, settings Settings) []Category {
 				if cat[0] == "rent" && !explicitOnly && rate > 0 {
 					// A known base rate can help the member without pretending rent
 					// is accepted, fee-free, or a supported earning category.
-					option.Reason = "Rent must qualify as a purchase. Check payment fees first."
-					option.Conditions = append(option.Conditions, "Base rewards are before processing fees; a fee can outweigh rewards. Cash advances and other ineligible payments do not earn these purchase rewards.")
+					option.Reason = "Rent must count as a purchase. Check the payment fee first."
+					option.Conditions = append(option.Conditions, "The fee for paying rent by card can be larger than the rewards.")
 					g.FallbackOptions = append(g.FallbackOptions, option)
 					continue
 				}
-				g.addUnknown(*card, "no supported earning rule for this purchase")
+				g.addUnknown(*card, "no rate on file for this purchase")
 				continue
 			}
 			g.Options = append(g.Options, option)
@@ -156,14 +169,14 @@ func Build(wallet []domain.WalletCard, settings Settings) []Category {
 		}
 		g.Tied = len(displayed) > 1 && displayed[0].CashEquivalentRate == displayed[1].CashEquivalentRate
 		if settings.CapsAvailable {
-			g.Assumptions += " Known capped rates assume unused allowance."
+			g.Assumptions += " Higher rates with a spending limit are counted as still available."
 		} else {
-			g.Assumptions += " Known capped bonuses are excluded because caps are unavailable."
+			g.Assumptions += " Higher rates with a spending limit are left out."
 		}
 		if cat[0] == "travel" {
-			g.Assumptions += " Booking context: " + TravelModes[settings.TravelMode] + "."
+			g.Assumptions += " Booking: " + TravelModes[settings.TravelMode] + "."
 		}
-		g.Assumptions += " Community snapshots may be outdated or incomplete; verify current issuer terms."
+		g.Assumptions += " Check current terms with the issuer."
 		result = append(result, g)
 	}
 	return result

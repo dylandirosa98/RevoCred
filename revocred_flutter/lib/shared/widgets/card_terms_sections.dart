@@ -2,16 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/logic/card_credits.dart';
-import '../../core/logic/card_detail_text.dart';
+import '../../core/logic/money.dart';
 import '../../core/models/app_models.dart';
 import '../../core/theme/app_theme.dart';
 import 'content_layout.dart';
 import 'details_dropdown.dart';
 
 const _noRewards =
-    'Reward details are not available yet. Check current issuer terms.';
+    'RevoCred does not have this card’s reward details yet. Check with the issuer.';
 const _noBenefits =
-    'Benefit details are not available yet. This does not mean the card has no benefits.';
+    'RevoCred does not have this card’s benefits yet. Check with the issuer.';
 
 /// The three things people check first (best reward rates, yearly credits and
 /// top perks), with every term in a dropdown underneath. Cards with nothing
@@ -26,16 +26,15 @@ class CardTermsSections extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final data = card.communityData;
     final groups = _groupsFor(card);
     final full = _FullCardTerms(card: card);
-    final rewards = groups.rewards.take(_topRewards).toList();
+    final rewards = groups.topRewards(_topRewards);
     // Perks stand in for credits on cards that have none.
     final perks = groups.credits.isEmpty
         ? groups.benefits.take(_topBenefits).toList()
         : const <String>[];
     final complete =
-        data == null &&
+        card.sourceUrl.isEmpty &&
         groups.credits.isEmpty &&
         groups.notes.isEmpty &&
         rewards.length == groups.rewards.length &&
@@ -80,24 +79,13 @@ class CardTermsSections extends StatelessWidget {
   }
 }
 
-CardDetailGroups _groupsFor(CreditCard card) {
-  final data = card.communityData;
-  final rates = card.pointMultipliers.isEmpty
+CardDetailGroups _groupsFor(CreditCard card) => organizeCardDetails(
+  rewards: card.pointMultipliers.isEmpty
       ? [card.multiplier]
-      : card.pointMultipliers;
-  return organizeCardDetails(
-    cardId: card.id,
-    productId: data?.id ?? '',
-    rewards: data != null && data.rewardRates.isNotEmpty
-        ? data.rewardRates
-        : rates,
-    benefits: [
-      if (data != null) ...withoutCatalogRepeats(data.benefits, card.benefits),
-      ...card.benefits,
-    ],
-    annualFee: card.annualFee,
-  );
-}
+      : card.pointMultipliers,
+  benefits: card.benefits,
+  annualFee: card.annualFee,
+);
 
 /// Yearly credit total and the names of the biggest credits, in two lines.
 class _CreditsGlance extends StatelessWidget {
@@ -118,7 +106,7 @@ class _CreditsGlance extends StatelessWidget {
       children: [
         Text(
           total > 0
-              ? 'Up to ${formatCreditMoney(total)}/yr in credits'
+              ? 'Up to ${formatCents(total)}/yr in credits'
               : '${credits.length} ${credits.length == 1 ? 'credit' : 'credits'}',
           style: TextStyle(
             color: product.success,
@@ -138,8 +126,7 @@ class _CreditsGlance extends StatelessWidget {
 }
 
 /// Every card term in reading order: Credits, Rewards, Benefits &
-/// protections, then notes. Picks the community layout when the card has
-/// source data and the catalog layout otherwise.
+/// protections, then notes and a link to the issuer's own page.
 class _FullCardTerms extends StatelessWidget {
   const _FullCardTerms({required this.card});
 
@@ -147,19 +134,6 @@ class _FullCardTerms extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rates = card.pointMultipliers.isEmpty
-        ? [card.multiplier]
-        : card.pointMultipliers;
-    final data = card.communityData;
-    if (data != null) {
-      return CommunityCardDetails(
-        data: data,
-        catalogBenefits: card.benefits,
-        fallbackRewardRates: rates,
-        cardId: card.id,
-        annualFee: card.annualFee,
-      );
-    }
     final product = context.product;
     final groups = _groupsFor(card);
     final pills = groups.rewards
@@ -183,7 +157,8 @@ class _FullCardTerms extends StatelessWidget {
           const SizedBox(height: 10),
         for (final rate in groups.addedRewards)
           _DetailRow(icon: Icons.bolt_outlined, text: rate),
-        if (groups.benefits.isNotEmpty || groups.credits.isEmpty) ...[
+        if (groups.benefits.isNotEmpty ||
+            (groups.credits.isEmpty && groups.notes.isEmpty)) ...[
           const SizedBox(height: 16),
           const SectionLabel('Benefits & protections'),
           const SizedBox(height: 9),
@@ -197,177 +172,33 @@ class _FullCardTerms extends StatelessWidget {
             ),
         ],
         _NotesSection(notes: groups.notes),
-      ],
-    );
-  }
-}
-
-/// Card terms for display only; never changes the inputs used for scoring.
-class CommunityCardDetails extends StatelessWidget {
-  const CommunityCardDetails({
-    required this.data,
-    this.catalogBenefits = const [],
-    this.fallbackRewardRates = const [],
-    this.cardId = '',
-    this.annualFee = '',
-    super.key,
-  });
-
-  final CommunityCardData data;
-  final List<String> catalogBenefits;
-  final List<String> fallbackRewardRates;
-
-  /// Catalog card id; matches reviewed credit rules when given.
-  final String cardId;
-
-  /// The fee already shown above these details (e.g. `$325`). When given, a
-  /// benefit line that only restates it is not repeated.
-  final String annualFee;
-
-  @override
-  Widget build(BuildContext context) {
-    final product = context.product;
-    final checked = DateTime.tryParse(data.lastVerified);
-    final stale =
-        checked != null &&
-        DateTime.now().toUtc().difference(checked.toUtc()).inDays > 90;
-    final groups = organizeCardDetails(
-      cardId: cardId,
-      productId: data.id,
-      rewards: data.rewardRates.isNotEmpty
-          ? data.rewardRates
-          : fallbackRewardRates,
-      benefits: [
-        ...withoutCatalogRepeats(data.benefits, catalogBenefits),
-        ...catalogBenefits,
-      ],
-      annualFee: annualFee,
-    );
-    final shownKeys = {
-      for (final line in [
-        ...groups.benefits,
-        ...groups.hidden,
-        ...groups.notes,
-        ...groups.rewards,
-        for (final credit in groups.credits) credit.name,
-      ])
-        _detailKey(line),
-    };
-    final seenPerks = <String>{};
-    final travelPerks = [
-      for (final perk in withoutCatalogRepeats(
-        cardTravelPerkText(data.travelPerks),
-        catalogBenefits,
-      ))
-        if (perk.trim().isNotEmpty &&
-            !shownKeys.contains(_detailKey(perk)) &&
-            seenPerks.add(_detailKey(perk)))
-          perk,
-    ];
-    final hasBenefits = groups.benefits.isNotEmpty || travelPerks.isNotEmpty;
-    final issuerUri = Uri.tryParse(data.issuerUrl);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        CardCreditsSummary(credits: groups.credits),
-        const SizedBox(height: 18),
-        const SectionLabel('Rewards'),
-        if (data.currencyLabel.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(
-            cardDetailText(data.currencyLabel),
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-        ],
-        const SizedBox(height: 8),
-        if (groups.rewards.isEmpty)
-          Text(_noRewards, style: TextStyle(color: product.muted)),
-        for (final rate in groups.rewards)
-          _DetailRow(icon: Icons.bolt_outlined, text: rate),
-        if (data.redemptionNotes.isNotEmpty)
+        if (card.sourceUrl.startsWith('https://'))
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              cardDetailText(data.redemptionNotes),
-              style: TextStyle(color: product.muted, fontSize: 12),
+            child: TextButton(
+              key: ValueKey('card-issuer-terms-${card.id}'),
+              onPressed: () => _openIssuerPage(context, card.sourceUrl),
+              child: const Text('See the issuer’s terms'),
             ),
-          ),
-        if (hasBenefits || groups.credits.isEmpty) ...[
-          const SizedBox(height: 14),
-          const SectionLabel('Benefits & protections'),
-          const SizedBox(height: 8),
-          if (!hasBenefits)
-            Text(_noBenefits, style: TextStyle(color: product.muted)),
-          for (final benefit in groups.benefits)
-            _DetailRow(icon: Icons.info_outline, text: benefit),
-          for (final perk in travelPerks)
-            _DetailRow(icon: Icons.flight_outlined, text: perk),
-          if (travelPerks.isNotEmpty)
-            Text(
-              'Perks are not extra cash value. Missing details are unknown; check eligibility and current issuer terms.',
-              style: TextStyle(color: product.muted, fontSize: 12),
-            ),
-        ],
-        _NotesSection(notes: groups.notes),
-        if (data.welcomeOfferDescription.isNotEmpty)
-          Material(
-            color: Colors.transparent,
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('First-year offer'),
-              subtitle: const Text(
-                'Not guaranteed; excluded from value estimates',
-              ),
-              children: [
-                Text(cardDetailText(data.welcomeOfferDescription)),
-                const SizedBox(height: 10),
-              ],
-            ),
-          ),
-        const SizedBox(height: 12),
-        if (checked != null)
-          Text(
-            'Details last verified ${MaterialLocalizations.of(context).formatShortDate(checked)}',
-            style: TextStyle(fontSize: 12, color: product.muted),
-          ),
-        if (stale || checked == null)
-          Padding(
-            padding: const EdgeInsets.only(top: 7),
-            child: Text(
-              checked == null
-                  ? 'The verification date is unknown. Check current issuer terms.'
-                  : 'These details are over 90 days old. Check current issuer terms.',
-              style: TextStyle(color: product.warning, fontSize: 12),
-            ),
-          ),
-        if (issuerUri != null &&
-            issuerUri.scheme == 'https' &&
-            issuerUri.host.isNotEmpty)
-          TextButton(
-            onPressed: () async {
-              final opened = await launchUrl(
-                issuerUri,
-                mode: LaunchMode.externalApplication,
-                webOnlyWindowName: '_blank',
-              );
-              if (!opened && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Could not open this link. Please try again.',
-                    ),
-                  ),
-                );
-              }
-            },
-            child: const Text('Issuer terms'),
           ),
       ],
     );
   }
 
-  String _detailKey(String value) =>
-      value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+  static Future<void> _openIssuerPage(BuildContext context, String url) async {
+    final opened = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+      webOnlyWindowName: '_blank',
+    );
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open this link. Please try again.'),
+        ),
+      );
+    }
+  }
 }
 
 /// The card's dollar credits as a short, scannable list with a yearly total.
@@ -406,7 +237,7 @@ class CardCreditsSummary extends StatelessWidget {
             children: [
               if (total > 0)
                 Text(
-                  'Up to ${formatCreditMoney(total)}/yr in credits',
+                  'Up to ${formatCents(total)}/yr in credits',
                   key: const ValueKey('card-credits-total'),
                   style: TextStyle(
                     color: product.success,
@@ -430,7 +261,7 @@ class CardCreditsSummary extends StatelessWidget {
         const SizedBox(height: 7),
         Text(
           [
-            'Face value if you use each credit. Enrollment and eligible purchases may be required; terms apply.',
+            'This is the full amount if you use every credit. Some need enrollment or certain purchases.',
             if (uncounted && total > 0)
               'Credits without a yearly amount are not in the total.',
           ].join(' '),

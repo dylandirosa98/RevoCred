@@ -52,7 +52,7 @@ func TestUnreviewedSourceRuleIsFlaggedAndNeverInferred(t *testing.T) {
 	w := exampleWallet(t)
 	w[0].Card.CommunityData.Rewards.Categories = append(w[0].Card.CommunityData.Rewards.Categories, carddata.Category{Label: "New ambiguous bonus rule"})
 	g := category(t, Build(w, DefaultOptions()), "online-shopping")
-	if len(g.Unknown) == 0 || !strings.Contains(strings.Join(g.Unknown, " "), "unreviewed") {
+	if len(g.Unknown) == 0 || !strings.Contains(strings.Join(g.Unknown, " "), "not compared here") {
 		t.Fatal("partial source coverage was hidden")
 	}
 	if g.Options[0].CardID != "quicksilver" {

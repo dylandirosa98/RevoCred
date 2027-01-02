@@ -5,12 +5,10 @@ import 'support/card_credit_fixtures.dart';
 
 void main() {
   group('organizeCardDetails', () {
-    test('Amex Gold: itemized credits, no bundles, earn or fee repeats', () {
+    test('Amex Gold: itemized credits, no earn or fee repeats', () {
       final groups = organizeCardDetails(
-        cardId: amexGoldId,
-        productId: 'us-amex-gold',
-        rewards: amexGoldCommunityRates,
-        benefits: [...amexGoldCommunityBenefits, ...amexGoldCatalogBenefits],
+        rewards: const ['4x dining', '4x groceries', '3x flights', '1x other'],
+        benefits: amexGoldCatalogBenefits,
         annualFee: r'$325',
       );
       expect(
@@ -28,71 +26,47 @@ void main() {
       final uber = groups.credits.first;
       expect(uber.detail, startsWith(r'$10 monthly for U.S. rides and orders'));
       expect(uber.detail, contains('add Gold to Uber account'));
-      // Reviewed face value plus the issuer line it was matched to.
-      expect(uber.sources, hasLength(2));
 
-      // Vague bundle rows and lines already shown elsewhere are hidden.
-      for (final shown in [...groups.benefits, ...groups.notes]) {
-        expect(shown, isNot(contains('bundle')));
-        expect(shown, isNot(startsWith("Dunkin' statement credit")));
-        expect(shown, isNot(startsWith('4x')));
-        expect(shown, isNot(contains(r'$325')));
-      }
       expect(groups.benefits, [
-        startsWith('Purchase Protection'),
-        startsWith('Car Rental Loss'),
         'Transfer points to participating airline and hotel travel partners',
       ]);
       expect(groups.notes, [
         'No foreign transaction fees',
         startsWith('Verify current terms with American Express'),
       ]);
-      // A cap the earn rates do not show, and portal rates, move to Rewards.
-      expect(groups.addedRewards, [
-        startsWith(r'4x at restaurants worldwide (up to $50,000'),
+      // The issuer's lines say more than the short rates, so they replace them.
+      expect(groups.rewards, [
         startsWith('5x on prepaid hotels'),
+        startsWith(r'4x at restaurants worldwide (up to $50,000'),
+        startsWith(r'4x at U.S. supermarkets (up to $25,000'),
+        '3x flights',
+        '1x other',
       ]);
-      // Earn rates stay first, formatted for display.
-      expect(groups.rewards, hasLength(amexGoldCommunityRates.length + 2));
-      expect(groups.rewards.join('\n'), isNot(contains('cap:')));
       // Nothing disappears: every source line is shown or accounted for.
-      final all = [
+      expect([
         ...groups.benefits,
         ...groups.notes,
         ...groups.hidden,
         ...groups.addedRewards,
-      ];
-      expect(
-        all.length,
-        amexGoldCommunityBenefits.length + amexGoldCatalogBenefits.length,
-      );
+      ], hasLength(amexGoldCatalogBenefits.length));
     });
 
-    test('Venture X: one travel credit from two sources; PreCheck without an '
-        'amount stays a benefit', () {
+    test('Venture X: one travel credit; PreCheck without an amount stays a '
+        'benefit', () {
       final groups = organizeCardDetails(
-        cardId: ventureXId,
-        productId: 'us-capital-one-venture-x',
-        rewards: ventureXCommunityRates,
-        benefits: [...ventureXCommunityBenefits, ...ventureXCatalogBenefits],
+        rewards: const ['2x travel', '2x other'],
+        benefits: ventureXCatalogBenefits,
         annualFee: r'$395',
       );
-      expect(groups.credits, hasLength(1));
       final credit = groups.credits.single;
       expect(credit.amountLabel, r'$300/yr');
       expect(credit.name, 'Capital One Travel credit');
-      expect(
-        credit.detail,
-        'Each card anniversary year · for hotels, flights, vacation rentals '
-        'and related Capital One Travel purchases',
-      );
       expect(groups.knownAnnualCreditCents, 30000);
       expect(
         groups.benefits.where((b) => b.contains('PreCheck')),
-        hasLength(2),
+        hasLength(1),
       );
       expect(groups.benefits, contains(startsWith('10,000 anniversary')));
-      expect(groups.addedRewards, isEmpty);
       expect(groups.notes.first, 'No foreign transaction fees');
     });
 
@@ -142,29 +116,6 @@ void main() {
       ]);
     });
 
-    test('catalog terms replace community lines on the same benefit', () {
-      expect(
-        withoutCatalogRepeats(
-          const [
-            'Priority Pass lounges — 1,300+ lounges.',
-            'Baggage Delay Insurance — Essentials, not lounge access.',
-            r'Uber Cash — Up to $200 annually.',
-          ],
-          const ['Lounge access at 1,300+ locations'],
-        ),
-        [startsWith('Baggage'), startsWith('Uber Cash')],
-      );
-    });
-
-    test('reviewed credits need their evidence line on the card', () {
-      final groups = organizeCardDetails(
-        cardId: amexGoldId,
-        productId: 'us-amex-gold',
-        benefits: const ['Purchase Protection — Covers eligible purchases.'],
-      );
-      expect(groups.credits, isEmpty);
-    });
-
     test('fee lines stay whole when the header fee differs or is unknown', () {
       for (final fee in ['', r'$95']) {
         final groups = organizeCardDetails(
@@ -175,13 +126,17 @@ void main() {
       }
     });
 
-    test('earn lines are hidden only when the earn rates show them', () {
+    test('the issuer line replaces the short rate it repeats', () {
       final groups = organizeCardDetails(
         rewards: const ['4x dining', '2x everywhere'],
-        benefits: const ['4x dining', '2x everywhere', '3x drugstores'],
+        benefits: const ['4x at restaurants', '3x at drugstores'],
       );
-      expect(groups.hidden, ['4x dining', '2x everywhere']);
-      expect(groups.addedRewards, ['3x drugstores']);
+      expect(groups.rewards, [
+        '4x at restaurants',
+        '3x at drugstores',
+        '2x everywhere',
+      ]);
+      expect(groups.addedRewards, ['4x at restaurants', '3x at drugstores']);
     });
   });
 
@@ -243,11 +198,5 @@ void main() {
         expect(parseDollarCredits(line), isEmpty, reason: line);
       }
     });
-  });
-
-  test('money labels', () {
-    expect(formatCreditMoney(42400), r'$424');
-    expect(formatCreditMoney(123456), r'$1,234.56');
-    expect(formatCreditMoney(1295), r'$12.95');
   });
 }

@@ -17,28 +17,42 @@ class _Controller extends AppController {
 
 const _offerId = '11111111-1111-4111-8111-111111111111';
 
-AppData _data({bool owned = false, bool ranked = true}) => AppData.fromApiJson(
-  {
-    'catalog': [
-      {'id': 'ranked-card', 'name': 'Recommended card'},
-    ],
-    'wallet': [
-      if (owned)
-        {
-          'id': 'wallet-id',
-          'status': 'active',
-          'card': {'id': 'ranked-card', 'name': 'Recommended card'},
+AppData _data({bool owned = false, bool ranked = true, String? timing}) =>
+    AppData.fromApiJson(
+      {
+        if (timing != null)
+          'playbook': {
+            'code': 'test',
+            'steps': [
+              {
+                'card_id': 'ranked-card',
+                'name': 'Recommended card',
+                'status': 'next',
+                'position': 2,
+                'timing': timing,
+              },
+            ],
+          },
+        'catalog': [
+          {'id': 'ranked-card', 'name': 'Recommended card'},
+        ],
+        'wallet': [
+          if (owned)
+            {
+              'id': 'wallet-id',
+              'status': 'active',
+              'card': {'id': 'ranked-card', 'name': 'Recommended card'},
+            },
+        ],
+        'latest_recommendations': {
+          'items': [
+            if (ranked) {'card_id': 'ranked-card'},
+          ],
         },
-    ],
-    'latest_recommendations': {
-      'items': [
-        if (ranked) {'card_id': 'ranked-card'},
-      ],
-    },
-  },
-  messages: [],
-  email: 'member@example.test',
-);
+      },
+      messages: [],
+      email: 'member@example.test',
+    );
 
 void main() {
   Future<void> mount(
@@ -49,6 +63,7 @@ void main() {
     bool ranked = true,
     bool expired = false,
     bool outage = false,
+    String? timing,
     String offerCard = 'ranked-card',
     DateTime? expiresAt,
     DateTime Function()? clock,
@@ -66,7 +81,7 @@ void main() {
               AppState(
                 isAuthenticated: !guest,
                 isLoading: false,
-                data: _data(owned: owned, ranked: ranked),
+                data: _data(owned: owned, ranked: ranked, timing: timing),
               ),
             ),
           ),
@@ -116,6 +131,22 @@ void main() {
       );
     },
   );
+
+  testWidgets('a card the plan says to wait for shows the wait first', (
+    tester,
+  ) async {
+    const wait = 'Apply 4+ months after opening Citi Double Cash';
+    await mount(tester, timing: wait);
+    expect(find.text('$wait.'), findsOneWidget);
+    expect(find.byType(OutlinedButton), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+  });
+
+  testWidgets('the first card of a plan keeps the main button', (tester) async {
+    await mount(tester, timing: 'Apply first');
+    expect(find.byKey(const ValueKey('apply-offer-wait')), findsNothing);
+    expect(find.byType(FilledButton), findsOneWidget);
+  });
 
   testWidgets('Apply disappears at expiry without navigation or polling', (
     tester,

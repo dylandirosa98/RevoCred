@@ -688,7 +688,16 @@ abstract final class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: Colors.transparent,
         selectedColor: product.subtle,
-        side: BorderSide(color: product.border),
+        // The outline marks the chosen chip, so its text does not move.
+        showCheckmark: false,
+        side: WidgetStateBorderSide.resolveWith(
+          (states) => BorderSide(
+            color: states.contains(WidgetState.selected)
+                ? product.action
+                : product.border,
+            width: states.contains(WidgetState.selected) ? 1.5 : 1,
+          ),
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(buttonRadius),
         ),
@@ -698,6 +707,25 @@ abstract final class AppTheme {
           fontSize: 12,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 4),
+      ),
+      // The default "off" switch uses the border colour, which is nearly the
+      // same as the page behind it.
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? product.actionInk
+              : product.muted,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? product.action
+              : product.raised,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.transparent
+              : product.muted,
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: product.compact ? 64 : 68,

@@ -100,10 +100,11 @@ verification dates and snapshots remain available in the public fixture.
 
 ## Flutter and mock parity
 
-Home labels the number **Estimated ongoing yearly value**. A collapsed
+Home labels the number **Estimated yearly value**. A collapsed
 "How this is estimated" expansion shows rewards, conditional credits at 70%,
-anniversary rewards, fees, total, assumptions and each included/excluded benefit's
-conditions, cap, frequency, status and source/review link. All Home treatments
+anniversary rewards, fees, total, assumptions and each credit or anniversary
+reward with its face value, how it was counted, conditions and source link.
+Exclusion records stay in the API response but are not listed. All Home treatments
 have the expansion. The production number comes from the API; no first-year
 recommendation fallback remains.
 

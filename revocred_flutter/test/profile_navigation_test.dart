@@ -37,13 +37,6 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('questionnaire-launcher')));
     await tester.pumpAndSettle();
-    // ignore: avoid_print
-    print(
-      'DEBUG path=${appRouter.routeInformationProvider.value.uri.path} '
-      'launcherPresent=${find.byKey(const ValueKey('questionnaire-launcher')).evaluate().isNotEmpty} '
-      'questionText=${find.text('What adult life stage fits best?').evaluate().isNotEmpty}',
-    );
-
     expect(
       appRouter.routeInformationProvider.value.uri.path,
       '/questionnaire',

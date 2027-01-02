@@ -70,11 +70,10 @@ func ReviewedCreditRules() []CreditRule {
 // Ongoing is wallet-only. Net remains rewards less fees for application rankings.
 func Ongoing(spend map[string]int64, cards []domain.CatalogCard, travelScope string) domain.OngoingValue {
 	out := domain.OngoingValue{ModelVersion: "ongoing-v1", Benefits: []domain.BenefitValue{}, Assumptions: []string{
-		"Spending rewards use best known base rates, per-card point values (1 cent by default), no housing rewards or conditional uplift. Known yearly spending caps on higher rates are applied. Annual fees are subtracted.",
-		"Relevant credits use a conditional 70% usage assumption, not observed merchant use or guaranteed savings. Budget/travel scope is only a relevance screen: you must actually use each eligible merchant, portal or service. Enrollment, monthly/half-year caps and expiry still apply.",
-		"Credits sharing a spending category share a conservative budget cap of 70% of annual category spending, in stable product/benefit order. This is not a forecast of merchant use. Rewards are modeled separately on entered spending; credited purchases may not earn rewards, so actual rewards can be lower.",
-		"Anniversary rewards assume renewal and continued eligibility, starting at the first eligible anniversary. This is not a first-year estimate. Welcome bonuses are excluded; automatic bonus eligibility is not implemented.",
-		"Lounges, insurance, per-stay perks, temporary offers, multi-year application-fee credits and unknown relationship eligibility have no assigned annual cash value. Missing or changed evidence contributes zero, not proof of no benefit.",
+		"Rewards use each card's regular rates, with one point as one cent unless the card is worth less. Yearly spending limits are applied. Rent and mortgage earn nothing here. Annual fees are subtracted.",
+		"Credits count at 70% of their face value, and never for more than 70% of what you spend on that kind of purchase, because few people use every credit. You still have to use each store or service, enroll where needed and follow its monthly limits.",
+		"Anniversary rewards count from your first renewal. This is a normal year, not your first one, so welcome offers are left out.",
+		"Lounge access, insurance, hotel perks and short offers have no dollar value here.",
 	}}
 	rules := []benefitRule{}
 	if err := json.Unmarshal(reviewedEvidence, &rules); err != nil {
@@ -126,7 +125,9 @@ func Ongoing(spend map[string]int64, cards []domain.CatalogCard, travelScope str
 			}
 			if !sourceOK || !found {
 				b.Status = "source_missing_or_changed"
-				b.Conditions += " Reviewed OpenCard evidence is missing or changed; estimate disabled."
+				if r.Kind != "excluded" {
+					b.Conditions += " Not counted until RevoCred checks it again."
+				}
 			} else if r.Kind == "anniversary" {
 				b.EstimatedCents = r.FaceCents
 				b.Status = "conditional_on_renewal"
@@ -147,7 +148,7 @@ func Ongoing(spend map[string]int64, cards []domain.CatalogCard, travelScope str
 			out.Benefits = append(out.Benefits, b)
 		}
 		if !matched {
-			out.Benefits = append(out.Benefits, domain.BenefitValue{CardID: card.ID, CardName: card.Name, Title: "No reviewed recurring benefit adapter", Kind: "excluded", Status: "missing_data", Conditions: "Custom, demo or unmatched product: no cash value inferred from display benefits or AI output."})
+			out.Benefits = append(out.Benefits, domain.BenefitValue{CardID: card.ID, CardName: card.Name, Title: "No yearly credits counted", Kind: "excluded", Status: "missing_data", Conditions: "RevoCred has no checked yearly credits for this card."})
 		}
 	}
 	out.TotalCents = out.RewardsCents + out.CreditsCents + out.AnniversaryCents - out.FeesCents

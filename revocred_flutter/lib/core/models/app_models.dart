@@ -9,91 +9,17 @@ export 'reminder.dart';
 
 enum MessageRole { user, assistant }
 
-/// Supplemental, attributed public product data. Never scoring inputs.
-class CommunityCardData {
-  const CommunityCardData({
-    required this.id,
-    required this.attribution,
-    required this.sourceUrl,
-    required this.licenseUrl,
-    required this.issuerUrl,
-    required this.lastVerified,
-    required this.retrievedAt,
-    required this.currencyLabel,
-    required this.rewardRates,
-    required this.benefits,
-    required this.warning,
-    this.welcomeOfferDescription = '',
-    this.redemptionNotes = '',
-    this.travelPerks = const [],
-  });
-  factory CommunityCardData.fromJson(Map<String, dynamic> json) =>
-      CommunityCardData(
-        id: (json['id'] ?? '').toString(),
-        attribution: (json['attribution'] ?? '').toString(),
-        sourceUrl: (json['source_url'] ?? '').toString(),
-        licenseUrl: (json['license_url'] ?? '').toString(),
-        issuerUrl: (json['issuer_url'] ?? '').toString(),
-        lastVerified: (json['last_verified'] ?? '').toString(),
-        retrievedAt: (json['retrieved_at'] ?? '').toString(),
-        currencyLabel: (json['currency_label'] ?? '').toString(),
-        rewardRates: _stringList(json['reward_rates']),
-        benefits: _stringList(json['benefits']),
-        travelPerks: _travelPerkLines(json['travel_perks']),
-        warning:
-            (json['warning'] ?? 'Community-maintained; verify issuer terms.')
-                .toString(),
-        welcomeOfferDescription: json['welcome_offer'] is Map
-            ? ((json['welcome_offer'] as Map)['description'] ?? '').toString()
-            : '',
-        redemptionNotes: json['rewards'] is Map
-            ? ((json['rewards'] as Map)['redemption_notes'] ?? '').toString()
-            : '',
-      );
-  final String id, attribution, sourceUrl, licenseUrl, issuerUrl;
-  final String lastVerified, retrievedAt, currencyLabel, warning;
-  final String welcomeOfferDescription, redemptionNotes;
-  final List<String> rewardRates, benefits;
-  final List<String> travelPerks;
-}
-
-// Display-only recursive formatting preserves unfamiliar structured fields.
-// Missing/null fields are unknown, never inferred as absent or unlimited.
-List<String> _travelPerkLines(dynamic value, [String label = '']) {
-  String readable(String key) {
-    final words = key.replaceAll('_', ' ');
-    return words.isEmpty
-        ? words
-        : '${words[0].toUpperCase()}${words.substring(1)}';
-  }
-
-  if (value == null) return [];
-  if (value is Map) {
-    return [
-      for (final entry in value.entries)
-        ..._travelPerkLines(
-          entry.value,
-          label.isEmpty
-              ? readable(entry.key.toString())
-              : '$label · ${readable(entry.key.toString())}',
-        ),
-    ];
-  }
-  if (value is List) {
-    return [for (final item in value) ..._travelPerkLines(item, label)];
-  }
-  if (value is! String && value is! num && value is! bool) return [];
-  final text = value.toString().trim();
-  if (text.isEmpty) return [];
-  final display = label.endsWith('Period') ? text.replaceAll('_', ' ') : text;
-  return [label.isEmpty ? display : '$label: $display'];
-}
+/// A rate as its card states it: "3%" on a cash back card, "3x" otherwise.
+String _rateText(num rate, String rewardsType) =>
+    '${rate == rate.roundToDouble() ? rate.toStringAsFixed(0) : rate}'
+    '${rewardsType == 'cash_back' ? '%' : 'x'}';
 
 /// Short rate labels, highest first and the everything-else rate last. Gas
 /// reads "gas/EV" only when the card's own terms include EV charging.
 List<String> _rewardRateLabels(
   Map<String, dynamic>? rates,
   List<String> benefits,
+  String rewardsType,
 ) {
   final entries = [
     for (final entry in (rates ?? const <String, dynamic>{}).entries)
@@ -112,7 +38,7 @@ List<String> _rewardRateLabels(
   final ev = benefits.any((b) => b.toLowerCase().contains('ev charging'));
   return [
     for (final entry in entries)
-      '${entry.rate}x ${entry.key == 'gas' && ev ? 'gas/EV' : entry.key.replaceAll('_', ' ')}',
+      '${_rateText(entry.rate, rewardsType)} ${entry.key == 'gas' && ev ? 'gas/EV' : entry.key.replaceAll('_', ' ')}',
   ];
 }
 
@@ -133,9 +59,9 @@ class CreditCard {
     this.walletCardId,
     this.renewalMonth,
     this.sourceDisclaimer =
-        'Verify current terms with the issuer. Educational use only.',
+        'Check current terms with the issuer before you apply.',
     this.termsUnknown = false,
-    this.communityData,
+    this.sourceUrl = '',
     this.termsSource = '',
     this.communityTerms,
     this.minimumCreditTier = '',
@@ -169,11 +95,7 @@ class CreditCard {
     pointValueCents: _pointValue(json['point_value_cents']),
     termsSource: (json['terms_source'] ?? '').toString(),
     communityTerms: (json['community_terms'] as Map?)?.cast<String, dynamic>(),
-    communityData: json['community_data'] is Map
-        ? CommunityCardData.fromJson(
-            (json['community_data'] as Map).cast<String, dynamic>(),
-          )
-        : null,
+    sourceUrl: (json['source_url'] ?? '').toString(),
   );
 
   factory CreditCard.fromApiJson(
@@ -184,7 +106,8 @@ class CreditCard {
   }) {
     final rewardRates = (json['reward_rates'] as Map?)?.cast<String, dynamic>();
     final benefits = _stringList(json['benefits']);
-    final rates = _rewardRateLabels(rewardRates, benefits);
+    final rewardsType = (json['rewards_type'] ?? '').toString();
+    final rates = _rewardRateLabels(rewardRates, benefits, rewardsType);
     final annualFeeCents = (json['annual_fee_cents'] as num?)?.round() ?? 0;
     final strongestRate = rewardRates?.values.whereType<num>().fold<num>(
       0,
@@ -199,7 +122,7 @@ class CreditCard {
           ? r'$0'
           : '\$${(annualFeeCents / 100).toStringAsFixed(0)}',
       bestUse: (json['best_use'] ?? '').toString(),
-      multiplier: strongestRate == null ? '1x' : '${strongestRate}x',
+      multiplier: _rateText(strongestRate ?? 1, rewardsType),
       benefits: benefits,
       pointMultipliers: rates,
       modeledRates:
@@ -219,26 +142,17 @@ class CreditCard {
           ? 'mid'
           : 'high',
       termsUnknown: json['terms_unknown'] == true,
-      sourceDisclaimer: () {
-        final text = [json['source_disclaimer'], json['summary']]
-            .where((item) => item != null && item.toString().trim().isNotEmpty)
-            .join(' ')
-            .trim();
-        return text.isEmpty
-            ? 'Verify current terms with the issuer. Educational use only.'
-            : text;
-      }(),
+      sourceDisclaimer: _nonEmpty(
+        json['source_disclaimer'],
+        'Check current terms with the issuer before you apply.',
+      ),
       pointValueCents: _pointValue(json['point_value_cents']),
       termsSource: (json['terms_source'] ?? '').toString(),
       communityTerms: (json['community_terms'] as Map?)
           ?.cast<String, dynamic>(),
-      communityData: json['community_data'] is Map
-          ? CommunityCardData.fromJson(
-              (json['community_data'] as Map).cast<String, dynamic>(),
-            )
-          : null,
+      sourceUrl: (json['source_url'] ?? '').toString(),
       minimumCreditTier: (json['minimum_credit_tier'] ?? '').toString(),
-      rewardsType: (json['rewards_type'] ?? '').toString(),
+      rewardsType: rewardsType,
     );
   }
 
@@ -262,7 +176,9 @@ class CreditCard {
   final String? walletCardId;
   final int? renewalMonth;
   final String sourceDisclaimer;
-  final CommunityCardData? communityData;
+
+  /// The issuer page the card's terms were checked on.
+  final String sourceUrl;
 
   /// Wallet-only community earning provenance, including source and capture date.
   final String termsSource;
@@ -311,7 +227,7 @@ class CreditCard {
         : (renewalMonth ?? this.renewalMonth),
     sourceDisclaimer: sourceDisclaimer,
     termsUnknown: termsUnknown ?? this.termsUnknown,
-    communityData: communityData,
+    sourceUrl: sourceUrl,
     termsSource: termsSource,
     communityTerms: communityTerms,
     minimumCreditTier: minimumCreditTier ?? this.minimumCreditTier,

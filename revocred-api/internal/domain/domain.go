@@ -27,7 +27,9 @@ type CatalogCard struct {
 	// Community data remains reference-only for scoring, eligibility and card
 	// selection. Wallet-only Ongoing uses bounded, reviewed exact-text adapters;
 	// unreviewed prose must never be interpreted automatically as cash value.
-	CommunityData       *carddata.Details  `json:"community_data,omitempty"`
+	// It is never sent to a client: members see the terms RevoCred checked with
+	// the issuer, and this older snapshot can contradict them.
+	CommunityData       *carddata.Details  `json:"-"`
 	ID                  string             `json:"id"`
 	Slug                string             `json:"slug"`
 	Issuer              string             `json:"issuer"`

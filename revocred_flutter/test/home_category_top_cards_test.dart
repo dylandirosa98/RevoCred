@@ -254,16 +254,13 @@ void main() {
       );
       expect(label(), 'Best in your wallet for Travel');
       expect(label(tied: true), 'Tied best in your wallet for Travel');
-      expect(label(base: true), 'Your best option: base rate');
+      expect(label(base: true), 'Your best everyday rate');
+      expect(label(base: true, tied: true), 'No Travel bonus: your cards tie');
       expect(
-        label(base: true, tied: true),
-        'Tied base rates: no Travel bonus in your wallet',
+        label(fallback: true, base: true),
+        'Best everyday rate for Travel',
       );
-      expect(label(fallback: true, base: true), 'Base-rate option for Travel');
-      expect(
-        label(fallback: true, tied: true),
-        'Tied base-rate options for Travel',
-      );
+      expect(label(fallback: true, tied: true), 'Your cards tie for Travel');
       for (final text in [label(), label(base: true), label(tied: true)]) {
         expect(text, isNot(contains('known for')));
       }

@@ -56,14 +56,8 @@ func TestCellPhoneProtectionCatalogVersions(t *testing.T) {
 			!strings.Contains(protection[0], "$50 deductible") || !strings.Contains(protection[0], detail) {
 			t.Errorf("%s protection lines=%q", card.Slug, protection)
 		}
-		if last := card.Benefits[len(card.Benefits)-1]; !strings.HasPrefix(last, "Verify current terms") {
-			t.Errorf("%s last benefit=%q", card.Slug, last)
-		}
 		if card.AnnualBenefitValue != 0 || card.FirstYearBonusCents != 0 {
 			t.Errorf("%s protection gained modeled value: %d/%d", card.Slug, card.AnnualBenefitValue, card.FirstYearBonusCents)
-		}
-		if !strings.Contains(card.SourceDisclaimer, "2026-12-19") {
-			t.Errorf("%s source disclaimer lacks verification date", card.Slug)
 		}
 	}
 	if len(seen) != len(want) {
@@ -165,7 +159,7 @@ func TestCardDetailsCatalogVersions(t *testing.T) {
 			continue
 		}
 		delete(wants, card.Slug)
-		if card.DatasetVersion != "conservative-2027-01-01-v1" {
+		if card.DatasetVersion < "conservative-2027-01-01-v1" {
 			t.Errorf("%s dataset=%s", card.Slug, card.DatasetVersion)
 		}
 		if card.RewardRates[w.key] != w.rate {
@@ -178,8 +172,8 @@ func TestCardDetailsCatalogVersions(t *testing.T) {
 		if err := admin.QueryRow(ctx, `
 SELECT count(*) FROM revocred.affiliate_offers o
 JOIN revocred.card_catalog_versions v ON v.id = o.catalog_version_id
-WHERE o.catalog_card_id = $1 AND v.dataset_version = $2 AND o.kind = 'official'
-  AND o.reviewed_by LIKE '%(migration 40)%'`, card.ID, card.DatasetVersion).Scan(&offers); err != nil {
+WHERE o.catalog_card_id = $1 AND v.dataset_version = 'conservative-2027-01-01-v1' AND o.kind = 'official'
+  AND o.reviewed_by LIKE '%(migration 40)%'`, card.ID).Scan(&offers); err != nil {
 			t.Fatal(err)
 		}
 		if offers != 1 {
@@ -188,5 +182,81 @@ WHERE o.catalog_card_id = $1 AND v.dataset_version = $2 AND o.kind = 'official'
 	}
 	if len(wants) != 0 {
 		t.Fatalf("cards missing from the catalog: %v", wants)
+	}
+}
+
+// Migration 41 publishes plain, re-checked details for every catalog card and
+// one official Apply link on each new version.
+func TestPlainCardDetailsCatalogVersions(t *testing.T) {
+	url := os.Getenv("REVOCRED_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("run make database-test for disposable PostgreSQL tests")
+	}
+	if !strings.Contains(url, "@127.0.0.1:") || !strings.Contains(url, "/revocred_test?") {
+		t.Fatal("integration tests require disposable loopback revocred_test database")
+	}
+	ctx := context.Background()
+	admin, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+	cards, err := NewPostgres(admin).ListCatalog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignFee := map[string]bool{"double-cash": true, "strata": true, "freedom-unlimited": true, "freedom-rise": true, "blue-cash-everyday": true}
+	checked := 0
+	for _, card := range cards {
+		if card.DatasetVersion != "conservative-2027-01-02-v1" {
+			continue
+		}
+		checked++
+		text := strings.Join(card.Benefits, "\n")
+		for _, internal := range []string{"Verify current terms", "ranking", "modeled", "multiplier", "audit"} {
+			if strings.Contains(strings.ToLower(text+card.SourceDisclaimer+card.Summary), strings.ToLower(internal)) {
+				t.Errorf("%s still shows internal wording %q", card.Slug, internal)
+			}
+		}
+		if !strings.Contains(card.Benefits[0], "annual fee") {
+			t.Errorf("%s first line=%q", card.Slug, card.Benefits[0])
+		}
+		if !strings.Contains(strings.ToLower(card.Benefits[0]), "foreign transaction fee") {
+			t.Errorf("%s does not state its foreign transaction fee", card.Slug)
+		}
+		if foreignFee[card.Slug] == strings.Contains(card.Benefits[0], "no foreign") {
+			t.Errorf("%s foreign fee=%q", card.Slug, card.Benefits[0])
+		}
+		if !strings.Contains(card.SourceDisclaimer, "January 2, 2027") || !strings.HasPrefix(card.SourceURL, "https://") {
+			t.Errorf("%s source=%q %q", card.Slug, card.SourceURL, card.SourceDisclaimer)
+		}
+		var offers int
+		if err := admin.QueryRow(ctx, `
+SELECT count(*) FROM revocred.affiliate_offers o
+JOIN revocred.card_catalog_versions v ON v.id = o.catalog_version_id
+WHERE o.catalog_card_id = $1 AND v.dataset_version = $2 AND o.kind = 'official'
+  AND o.ends_at = '2027-07-01' AND o.destination_url = $3`, card.ID, card.DatasetVersion, card.SourceURL).Scan(&offers); err != nil {
+			t.Fatal(err)
+		}
+		if offers != 1 {
+			t.Errorf("%s official links=%d", card.Slug, offers)
+		}
+	}
+	if checked != 19 {
+		t.Fatalf("cards with plain details=%d", checked)
+	}
+	var unmirrored int
+	if err := admin.QueryRow(ctx, `
+SELECT count(*) FROM revocred.catalog_cards c
+JOIN revocred.card_catalog_versions v ON v.catalog_card_id = c.id AND v.dataset_version = 'conservative-2027-01-02-v1'
+WHERE NOT EXISTS (
+    SELECT 1 FROM revocred.card_reference_index r
+    WHERE lower(r.name) = lower(c.name) AND lower(r.issuer) = lower(c.issuer)
+      AND r.terms_status = 'verified' AND r.reward_rates = v.reward_rates
+      AND r.annual_fee_cents = v.annual_fee_cents AND r.source_captured_on = '2027-01-02')`).Scan(&unmirrored); err != nil {
+		t.Fatal(err)
+	}
+	if unmirrored != 0 {
+		t.Errorf("%d catalog cards are not mirrored in the search index", unmirrored)
 	}
 }

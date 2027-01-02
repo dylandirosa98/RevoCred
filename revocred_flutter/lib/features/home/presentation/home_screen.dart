@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../explore/presentation/explore_rewards_entry.dart';
 import '../../../core/logic/wallet_score.dart';
 import '../../../core/logic/card_art.dart';
+import '../../../core/logic/money.dart';
 import '../../../core/logic/ongoing_value.dart';
 import '../../../core/logic/playbook.dart';
 import 'ongoing_value_breakdown.dart';
@@ -89,7 +90,6 @@ class HomeScreen extends ConsumerWidget {
           .read(appRepositoryProvider)
           .loadPurchaseGuide(travelMode: mode, capsAvailable: caps),
       estimatedValue: estimatedValue,
-      projectedValue: estimatedValue,
       score: score,
       strategy: HomeStrategySummary.fromData(data),
       onAskRevo: (prompt) =>
@@ -112,7 +112,6 @@ class _DecisionFlowHome extends StatefulWidget {
     this.name = '',
     this.initials = '',
     required this.estimatedValue,
-    required this.projectedValue,
     required this.score,
     this.strategy,
     required this.onAskRevo,
@@ -132,7 +131,6 @@ class _DecisionFlowHome extends StatefulWidget {
   final VoidCallback onOpenReminders;
   final Future<PurchaseGuide> Function(String, bool) onLoadGuide;
   final int estimatedValue;
-  final int projectedValue;
   final int score;
 
   /// The member's ladder plan; null until the questionnaire is done.
@@ -304,7 +302,8 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
               Row(
                 children: [
                   const Expanded(child: _WalletSectionHeader(label: 'Use now')),
-                  Flexible(
+                  Expanded(
+                    flex: 2,
                     child: Text(
                       useNowLabel(
                         category: category,
@@ -332,7 +331,7 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                   child: Text(
                     widget.cards.isEmpty
                         ? 'Add a card to get a recommendation.'
-                        : 'No supported earning rule is available for this purchase. Use Compare & options to review details.',
+                        : 'None of your cards has a known rate for this purchase. Tap Compare & options to see why.',
                   ),
                 )
               else ...[
@@ -390,10 +389,9 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                   children: [
                     Expanded(
                       child: _DecisionMetric(
-                        label: 'Estimated ongoing yearly value',
-                        value: _signedDollars(widget.estimatedValue),
-                        detail:
-                            '${_signedDollars(widget.projectedValue)} cash equivalent',
+                        label: 'Estimated yearly value',
+                        value: formatDollars(widget.estimatedValue),
+                        detail: 'after annual fees',
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -565,7 +563,7 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '${pick.earnLabel}${_categoryGuide?.isFallback == true ? ' before fees' : ''} — ${pick.reason}',
+                  '${pick.earnLabel}${_categoryGuide?.isFallback == true ? ' before fees' : ''} — ${asSentence(pick.reason)}',
                 ),
                 for (final condition in pick.conditions)
                   Padding(
@@ -575,9 +573,7 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                 const SizedBox(height: 12),
                 Text(_categoryGuide?.assumptions ?? ''),
                 const SizedBox(height: 8),
-                Text(
-                  '${pick.source}${pick.lastVerified.isEmpty ? '' : ' · source verified ${pick.lastVerified}'}',
-                ),
+                Text(purchaseSourceLine(pick)),
               ],
             ),
           ),
@@ -848,7 +844,7 @@ class _DecisionReason extends StatelessWidget {
             '${option.earnLabel}${isFallback
                 ? ' before fees'
                 : isBaseRate
-                ? ' base rate'
+                ? ', everyday rate'
                 : ''} · $category',
             key: const ValueKey('decision-purchase-earn-label'),
             style: TextStyle(
@@ -860,9 +856,9 @@ class _DecisionReason extends StatelessWidget {
           const SizedBox(height: 7),
           Text(
             isFallback || option.conditions.isEmpty
-                ? option.reason
-                : '${option.reason}. ${option.conditions.first}',
-            maxLines: isFallback ? 3 : 2,
+                ? asSentence(option.reason)
+                : '${asSentence(option.reason)} ${asSentence(option.conditions.first)}',
+            maxLines: 4,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 12,
@@ -1184,7 +1180,7 @@ class _StudioCard extends StatelessWidget {
 
 /// The label above "Use now". The pick is the best card in the member's own
 /// wallet, not the card best known for the category, so say so; and say when
-/// it only wins on a catch-all base rate.
+/// it only wins on the rate it pays on everything.
 @visibleForTesting
 String useNowLabel({
   required String category,
@@ -1194,30 +1190,17 @@ String useNowLabel({
 }) {
   if (fallback) {
     return tied
-        ? 'Tied base-rate options for $category'
-        : 'Base-rate option for $category';
+        ? 'Your cards tie for $category'
+        : 'Best everyday rate for $category';
   }
   if (baseRate) {
     return tied
-        ? 'Tied base rates: no $category bonus in your wallet'
-        : 'Your best option: base rate';
+        ? 'No $category bonus: your cards tie'
+        : 'Your best everyday rate';
   }
   return tied
       ? 'Tied best in your wallet for $category'
       : 'Best in your wallet for $category';
-}
-
-String _signedDollars(int value) =>
-    value < 0 ? '−\$${_spacedAmount(-value)}' : '\$${_spacedAmount(value)}';
-
-String _spacedAmount(int value) {
-  final digits = value.toString();
-  final output = StringBuffer();
-  for (var index = 0; index < digits.length; index++) {
-    if (index > 0 && (digits.length - index) % 3 == 0) output.write(' ');
-    output.write(digits[index]);
-  }
-  return output.toString();
 }
 
 class _WalletGreeting extends StatelessWidget {
@@ -1302,9 +1285,12 @@ class _WalletGreeting extends StatelessWidget {
               ? Badge(
                   key: const ValueKey('home-reminders-badge'),
                   backgroundColor: context.product.action,
-                  textColor: Colors.white,
+                  textColor: context.product.actionInk,
                   label: Text(
                     activeReminderCount > 9 ? '9+' : '$activeReminderCount',
+                    // A fixed size: the number of reminders is also in the
+                    // button's label, and a larger badge would hide the bell.
+                    textScaler: TextScaler.noScaling,
                     style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,

@@ -34,7 +34,6 @@ func ventureFacts() snapshot {
 		IssuerSources: []issuerSource{{Name: "Venture X", SourceURL: "https://www.capitalone.com/credit-cards/venture-x/"}},
 		Wallet: []map[string]any{{
 			"name": "Venture X", "benefits": []string{"$300 Capital One Travel credit"},
-			"community_product_data": map[string]any{"benefits": []string{"$300 Capital One Travel credit"}},
 		}},
 	}
 }

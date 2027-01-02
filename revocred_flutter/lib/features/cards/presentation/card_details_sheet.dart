@@ -3,13 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/logic/card_detail_text.dart';
 import '../../../core/models/affiliate_offer.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/apply_offer_button.dart';
-import '../../../shared/widgets/community_card_details.dart';
+import '../../../shared/widgets/card_terms_sections.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/credit_card_view.dart';
 import '../../../shared/widgets/issuer_mark.dart';
@@ -228,7 +227,7 @@ class ReferenceCardDetailsSheet extends StatelessWidget {
           const SectionLabel('Rewards'),
           const SizedBox(height: 8),
           for (final rate in rates)
-            _DetailRow(icon: Icons.bolt_outlined, text: cardDetailText(rate)),
+            _DetailRow(icon: Icons.bolt_outlined, text: rate),
         ] else
           Text(
             'RevoCred does not have sourced rewards, credits or fee details for this card yet, so it is not part of the scored catalog. Check the issuer’s current terms.',

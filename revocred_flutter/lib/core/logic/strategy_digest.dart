@@ -41,6 +41,16 @@ String strategyTimingCaption(StrategyRoadmapSlot slot) => switch (slot.status) {
   StrategySlotStatus.unavailable => 'No application recommended',
 };
 
+/// The wait the plan asks for before its next card ("Apply 4+ months after
+/// opening Citi Double Cash"), or null when the card can come first.
+String? strategyNextWait(AppData data) {
+  final next = strategyRoadmapSlots(
+    data,
+  ).where((slot) => slot.status == StrategySlotStatus.next).firstOrNull;
+  if (next == null || !next.timing.contains('months after')) return null;
+  return next.timing;
+}
+
 /// The application spacing rule, in the member's terms.
 const strategySpacingRule =
     'Space applications at least ${StrategyPlan.firstGapMonths} months apart between card 1 and card 2, then at least ${StrategyPlan.laterGapMonths} months apart for each card after that.';

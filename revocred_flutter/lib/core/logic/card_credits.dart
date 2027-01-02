@@ -1,7 +1,4 @@
-import 'dart:convert';
-
-import '../data/reviewed_benefits.dart';
-import 'card_detail_text.dart';
+import 'money.dart';
 
 /// How often a credit's face value is granted, as far as the source says.
 enum CreditPeriod { year, month, stay, fourYears, unknown }
@@ -33,7 +30,7 @@ class CardCredit {
   int? get annualCents => period == CreditPeriod.year ? amountCents : null;
 
   String get amountLabel {
-    final money = formatCreditMoney(amountCents);
+    final money = formatCents(amountCents);
     return switch (period) {
       CreditPeriod.year => '$money/yr',
       CreditPeriod.month => '$money/mo',
@@ -75,6 +72,18 @@ class CardDetailGroups {
   /// Lines already represented by Credits, Rewards or the annual fee row.
   final List<String> hidden;
 
+  /// The first [count] reward rows. A card's everything-else rate above 1 is
+  /// always among them: it is the reason to hold a flat-rate card.
+  List<String> topRewards(int count) {
+    final top = rewards.take(count).toList();
+    final base = rewards
+        .skip(top.length)
+        .where((line) => _everythingElse.hasMatch(line) && _rateOf(line) > 1)
+        .firstOrNull;
+    if (base != null) top.last = base;
+    return top;
+  }
+
   /// Sum of credits with a known yearly face value. Others are left out.
   int get knownAnnualCreditCents =>
       credits.fold(0, (sum, credit) => sum + (credit.annualCents ?? 0));
@@ -84,70 +93,21 @@ class CardDetailGroups {
       credits.any((credit) => credit.annualCents == null);
 }
 
-String formatCreditMoney(int cents) {
-  final whole = (cents ~/ 100).toString().replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => ',',
-  );
-  final rest = cents % 100;
-  return rest == 0 ? '\$$whole' : '\$$whole.${rest.toString().padLeft(2, '0')}';
-}
-
 /// Sorts a card's benefit lines into credits, rewards, benefits and notes.
-///
-/// Credits come first from the reviewed benefit rules (face value and
-/// cadence), matched by [productId] or [cardId] and used only while their
-/// evidence line is still among [benefits]. Lines that state a dollar credit
-/// with a recognisable name are read conservatively as a fallback.
+/// Lines that state a dollar credit with a recognisable name become credits;
+/// every other line stays as the issuer wrote it.
 CardDetailGroups organizeCardDetails({
-  String cardId = '',
-  String productId = '',
   List<String> rewards = const [],
   List<String> benefits = const [],
   String annualFee = '',
 }) {
   final lines = _distinct(benefits).expand(_splitApplicationFeeLine).toList();
   final rewardLines = _distinct(rewards);
-  final lineKeys = lines.map(_key).toSet();
-
   final builders = <_CreditBuilder>[];
   final consumed = <String>{};
 
-  // 1. Reviewed, structured credits whose evidence is still on the card.
-  final reviewed = _reviewedCredits(
-    cardId,
-    productId,
-  ).where((rule) => lineKeys.contains(_key(rule.evidence))).toList();
-  final evidenceUse = <String, int>{};
-  for (final rule in reviewed) {
-    evidenceUse.update(_key(rule.evidence), (n) => n + 1, ifAbsent: () => 1);
-  }
-  for (final rule in reviewed) {
-    final builder = _CreditBuilder(
-      name: _cleanName(rule.title),
-      amountCents: rule.faceCents,
-      period: CreditPeriod.year,
-      cadence: _frequencyLabel(rule.freq),
-    )..sources.add(rule.evidence);
-    // A shared evidence line (a bundle) cannot describe each credit.
-    if (evidenceUse[_key(rule.evidence)] == 1) {
-      final description = _split(cardDetailText(rule.evidence)).$2;
-      if (description != null) {
-        final again = _parsePiece(description, fallbackName: rule.title);
-        if (again != null && again.amountCents == rule.faceCents) {
-          builder.addDetail(again.detail, parsed: true);
-        } else {
-          builder.addDetail(_cleanDetail(description), parsed: false);
-        }
-      }
-    }
-    builders.add(builder);
-    consumed.add(_key(rule.evidence));
-  }
-
-  // 2. Conservative text reading for every other line.
+  // 1. Dollar credits, read conservatively.
   for (final line in lines) {
-    if (consumed.contains(_key(line))) continue;
     final feeCredit = parseApplicationFeeCredit(line);
     final parsed = feeCredit != null ? [feeCredit] : parseDollarCredits(line);
     if (parsed.isEmpty) continue;
@@ -164,12 +124,12 @@ CardDetailGroups organizeCardDetails({
               period: credit.period,
             )
             ..sources.add(line)
-            ..addDetail(credit.detail, parsed: true),
+            ..addDetail(credit.detail),
         );
       } else {
         match
           ..sources.add(line)
-          ..addDetail(credit.detail, parsed: true);
+          ..addDetail(credit.detail);
       }
     }
   }
@@ -185,7 +145,7 @@ CardDetailGroups organizeCardDetails({
     for (final credit in ordered) ..._tokens(credit.name, strict: true),
   };
 
-  // 3. Everything else, in source order.
+  // 2. Everything else, in source order.
   final extraRewards = <String>[];
   final benefitOut = <String>[];
   final notes = <String>[];
@@ -196,11 +156,7 @@ CardDetailGroups organizeCardDetails({
       continue;
     }
     if (_isEarnLine(line)) {
-      if (_earnLineCovered(line, rewardLines)) {
-        hidden.add(line);
-      } else {
-        extraRewards.add(line);
-      }
+      extraRewards.add(line);
       continue;
     }
     final fee = _feeLine(line, annualFee);
@@ -221,6 +177,12 @@ CardDetailGroups organizeCardDetails({
     }
   }
 
+  // The issuer's own line says more than a short rate ("4x dining" against
+  // "4x at restaurants worldwide (up to $50,000 ...)"), so it takes its place.
+  rewardLines.removeWhere(
+    (rate) => extraRewards.any((line) => _sameEarnRate(rate, line)),
+  );
+
   return CardDetailGroups(
     credits: ordered,
     rewards: _highestFirst([...rewardLines, ...extraRewards]),
@@ -231,39 +193,10 @@ CardDetailGroups organizeCardDetails({
   );
 }
 
-/// Drops community lines about a benefit the reviewed catalog terms already
-/// describe, so a card does not list its lounges or fee credit twice.
-List<String> withoutCatalogRepeats(
-  Iterable<String> lines,
-  List<String> catalogBenefits,
-) => [
-  for (final line in lines)
-    if (!_benefitTopics.any(
-      (topic) =>
-          topic.hasMatch(_split(line).$1) &&
-          catalogBenefits.any(topic.hasMatch),
-    ))
-      line,
-];
-
-final _benefitTopics = [
-  for (final pattern in const [
-    r'\blounges?\b|priority pass',
-    r'global entry|precheck|\bnexus\b',
-    r'anniversary (?:bonus )?miles',
-    r'\brental\b',
-    r'trip cancell?ation',
-    r'dashpass',
-    r'cell phone protection',
-  ])
-    RegExp(pattern, caseSensitive: false),
-];
-
 /// Reads a Global Entry / TSA PreCheck / NEXUS application fee credit. It is
 /// granted once every four years, so it never counts toward a yearly total.
 /// Null when the line is something else or states no dollar amount.
-CardCredit? parseApplicationFeeCredit(String line) {
-  final text = cardDetailText(line);
+CardCredit? parseApplicationFeeCredit(String text) {
   if (!_applicationFee.hasMatch(text) ||
       !RegExp(r'\bcredit', caseSensitive: false).hasMatch(text)) {
     return null;
@@ -281,7 +214,7 @@ CardCredit? parseApplicationFeeCredit(String line) {
   ).hasMatch(text);
   final nexus = RegExp(r'\bnexus\b', caseSensitive: false).hasMatch(text);
   final lower = amounts.first < cents
-      ? ' (TSA PreCheck up to ${formatCreditMoney(amounts.first)})'
+      ? ' (TSA PreCheck up to ${formatCents(amounts.first)})'
       : '';
   return CardCredit(
     name: 'Global Entry / TSA PreCheck${nexus ? ' / NEXUS' : ''} credit',
@@ -290,7 +223,7 @@ CardCredit? parseApplicationFeeCredit(String line) {
     detail: fourYears
         ? 'One application fee every four years$lower'
         : 'Application fee credit$lower',
-    sources: [line],
+    sources: [text],
   );
 }
 
@@ -299,8 +232,7 @@ CardCredit? parseApplicationFeeCredit(String line) {
 /// A credit needs a leading dollar amount (optionally "Up to") followed by a
 /// name containing credit, cash or benefit. Multi-year credits are not read;
 /// see [parseApplicationFeeCredit]. A yearly period is only set when the text says so.
-List<CardCredit> parseDollarCredits(String line) {
-  final text = cardDetailText(line);
+List<CardCredit> parseDollarCredits(String text) {
   if (_notACredit.hasMatch(text)) return const [];
   final (title, description) = _split(text);
 
@@ -310,7 +242,7 @@ List<CardCredit> parseDollarCredits(String line) {
       return const [];
     }
     final piece = _parsePiece(description, fallbackName: title);
-    return piece == null ? const [] : [piece.toCredit(line)];
+    return piece == null ? const [] : [piece.toCredit(text)];
   }
 
   // "$N Title — description" (amount in the title).
@@ -329,7 +261,7 @@ List<CardCredit> parseDollarCredits(String line) {
         amountCents: head.amountCents,
         period: period,
         detail: sameAmount ? again.detail : _cleanDetail(description),
-      ).toCredit(line),
+      ).toCredit(text),
     ];
   }
 
@@ -338,57 +270,30 @@ List<CardCredit> parseDollarCredits(String line) {
   if (pieces.length > 1) {
     final parsed = pieces.map(_parsePiece).toList();
     if (parsed.every((p) => p != null)) {
-      return [for (final p in parsed) p!.toCredit(line)];
+      return [for (final p in parsed) p!.toCredit(text)];
     }
   }
   final piece = _parsePiece(text);
-  return piece == null ? const [] : [piece.toCredit(line)];
+  return piece == null ? const [] : [piece.toCredit(text)];
 }
 
 // ---------------------------------------------------------------------------
-
-class _ReviewedCredit {
-  const _ReviewedCredit(this.title, this.evidence, this.faceCents, this.freq);
-  final String title, evidence, freq;
-  final int faceCents;
-}
-
-final List<Map<String, dynamic>> _reviewedRules =
-    (jsonDecode(reviewedBenefitsJson) as List).cast<Map<String, dynamic>>();
-
-List<_ReviewedCredit> _reviewedCredits(String cardId, String productId) => [
-  for (final rule in _reviewedRules)
-    if (rule['kind'] == 'credit' &&
-        (rule['face_cents'] as num? ?? 0) > 0 &&
-        ((productId.isNotEmpty && rule['product_id'] == productId) ||
-            (cardId.isNotEmpty && rule['card_id'] == cardId)))
-      _ReviewedCredit(
-        (rule['title'] ?? '').toString(),
-        (rule['evidence'] ?? '').toString(),
-        (rule['face_cents'] as num).round(),
-        (rule['frequency'] ?? '').toString(),
-      ),
-];
 
 class _CreditBuilder {
   _CreditBuilder({
     required this.name,
     required this.amountCents,
     required this.period,
-    this.cadence = '',
   });
 
   final String name;
   final int amountCents;
   final CreditPeriod period;
-  final String cadence;
   final sources = <String>[];
-  final _parsed = <String>[];
-  final _raw = <String>[];
+  final _details = <String>[];
 
-  void addDetail(String detail, {required bool parsed}) {
-    if (detail.trim().isEmpty) return;
-    (parsed ? _parsed : _raw).add(detail.trim());
+  void addDetail(String detail) {
+    if (detail.trim().isNotEmpty) _details.add(detail.trim());
   }
 
   bool matches(int cents, String otherName) {
@@ -399,18 +304,16 @@ class _CreditBuilder {
     return mine.any(theirs.contains);
   }
 
-  CardCredit build() {
-    String longest(List<String> items) =>
-        items.fold('', (best, item) => item.length > best.length ? item : best);
-    final detail = _parsed.isNotEmpty ? longest(_parsed) : longest(_raw);
-    return CardCredit(
-      name: name,
-      amountCents: amountCents,
-      period: period,
-      detail: _withCadence(cadence, detail),
-      sources: List.unmodifiable(sources),
-    );
-  }
+  CardCredit build() => CardCredit(
+    name: name,
+    amountCents: amountCents,
+    period: period,
+    detail: _details.fold(
+      '',
+      (best, item) => item.length > best.length ? item : best,
+    ),
+    sources: List.unmodifiable(sources),
+  );
 }
 
 class _Parsed {
@@ -659,45 +562,6 @@ List<String> _semicolonParts(String text) {
   return parts;
 }
 
-/// Short cadence from the reviewed rule's `frequency` field.
-String _frequencyLabel(String frequency) {
-  final f = frequency.trim().toLowerCase();
-  final monthly = RegExp(r'^monthly,?\s*(\$\d+)$').firstMatch(f);
-  if (monthly != null) return '${monthly.group(1)} monthly';
-  final half = RegExp(r'^half-year,\s*(\$\d+) each half$').firstMatch(f);
-  if (half != null) return '${half.group(1)} each half-year';
-  final plus = RegExp(r'^monthly (\$\d+) plus (\$\d+) december$').firstMatch(f);
-  if (plus != null) {
-    return '${plus.group(1)} monthly plus ${plus.group(2)} in December';
-  }
-  final booking = RegExp(r'up to (\$\d+) per qualifying booking').firstMatch(f);
-  if (booking != null) return 'Up to ${booking.group(1)} per booking';
-  return switch (f) {
-    'calendar year' => 'Each calendar year',
-    'account anniversary year' => 'Each card anniversary year',
-    _ => '',
-  };
-}
-
-/// Prefixes the reviewed cadence unless the detail already states it.
-String _withCadence(String cadence, String detail) {
-  if (cadence.isEmpty) return detail;
-  if (detail.isEmpty) return cadence;
-  final lower = detail.toLowerCase();
-  final amount = _dollarAmount.firstMatch(cadence)?.group(0);
-  if (amount != null && lower.contains(amount.toLowerCase())) return detail;
-  if (cadence.startsWith('Each calendar year') &&
-      lower.contains('calendar year')) {
-    return detail;
-  }
-  if (cadence.startsWith('Each card anniversary year') &&
-      lower.contains('anniversary')) {
-    return detail;
-  }
-  if (amount == null && cadence == 'Each calendar year') return detail;
-  return '$cadence · ${detail[0].toLowerCase()}${detail.substring(1)}';
-}
-
 (String, String?) _split(String text) {
   final at = text.indexOf(' — ');
   if (at < 0) return (text, null);
@@ -736,27 +600,22 @@ final _earnStart = RegExp(
   r'^(?:unlimited\s+|earn\s+)?\d+(?:\.\d+)?\s*(?:x|%)(?=\s|$|\b)',
   caseSensitive: false,
 );
-final _multiplier = RegExp(
-  r'(\d+(?:\.\d+)?)\s*(x|%)(?![a-z])',
-  caseSensitive: false,
-);
-
 bool _isEarnLine(String line) => _earnStart.hasMatch(line.trim());
 
 /// Highest earn rate first; equal rates keep their source order and lines
 /// without a leading rate go last.
 List<String> _highestFirst(List<String> lines) {
-  num rate(String line) {
-    final text = _leadingRate(line);
-    return text == null ? -1 : num.parse(text.substring(0, text.length - 1));
-  }
-
   final indexed = lines.indexed.toList()
     ..sort((a, b) {
-      final order = rate(b.$2).compareTo(rate(a.$2));
+      final order = _rateOf(b.$2).compareTo(_rateOf(a.$2));
       return order != 0 ? order : a.$1.compareTo(b.$1);
     });
   return [for (final (_, line) in indexed) line];
+}
+
+num _rateOf(String line) {
+  final text = _leadingRate(line);
+  return text == null ? -1 : num.parse(text.substring(0, text.length - 1));
 }
 
 String? _leadingRate(String line) {
@@ -769,33 +628,34 @@ String? _leadingRate(String line) {
       : '${num.parse(match.group(1)!)}${match.group(2)!.toLowerCase()}';
 }
 
-/// An earn line repeats the earn rates when every rate it names is already
-/// shown, the first rate's row shares a word with it, and any dollar cap it
-/// states is shown there too. Otherwise it keeps information and is moved
-/// into Rewards.
-bool _earnLineCovered(String line, List<String> rewardLines) {
-  if (rewardLines.isEmpty) return false;
-  final shown = <String>{
-    for (final reward in rewardLines) ?_leadingRate(reward),
-  };
-  final rates = [
-    for (final match in _multiplier.allMatches(line))
-      '${num.parse(match.group(1)!)}${match.group(2)!.toLowerCase()}',
-  ];
-  if (rates.isEmpty || !rates.every(shown.contains)) return false;
-  final words = _tokens(line, earn: true);
-  final sameRate = rewardLines.where((r) => _leadingRate(r) == rates.first);
-  // A line with no distinctive words ("Unlimited 2x miles, every day") only
-  // restates the rate.
-  if (words.isNotEmpty &&
-      !sameRate.any((r) => _tokens(r, earn: true).any(words.contains))) {
-    return false;
+/// Whether an issuer line states a short rate label: the same leading rate for
+/// the same kind of purchase, in the issuer's words.
+bool _sameEarnRate(String rate, String line) {
+  final amount = _leadingRate(rate);
+  if (amount == null || amount != _leadingRate(line)) return false;
+  if (_everythingElse.hasMatch(rate)) return _everythingElse.hasMatch(line);
+  final text = line.toLowerCase();
+  for (final entry in _issuerWords.entries) {
+    if (!rate.toLowerCase().contains(entry.key)) continue;
+    return entry.value.any(text.contains);
   }
-  final rewardText = rewardLines.join(' ');
-  return _dollarAmount
-      .allMatches(line)
-      .every((match) => rewardText.contains(match.group(0)!));
+  final words = _tokens(rate, earn: true);
+  return words.isNotEmpty && _tokens(line, earn: true).any(words.contains);
 }
+
+/// The words issuers use for RevoCred's rate names.
+const _issuerWords = {
+  'dining': ['dining', 'restaurant'],
+  'groceries': ['grocer', 'supermarket'],
+  'flights': ['flight', 'air travel'],
+  'online shopping': ['online'],
+  'gas': ['gas station', 'gas and ev', 'at gas'],
+};
+
+final _everythingElse = RegExp(
+  r'\b(?:other|every|everything|everywhere|everyday|all purchases)\b',
+  caseSensitive: false,
+);
 
 /// Returns null when [line] is not a fee line; otherwise the parts worth
 /// keeping as notes once the fee already shown in the header is removed.
@@ -950,7 +810,7 @@ String _key(String value) =>
 List<String> _distinct(Iterable<String> values) {
   final seen = <String>{};
   return [
-    for (final value in values.map(cardDetailText))
-      if (value.trim().isNotEmpty && seen.add(_key(value))) value,
+    for (final value in values.map((value) => value.trim()))
+      if (value.isNotEmpty && seen.add(_key(value))) value,
   ];
 }

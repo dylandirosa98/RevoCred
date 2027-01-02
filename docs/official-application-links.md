@@ -74,6 +74,19 @@ scored: Platinum 5x direct flights (capped at $500,000 a year) and Sapphire
 Preferred 3x streaming. Not listed on the Platinum page that day, so not added:
 Equinox, Saks Fifth Avenue and SoulCycle credits.
 
+**2027-01-02 plain card details (migration 41).** Every catalog card (19) gets a
+new catalog version (`conservative-2027-01-02-v1`) written for members: one
+earning rate per line, each with its limit, no "verify" or ranking remarks, and
+the foreign transaction fee stated on every card. Each line was read that day on
+the card's product page. The exceptions are Discover it Cash Back's quarterly
+limit and foreign transaction fee, which come from Discover's other published
+pages because the product page does not state them. Streaming is now 3% for Savor
+and Savor for Students, as Capital One publishes. All offers are retired and
+republished on the new versions, plus Discover it Cash Back for the first time
+(`discover.com/credit-cards/cash-back/it-card/`). **All 19 links end on
+2027-07-01**: re-check the pages and publish again before then, or every Apply
+button disappears that day.
+
 When an affiliate partner is approved, revoke the card's official offer and
 publish the partner link with `"kind": "affiliate"`; the disclosure switches
 automatically. See [affiliate operations](affiliate-operations.md).
@@ -82,4 +95,5 @@ Placements counted: `recommendation`, `strategy`, `report`, `card_details`.
 Apply is offered on any browsed card the user does not own, but the top
 recommendation keeps the primary button and a "Recommended next move" label;
 other cards show an outlined button that reminds the user which card their
-strategy prioritizes. Rankings never read offer data.
+strategy prioritizes. When the plan asks for a wait before the next card, the
+wait is shown first and its button is outlined too. Rankings never read offer data.

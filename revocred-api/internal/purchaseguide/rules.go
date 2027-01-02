@@ -1,7 +1,10 @@
 package purchaseguide
 
 import (
+	"encoding/json"
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 
 	"github.com/revocred/revocred-api/internal/domain"
@@ -27,8 +30,8 @@ type rule struct {
 // the bound source record. New/changed labels fail closed to base/stored terms.
 var reviewed = map[string]map[string]rule{
 	"us-amex-gold": {
-		"Restaurants worldwide": {Categories: []string{"dining"}, Capped: true, Note: "Eligible restaurants; up to $50,000 per calendar year, then base rate. This cap is also in the newer issuer snapshot."},
-		"U.S. supermarkets":     {Categories: []string{"groceries"}, Capped: true, Note: "Eligible U.S. supermarkets only; excludes nonqualifying merchants. Known annual spending cap applies even if upstream cap metadata is missing."},
+		"Restaurants worldwide": {Categories: []string{"dining"}, Capped: true, Note: "Up to $50,000 per calendar year, then 1x."},
+		"U.S. supermarkets":     {Categories: []string{"groceries"}, Capped: true, Note: "U.S. supermarkets only, up to $25,000 per calendar year, then 1x."},
 	},
 }
 var storedCategories = map[string]string{
@@ -91,7 +94,8 @@ func applyRules(card domain.CatalogCard, category string, settings Settings, bas
 		}
 		base.Rate = rate
 		base.EarnLabel = earningLabel(rate, card)
-		base.Reason = "Explicit rent earning rule; confirm payment-route eligibility and fees."
+		base.Reason = "Its rate for rent"
+		base.Conditions = []string{"Check whether paying rent by card adds a fee."}
 		base.BaseRate = false
 		return base, conditional, true
 	}
@@ -103,6 +107,29 @@ func applyRules(card domain.CatalogCard, category string, settings Settings, bas
 		return base, conditional, true
 	}
 	return applyCommunity(card, category, settings, base)
+}
+
+const yearlyLimitNote = "This rate has a yearly spending limit."
+
+// capText says a source's spending limit in words, e.g. "Up to $6,000 per
+// year."; an unreadable limit is still mentioned, never shown raw.
+func capText(raw json.RawMessage) string {
+	if len(raw) == 0 || strings.TrimSpace(string(raw)) == "null" {
+		return ""
+	}
+	var limit struct {
+		Amount   float64 `json:"amount"`
+		Currency string  `json:"currency"`
+		Period   string  `json:"period"`
+	}
+	if json.Unmarshal(raw, &limit) != nil || limit.Amount <= 0 || limit.Currency != "USD" || limit.Period == "" {
+		return "This rate has a spending limit."
+	}
+	digits := strconv.FormatFloat(math.Round(limit.Amount), 'f', 0, 64)
+	for i := len(digits) - 3; i > 0; i -= 3 {
+		digits = digits[:i] + "," + digits[i:]
+	}
+	return "Up to $" + digits + " per " + strings.ReplaceAll(limit.Period, "_", " ") + "."
 }
 
 // applyStored ranks catalog-stored rates when no reviewed community record is
@@ -120,16 +147,16 @@ func applyStored(card domain.CatalogCard, category string, settings Settings, ba
 	candidate := base
 	candidate.Rate = rate
 	candidate.EarnLabel = earningLabel(rate, card)
-	candidate.Reason = "Stored category-specific earning rate."
+	candidate.Reason = "Its rate for this category"
 	candidate.BaseRate = false
 	candidate.Conditions = append([]string{}, base.Conditions...)
-	candidate.Conditions = append(candidate.Conditions, "Verify merchant eligibility and any spending caps with the issuer. Cap setting excludes known caps only; unknown limits are not inferred.")
+	candidate.Conditions = append(candidate.Conditions, "Some stores may not count. Check the issuer's terms.")
 	knownCap := (card.ID == "20000000-0000-4000-8000-000000000016" && (key == "dining" || key == "groceries")) ||
 		(card.ID == "20000000-0000-4000-8000-000000000017" && key == "flights") ||
 		// Blue Cash Everyday: $6,000 per year on each 3% category.
 		(card.ID == "20000000-0000-4000-8000-000000000025" && (key == "online_shopping" || key == "groceries" || key == "gas"))
 	if knownCap {
-		candidate.Conditions = append(candidate.Conditions, "Known capped product rule from the stored issuer snapshot; unused allowance is required.")
+		candidate.Conditions = append(candidate.Conditions, yearlyLimitNote)
 		if !settings.CapsAvailable {
 			return base, append(conditional, candidate)
 		}
@@ -161,9 +188,9 @@ func storedBookingOptions(card domain.CatalogCard, settings Settings, base Optio
 		candidate.EarnLabel = earningLabel(rate, card)
 		candidate.Reason = booking.reason
 		candidate.BaseRate = false
-		candidate.Conditions = []string{"Only for this booking type. Choose it as the booking context to rank this rate; merchant coding and issuer terms apply."}
+		candidate.Conditions = []string{"Only for this kind of booking."}
 		if card.ID == "20000000-0000-4000-8000-000000000017" && booking.key == "flights" {
-			candidate.Conditions = append(candidate.Conditions, "Known capped product rule from the stored issuer snapshot; unused allowance is required.")
+			candidate.Conditions = append(candidate.Conditions, yearlyLimitNote)
 		}
 		out = append(out, candidate)
 	}
@@ -188,11 +215,8 @@ func applyCommunity(card domain.CatalogCard, category string, settings Settings,
 			candidate.Conditions = append(candidate.Conditions, spec.Note)
 		}
 		hasCap := spec.Capped || (len(sourceRule.Cap) > 0 && strings.TrimSpace(string(sourceRule.Cap)) != "null")
-		if hasCap {
-			candidate.Conditions = append(candidate.Conditions, "Only while eligible spending remains below the source's cap.")
-		}
-		if len(sourceRule.Cap) > 0 && string(sourceRule.Cap) != "null" {
-			candidate.Conditions = append(candidate.Conditions, "Source spending cap: "+string(sourceRule.Cap))
+		if limit := capText(sourceRule.Cap); limit != "" && !spec.Capped {
+			candidate.Conditions = append(candidate.Conditions, limit)
 		}
 		if spec.Conditional || (hasCap && !settings.CapsAvailable) || (len(spec.Modes) > 0 && !contains(spec.Modes, settings.TravelMode)) {
 			if candidate.Rate > base.Rate {

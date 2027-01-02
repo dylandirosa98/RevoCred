@@ -6,7 +6,7 @@ import '../../core/models/app_models.dart';
 import '../../core/logic/card_art.dart';
 import '../../core/theme/app_theme.dart';
 import 'content_layout.dart';
-import 'community_card_details.dart';
+import 'card_terms_sections.dart';
 
 class CreditCardArt extends StatelessWidget {
   const CreditCardArt({
