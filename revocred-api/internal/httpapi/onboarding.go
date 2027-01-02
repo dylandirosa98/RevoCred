@@ -80,9 +80,11 @@ func (a *API) cardIndex(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusUnprocessableEntity, "validation_error", "search text is too long", nil)
 		return
 	}
-	if len(r.URL.Query()) > 1 {
-		writeError(w, r, http.StatusUnprocessableEntity, "validation_error", "unexpected query parameters", nil)
-		return
+	for name := range r.URL.Query() {
+		if name != "q" && name != "limit" {
+			writeError(w, r, http.StatusUnprocessableEntity, "validation_error", "unexpected query parameters", nil)
+			return
+		}
 	}
 	// A search with no letters or digits (an emoji, punctuation) names no card;
 	// without words to match, the query would return the whole index.

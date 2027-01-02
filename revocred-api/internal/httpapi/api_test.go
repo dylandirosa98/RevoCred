@@ -51,6 +51,8 @@ type fakeRepository struct {
 	plan           store.AIPlan
 	reminderStates map[string]domain.ReminderState
 	bootstrapData  *domain.Bootstrap
+	// searches records each card search as "query/limit".
+	searches []string
 }
 
 func (f *fakeRepository) AIPlan(_ context.Context, _ string, freeLimit, paidLimit int) (store.AIPlan, error) {
@@ -80,7 +82,8 @@ func (f *fakeRepository) RecordOfferClick(context.Context, string, string) (stri
 }
 
 func (f *fakeRepository) Ping(context.Context) error { return nil }
-func (f *fakeRepository) SearchReferenceCards(context.Context, string, int) ([]domain.ReferenceCard, error) {
+func (f *fakeRepository) SearchReferenceCards(_ context.Context, query string, limit int) ([]domain.ReferenceCard, error) {
+	f.searches = append(f.searches, fmt.Sprintf("%s/%d", query, limit))
 	return []domain.ReferenceCard{}, nil
 }
 func (f *fakeRepository) PreviewPlan(context.Context, domain.RecommendationInput) (domain.Bootstrap, error) {
