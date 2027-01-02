@@ -44,8 +44,12 @@ func TestMemoryRateLimiterBoundedEviction(t *testing.T) {
 			t.Fatalf("key %s denied: %v %v", key, allowed, err)
 		}
 	}
-	if allowed, err := limiter.Allow(context.Background(), "ip:3", 5, now.Add(10*time.Second)); err != nil || allowed {
-		t.Fatalf("expected cap rejection while entries active: allowed=%v err=%v", allowed, err)
+	// A full table must never turn a new visitor away, and stays bounded.
+	if allowed, err := limiter.Allow(context.Background(), "ip:3", 5, now.Add(10*time.Second)); err != nil || !allowed {
+		t.Fatalf("new visitor refused while the table is full: allowed=%v err=%v", allowed, err)
+	}
+	if len(limiter.entries) != 2 {
+		t.Fatalf("table grew to %d entries", len(limiter.entries))
 	}
 	if allowed, err := limiter.Allow(context.Background(), "ip:3", 5, now.Add(time.Minute)); err != nil || !allowed {
 		t.Fatalf("expected expired entries to be evicted: allowed=%v err=%v", allowed, err)

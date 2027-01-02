@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../../core/logic/person_name.dart';
 import '../../../core/logic/friendly_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -790,6 +791,7 @@ class _AuthFormPage extends StatelessWidget {
           textInputAction: TextInputAction.next,
           onSubmitted: (_) => FocusScope.of(context).nextFocus(),
           maxLength: 60,
+          inputFormatters: [personNameFormatter],
           decoration: const InputDecoration(
             labelText: 'Name (optional)',
             helperText: 'Used for your greeting. Never shown publicly.',

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/logic/person_name.dart';
 import '../../../core/data/onboarding_draft_store.dart';
 import '../../../core/logic/card_search.dart';
 import '../../../core/logic/spend_scale.dart';
@@ -1049,6 +1050,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
           textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.givenName],
           maxLength: 30,
+          inputFormatters: [personNameFormatter],
           onSubmitted: (_) => FocusScope.of(context).nextFocus(),
           decoration: const InputDecoration(
             labelText: 'First name',
@@ -1065,7 +1067,9 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.done,
           autofillHints: const [AutofillHints.familyName],
-          maxLength: 30,
+          // With the first name and a space, at most the server's 60.
+          maxLength: 29,
+          inputFormatters: [personNameFormatter],
           decoration: const InputDecoration(
             label: FittedBox(
               fit: BoxFit.scaleDown,

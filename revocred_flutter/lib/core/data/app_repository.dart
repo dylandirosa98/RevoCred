@@ -20,6 +20,23 @@ class AuthResult {
   final bool needsVerification;
 }
 
+/// A request the API refused. The status and code let the app say something
+/// useful; the server's own text is never shown as is.
+class ApiRequestException extends StateError {
+  ApiRequestException(super.message, this.status, this.code);
+  final int status;
+  final String code;
+
+  /// True when sending the same request again cannot succeed.
+  bool get isFinal =>
+      status >= 400 &&
+      status < 500 &&
+      !const {401, 408, 425, 429}.contains(status);
+
+  @override
+  String toString() => 'ApiRequestException($status, $code): $message';
+}
+
 abstract interface class AppRepository {
   String? get accountEmail;
   Future<List<CreditCard>> loadCatalog();

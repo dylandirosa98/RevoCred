@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -12,11 +13,14 @@ import (
 // snapshot, so a chart can never contain a value the model remembered or made up.
 
 type Block struct {
-	Ordered bool     `json:"ordered,omitempty"`
-	Type    string   `json:"type"` // heading, paragraph, bullets, chart, note
-	Text    string   `json:"text,omitempty"`
-	Items   []string `json:"items,omitempty"`
-	Chart   *Chart   `json:"chart,omitempty"`
+	Ordered bool `json:"ordered,omitempty"`
+	// Start is the first number of an ordered list that continues an earlier
+	// one, for example after bullets under an item. 0 means 1.
+	Start int      `json:"start,omitempty"`
+	Type  string   `json:"type"` // heading, paragraph, bullets, chart, note
+	Text  string   `json:"text,omitempty"`
+	Items []string `json:"items,omitempty"`
+	Chart *Chart   `json:"chart,omitempty"`
 }
 
 type Chart struct {
@@ -56,23 +60,29 @@ var chartNames = map[string]bool{
 // ParseReply turns a model reply into blocks, resolving every chart reference
 // against the snapshot. Unresolvable references are dropped rather than shown,
 // and stray numeric chart syntax never reaches the user.
-var orderedListPattern = regexp.MustCompile(`^\d+[.)]\s+`)
+var orderedListPattern = regexp.MustCompile(`^(\d{1,3})[.)]\s+`)
 
 func ParseReply(markdown string, facts snapshot) []Block {
 	blocks := []Block{}
 	lines := strings.Split(strings.ReplaceAll(markdown, "\r\n", "\n"), "\n")
 	var bullets []string
-	ordered := false
+	ordered, start := false, 0
 	flushBullets := func() {
 		if len(bullets) > 0 {
-			blocks = append(blocks, Block{Type: "bullets", Items: bullets, Ordered: ordered})
+			blocks = append(blocks, Block{Type: "bullets", Items: bullets, Ordered: ordered, Start: start})
 			bullets = nil
 		}
+		start = 0
 	}
-	for _, raw := range lines {
+	for index, raw := range lines {
 		line := strings.TrimSpace(raw)
 		switch {
 		case line == "":
+			// Models often leave a blank line between numbered items; the list
+			// goes on when its next item follows.
+			if len(bullets) > 0 && ordered && continuesList(lines[index+1:], len(bullets)+max(start, 1)) {
+				continue
+			}
 			flushBullets()
 		case strings.HasPrefix(line, "# "), strings.HasPrefix(line, "## "), strings.HasPrefix(line, "### "):
 			flushBullets()
@@ -89,6 +99,11 @@ func ParseReply(markdown string, facts snapshot) []Block {
 				flushBullets()
 			}
 			ordered = true
+			if len(bullets) == 0 {
+				if number := listNumber(line); number > 1 {
+					start = number
+				}
+			}
 			if item := clip(stripCharts(orderedListPattern.ReplaceAllString(line, "")), 360); item != "" {
 				bullets = append(bullets, item)
 			}
@@ -118,6 +133,28 @@ func ParseReply(markdown string, facts snapshot) []Block {
 		return fallbackBlocks()
 	}
 	return blocks
+}
+
+// listNumber is the number an ordered list line starts with, or 0.
+func listNumber(line string) int {
+	match := orderedListPattern.FindStringSubmatch(line)
+	if match == nil {
+		return 0
+	}
+	number, _ := strconv.Atoi(match[1])
+	return number
+}
+
+// continuesList reports whether the next line with text is list item next, or
+// another "1." from a model that leaves the counting to the reader.
+func continuesList(lines []string, next int) bool {
+	for _, raw := range lines {
+		if line := strings.TrimSpace(raw); line != "" {
+			number := listNumber(line)
+			return number == next || number == 1
+		}
+	}
+	return false
 }
 
 // A provider can occasionally stop after returning valid JSON but before it
@@ -369,7 +406,7 @@ func RenderText(blocks []Block) string {
 			for i, item := range block.Items {
 				prefix := "- "
 				if block.Ordered {
-					prefix = fmt.Sprintf("%d. ", i+1)
+					prefix = fmt.Sprintf("%d. ", i+max(block.Start, 1))
 				}
 				parts = append(parts, prefix+item)
 			}

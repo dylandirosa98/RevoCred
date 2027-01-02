@@ -51,7 +51,7 @@ func walletNamesExcept(wallet, exclude []domain.WalletCard) []string {
 		if held.Status != "active" || held.Card == nil || skip[held.CatalogCardID] {
 			continue
 		}
-		names = append(names, held.Card.Name)
+		names = append(names, strategy.HeldName(held.Card.Issuer, held.Card.Name))
 	}
 	return names
 }

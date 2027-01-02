@@ -118,7 +118,7 @@ func (a *API) putDisplayName(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(input.DisplayName)
 	if name == "" || utf8.RuneCountInString(name) > 60 || !printableName(name) {
 		writeError(w, r, http.StatusUnprocessableEntity, "validation_error",
-			"Enter a name of 1 to 60 letters, spaces, apostrophes or hyphens.", nil)
+			"Enter a name of 1 to 60 letters, digits, spaces, apostrophes or hyphens.", nil)
 		return
 	}
 	profile, err := a.repository.GetProfile(r.Context(), authenticatedUser(r.Context()).ID)

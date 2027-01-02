@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/revocred/revocred-api/internal/chat"
 	"github.com/revocred/revocred-api/internal/domain"
@@ -36,7 +37,7 @@ func (a *API) decodeChatInput(w http.ResponseWriter, r *http.Request) (chatInput
 		return input, false
 	}
 	input.Content = strings.TrimSpace(input.Content)
-	if input.Content == "" || len(input.Content) > 4000 {
+	if input.Content == "" || utf8.RuneCountInString(input.Content) > 4000 {
 		writeError(w, r, http.StatusUnprocessableEntity, "validation_error", "request validation failed", map[string]string{"content": "must contain 1 to 4000 characters"})
 		return input, false
 	}

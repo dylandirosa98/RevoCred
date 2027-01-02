@@ -1,3 +1,4 @@
+import '../logic/person_name.dart';
 import '../logic/playbook.dart';
 import 'ongoing_value.dart';
 export 'ongoing_value.dart';
@@ -352,12 +353,14 @@ class ChatBlock {
     this.text = '',
     this.items = const [],
     this.ordered = false,
+    this.start = 1,
     this.chart,
   });
 
   factory ChatBlock.fromJson(Map<String, dynamic> json) => ChatBlock(
     type: (json['type'] ?? '').toString(),
     ordered: json['ordered'] == true,
+    start: (json['start'] as num?)?.toInt() ?? 1,
     text: (json['text'] ?? '').toString(),
     items: ((json['items'] as List<dynamic>?) ?? const [])
         .map((item) => item.toString())
@@ -371,6 +374,9 @@ class ChatBlock {
   final String text;
   final List<String> items;
   final bool ordered;
+
+  /// The first number of an ordered list that continues an earlier one.
+  final int start;
   final ChatChart? chart;
 }
 
@@ -1214,7 +1220,9 @@ class QuestionnaireAnswers {
     'existing_card_ids': existingCardIds,
     if (addedCards.isNotEmpty)
       'added_cards': addedCards.map((card) => card.toJson()).toList(),
-    if (displayName.trim().isNotEmpty) 'display_name': displayName.trim(),
+    // A name the server refuses would fail the whole plan.
+    if (cleanPersonName(displayName).isNotEmpty)
+      'display_name': cleanPersonName(displayName),
   };
 }
 

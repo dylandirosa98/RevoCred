@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	_ "time/tzdata" // The server image has no time zone files.
 
 	"github.com/revocred/revocred-api/internal/domain"
 	"github.com/revocred/revocred-api/internal/strategy"
@@ -89,6 +90,7 @@ var supplementalCreditRules = []valuation.CreditRule{
 // active wallet, strategy playbook, and persisted reminder states.
 func Build(now time.Time, wallet []domain.WalletCard, playbook *strategy.Playbook, states map[string]domain.ReminderState) Feed {
 	nowUTC := now.UTC()
+	today := calendarTime(now)
 	out := Feed{
 		GeneratedAt: nowUTC,
 		Reminders:   make([]Reminder, 0),
@@ -132,7 +134,7 @@ func Build(now time.Time, wallet []domain.WalletCard, playbook *strategy.Playboo
 		// 1. Sourced recurring card credits (never on terms_unknown cards).
 		if !card.TermsUnknown {
 			for _, rule := range rulesByCard[card.ID] {
-				rem := buildCreditReminder(nowUTC, item, rule, renewalMonth)
+				rem := buildCreditReminder(today, item, rule, renewalMonth)
 				applyState(&rem, nowUTC, states)
 				out.Reminders = append(out.Reminders, rem)
 			}
@@ -140,7 +142,7 @@ func Build(now time.Time, wallet []domain.WalletCard, playbook *strategy.Playboo
 
 		// 2. Annual fee check-ins & renewal-month prompt for fee-bearing cards.
 		if card.AnnualFeeCents > 0 {
-			if rem, ok := buildAnnualFeeReminder(nowUTC, item, renewalMonth); ok {
+			if rem, ok := buildAnnualFeeReminder(today, item, renewalMonth); ok {
 				applyState(&rem, nowUTC, states)
 				out.Reminders = append(out.Reminders, rem)
 			}
@@ -179,7 +181,7 @@ func Build(now time.Time, wallet []domain.WalletCard, playbook *strategy.Playboo
 				Priority:    PriorityLow,
 				Status:      StatusActive,
 				Title:       fmt.Sprintf("Next strategy step: %s", nextName),
-				Detail:      strategyDetail(nowUTC, playbook, activeWallet),
+				Detail:      strategyDetail(today, playbook, activeWallet),
 				DueAt:       strategyDueAt(playbook, activeWallet),
 				CardName:    nextName,
 				ActionKind:  ActionOpenStrategy,
@@ -438,6 +440,26 @@ func effectiveRenewalMonth(item domain.WalletCard) int {
 		return int(item.OpenedOn.UTC().Month())
 	}
 	return 0
+}
+
+// Credits end with the calendar month where the member lives, which the server
+// does not know. Pacific time is the last large US time zone to reach a new
+// month, so no credit disappears while someone can still use it.
+var calendarZone = mustLoadLocation("America/Los_Angeles")
+
+func mustLoadLocation(name string) *time.Location {
+	location, err := time.LoadLocation(name)
+	if err != nil {
+		panic(err)
+	}
+	return location
+}
+
+// calendarTime is the date and time on the wall in calendarZone, written as
+// UTC because every calendar date in this package is UTC.
+func calendarTime(now time.Time) time.Time {
+	local := now.In(calendarZone)
+	return time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), local.Minute(), local.Second(), 0, time.UTC)
 }
 
 func applyState(rem *Reminder, now time.Time, states map[string]domain.ReminderState) {

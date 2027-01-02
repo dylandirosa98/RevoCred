@@ -566,7 +566,7 @@ String _family(String name) {
   final key = _normalize(name);
   if (key.contains('savor')) return 'savor';
   if (key.contains('quicksilver')) return 'quicksilver';
-  if (key.contains('freedomrise') || key.contains('rise')) return 'freedomrise';
+  if (key.contains('freedomrise') || key == 'rise') return 'freedomrise';
   if (key.contains('freedomflex') || key == 'flex') return 'freedomflex';
   if (key.contains('freedomunlimited') || key == 'unlimited') {
     return 'freedomunlimited';
@@ -576,8 +576,8 @@ String _family(String name) {
   }
   if (key.contains('sapphirereserve') || key == 'csr') return 'sapphirereserve';
   if (key.contains('venturex')) return 'venturex';
-  if (key.contains('platinum')) return 'platinum';
-  if (key.contains('gold')) return 'gold';
+  if (_amexMetal(key, 'platinum')) return 'platinum';
+  if (_amexMetal(key, 'gold')) return 'gold';
   if (key.contains('doublecash')) return 'doublecash';
   if (key.contains('strataelite')) return 'strataelite';
   // Strata Premier (\$95 travel card) and Strata (\$0) are different products;
@@ -587,6 +587,15 @@ String _family(String name) {
   // Any current Bilt card already routes rent or mortgage through Bilt.
   if (key.contains('bilt')) return 'bilt';
   return key;
+}
+
+// Mirrors amexMetal in the API: other banks' "Gold" and "Platinum" cards, and
+// Amex's Delta cards, never cover the Amex Gold or Platinum role.
+bool _amexMetal(String key, String metal) {
+  if (!key.contains(metal) || key.contains('delta')) return false;
+  if (key.contains('americanexpress')) return true;
+  final rest = key.replaceFirst(RegExp('^(the)?(business)?'), '');
+  return rest == metal || rest == '${metal}card';
 }
 
 String _normalize(String value) {

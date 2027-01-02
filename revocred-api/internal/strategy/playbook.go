@@ -373,7 +373,7 @@ func family(name string) string {
 		return "savor"
 	case strings.Contains(key, "quicksilver"):
 		return "quicksilver"
-	case strings.Contains(key, "freedomrise") || strings.Contains(key, "rise"):
+	case strings.Contains(key, "freedomrise") || key == "rise":
 		return "freedomrise"
 	case strings.Contains(key, "freedomflex") || key == "flex":
 		return "freedomflex"
@@ -385,9 +385,9 @@ func family(name string) string {
 		return "sapphirereserve"
 	case strings.Contains(key, "venturex"):
 		return "venturex"
-	case strings.Contains(key, "platinum"):
+	case amexMetal(key, "platinum"):
 		return "platinum"
-	case strings.Contains(key, "gold"):
+	case amexMetal(key, "gold"):
 		return "gold"
 	case strings.Contains(key, "doublecash"):
 		return "doublecash"
@@ -405,6 +405,46 @@ func family(name string) string {
 	default:
 		return key
 	}
+}
+
+// amexMetal reports whether a normalized name is American Express's own Gold or
+// Platinum card. Many banks sell a "Gold" or "Platinum" card, and Amex's Delta
+// cards use the same words, so the word alone proves nothing.
+func amexMetal(key, metal string) bool {
+	if !strings.Contains(key, metal) || strings.Contains(key, "delta") {
+		return false
+	}
+	if strings.Contains(key, "americanexpress") {
+		return true
+	}
+	rest := strings.TrimPrefix(key, "the")
+	rest = strings.TrimPrefix(rest, "business")
+	return rest == metal || rest == metal+"card"
+}
+
+// familyIssuers names the bank behind each product family whose short name
+// other banks also use.
+var familyIssuers = map[string][]string{
+	"platinum": {"american express", "amex"}, "gold": {"american express", "amex"},
+	"freedomrise": {"chase"}, "freedomflex": {"chase"}, "freedomunlimited": {"chase"},
+	"savor": {"capital one"}, "quicksilver": {"capital one"}, "strata": {"citi"},
+}
+
+// HeldName is the name to plan with for a card someone owns. A card that only
+// shares its short name with a plan card, such as Capital One's "Platinum", is
+// told apart by its bank so that it never covers the other bank's role.
+func HeldName(issuer, name string) string {
+	issuers, shared := familyIssuers[family(name)]
+	bank := strings.ToLower(strings.TrimSpace(issuer))
+	if !shared || bank == "" {
+		return name
+	}
+	for _, want := range issuers {
+		if strings.Contains(bank, want) {
+			return name
+		}
+	}
+	return strings.TrimSpace(issuer) + " " + name
 }
 
 func normalize(value string) string {

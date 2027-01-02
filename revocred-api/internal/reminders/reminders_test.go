@@ -296,3 +296,31 @@ func findStrategyReminder(t *testing.T, feed Feed) Reminder {
 	t.Fatalf("no strategy reminder in %+v", feed.Reminders)
 	return Reminder{}
 }
+
+// The evening of January 31 in the US is already February in UTC. January's
+// credit must still be there.
+func TestMonthlyCreditsEndWithTheMonthInTheUS(t *testing.T) {
+	card := domain.CatalogCard{ID: "20000000-0000-4000-8000-000000000016", Name: "Amex Gold", Issuer: "American Express", AnnualFeeCents: 32500}
+	wallet := []domain.WalletCard{{ID: "w1", Status: "active", CatalogCardID: card.ID, Card: &card}}
+	period := func(now string) string {
+		at, err := time.Parse(time.RFC3339, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range Build(at, wallet, nil, nil).Reminders {
+			if strings.Contains(item.Key, "2027-0") && item.Kind == KindCredit {
+				return item.PeriodLabel
+			}
+		}
+		return ""
+	}
+	for now, want := range map[string]string{
+		"2027-01-31T19:30:00-08:00": "Jan 2027",
+		"2027-01-31T23:59:00-05:00": "Jan 2027",
+		"2027-02-01T09:00:00-05:00": "Feb 2027",
+	} {
+		if got := period(now); got != want {
+			t.Errorf("%s: got %q want %q", now, got, want)
+		}
+	}
+}

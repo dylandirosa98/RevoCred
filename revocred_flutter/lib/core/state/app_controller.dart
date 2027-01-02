@@ -177,6 +177,7 @@ class AppController extends Notifier<AppState> {
   Future<void> _refresh() async {
     final generation = _sessionGeneration;
     state = state.copyWith(isLoading: true, clearError: true);
+    String? notice;
     try {
       var data = await _repository.loadAppData();
       if (generation != _sessionGeneration) return;
@@ -192,9 +193,17 @@ class AppController extends Notifier<AppState> {
       if (!_config.useMocks &&
           pending != null &&
           data.questionnaireAnswers == null) {
-        await _repository.saveQuestionnaire(pending);
-        if (generation != _sessionGeneration) return;
-        data = await _repository.loadAppData();
+        try {
+          await _repository.saveQuestionnaire(pending);
+          if (generation != _sessionGeneration) return;
+          data = await _repository.loadAppData();
+        } on ApiRequestException catch (error) {
+          // A plan the server will never take must not keep the member out of
+          // their account; the questionnaire simply asks again.
+          if (!error.isFinal) rethrow;
+          notice =
+              'Your saved answers could not be restored. Please answer the questions again.';
+        }
         if (generation != _sessionGeneration) return;
         await draftStore.clear();
       }
@@ -212,6 +221,7 @@ class AppController extends Notifier<AppState> {
         isLoading: false,
         data: data,
         clearError: true,
+        actionMessage: notice,
       );
     } catch (error) {
       if (generation != _sessionGeneration) return;

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/logic/person_name.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/models/chat_errors.dart';
 import '../../../core/state/app_controller.dart';
@@ -333,6 +334,7 @@ Future<void> _editName(
         onChanged: (value) => edited = value,
         autofocus: true,
         maxLength: 60,
+        inputFormatters: [personNameFormatter],
         textCapitalization: TextCapitalization.words,
         decoration: const InputDecoration(labelText: 'Name'),
       ),

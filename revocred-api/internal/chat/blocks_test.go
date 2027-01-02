@@ -188,3 +188,42 @@ func TestOrderedHeadingsAndSourceURLs(t *testing.T) {
 		t.Fatalf("URL clipped: %s", got)
 	}
 }
+
+func TestNumberedListsKeepCounting(t *testing.T) {
+	numbers := func(markdown string) string {
+		var out []string
+		for _, line := range strings.Split(RenderText(ParseReply(markdown, snapshot{})), "\n") {
+			if strings.TrimSpace(line) != "" {
+				out = append(out, line)
+			}
+		}
+		return strings.Join(out, "|")
+	}
+	for markdown, want := range map[string]string{
+		"1. A\n\n2. B\n\n3. C":                   "1. A|2. B|3. C",
+		"1. A\n\n1. B":                           "1. A|2. B",
+		"1. A\n   - x\n   - y\n2. B\n\n3. C":     "1. A|- x|- y|2. B|3. C",
+		"1. A\n2. B\n\nThen this.\n\n1. C\n2. D": "1. A|2. B|Then this.|1. C|2. D",
+		"1. A\n\nSome words.\n\n2. B":            "1. A|Some words.|2. B",
+		"- A\n\n- B":                             "- A|- B",
+	} {
+		if got := numbers(markdown); got != want {
+			t.Errorf("%q: got %q want %q", markdown, got, want)
+		}
+	}
+}
+
+func TestBasicCategoryNeedsWholeWords(t *testing.T) {
+	for question, want := range map[string]string{
+		"which card for restaurants?":     "dining",
+		"best card for my las vegas show": "",
+		"my trip to las vegas":            "travel",
+		"best card for gas?":              "gas",
+		"what is the current rate":        "",
+		"which card for groceries":        "groceries",
+	} {
+		if got := basicCategory(question, snapshot{}); got != want {
+			t.Errorf("%q: got %q want %q", question, got, want)
+		}
+	}
+}

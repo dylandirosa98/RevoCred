@@ -65,8 +65,13 @@ func (l *MemoryRateLimiter) Allow(_ context.Context, key string, limit int, now 
 				delete(l.entries, k)
 			}
 		}
-		if len(l.entries) >= maxKeys {
-			return false, nil
+		// Still full: forget some counters rather than turn every new visitor
+		// away. Map order is random, so nobody can choose which ones go.
+		for k := range l.entries {
+			if len(l.entries) < maxKeys {
+				break
+			}
+			delete(l.entries, k)
 		}
 	}
 	if !now.Before(current.until) {

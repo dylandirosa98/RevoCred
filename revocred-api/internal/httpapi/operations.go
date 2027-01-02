@@ -97,14 +97,26 @@ func (a *API) rateLimit(next http.Handler) http.Handler {
 func (a *API) clientIP(r *http.Request) string {
 	if a.clientIPHeader != "" {
 		if ip := net.ParseIP(strings.TrimSpace(r.Header.Get(a.clientIPHeader))); ip != nil {
-			return ip.String()
+			return clientNetwork(ip)
 		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
+	if ip := net.ParseIP(host); ip != nil {
+		return clientNetwork(ip)
+	}
 	return host
+}
+
+// clientNetwork is the address itself for IPv4 and the /64 block for IPv6: one
+// phone or home line holds a whole /64, so single addresses there count nobody.
+func clientNetwork(ip net.IP) string {
+	if ip.To4() != nil {
+		return ip.String()
+	}
+	return ip.Mask(net.CIDRMask(64, 128)).String()
 }
 
 func (a *API) tooMany(w http.ResponseWriter, r *http.Request) {

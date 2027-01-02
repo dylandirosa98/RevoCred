@@ -144,7 +144,7 @@ func validateRecommendation(input domain.RecommendationInput) map[string]string 
 	validateAddedCards(input.AddedCards, errors)
 	if name := strings.TrimSpace(input.DisplayName); name != "" {
 		if utf8.RuneCountInString(name) > 60 || !printableName(name) {
-			errors["display_name"] = "must be 1 to 60 letters, spaces, apostrophes or hyphens"
+			errors["display_name"] = "must be 1 to 60 letters, digits, spaces, apostrophes or hyphens"
 		}
 	}
 	if len(input.ExistingCardIDs) > 50 {
@@ -258,13 +258,15 @@ func validateAddedCards(cards []domain.OnboardingCard, out map[string]string) {
 	}
 }
 
-// printableName allows the letters and marks of any script plus the punctuation
-// people actually put in names, and nothing else.
+// printableName allows the letters, marks and digits of any script plus the
+// punctuation people put in names, and nothing else. Phones type the curly
+// apostrophe by default, so refusing it would refuse every O’Brien. The app's
+// name fields accept the same characters (lib/core/logic/person_name.dart).
 func printableName(value string) bool {
 	for _, r := range value {
 		switch {
 		case unicode.IsLetter(r), unicode.IsMark(r):
-		case r == ' ', r == '\'', r == '-', r == '.':
+		case unicode.IsDigit(r), strings.ContainsRune(" '’‘-.,", r):
 		default:
 			return false
 		}

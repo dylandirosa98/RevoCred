@@ -60,7 +60,7 @@ func TestClientIPTrustsOnlyConfiguredEdgeHeader(t *testing.T) {
 		t.Fatalf("unconfigured header was trusted: %s", got)
 	}
 	edge := &API{clientIPHeader: "X-Real-IP"}
-	for realIP, want := range map[string]string{"203.0.113.9": "203.0.113.9", " 2001:db8::1 ": "2001:db8::1", "": "10.0.0.1", "not-an-ip": "10.0.0.1"} {
+	for realIP, want := range map[string]string{"203.0.113.9": "203.0.113.9", " 2001:db8::1 ": "2001:db8::", "2001:db8::abcd:1": "2001:db8::", "2001:db8:0:1::1": "2001:db8:0:1::", "": "10.0.0.1", "not-an-ip": "10.0.0.1"} {
 		if got := edge.clientIP(request(realIP)); got != want {
 			t.Fatalf("X-Real-IP %q: got %s want %s", realIP, got, want)
 		}

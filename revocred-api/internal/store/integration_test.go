@@ -76,6 +76,17 @@ func TestPostgresIntegration(t *testing.T) {
 	if _, err = repo.CreateCustomCard(ctx, b, draft); err != nil {
 		t.Fatalf("same name across accounts: %v", err)
 	}
+	if _, err = repo.CreateCustomCard(ctx, b, draft); !errors.Is(err, ErrConflict) {
+		t.Fatalf("same card twice: %v", err)
+	}
+	otherBank := draft
+	otherBank.Issuer = "Another Bank"
+	if _, err = repo.CreateCustomCard(ctx, b, otherBank); err != nil {
+		t.Fatalf("same name from another bank: %v", err)
+	}
+	if _, err = repo.CreateCustomCard(ctx, b, otherBank); !errors.Is(err, ErrConflict) {
+		t.Fatalf("second bank's card twice: %v", err)
+	}
 	if _, err = repo.CreateWalletCard(ctx, b, domain.CreateWalletCard{CatalogCardID: mine.CatalogCardID, Status: "active"}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("cross-owner insert: %v", err)
 	}

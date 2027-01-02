@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"sort"
 	"strconv"
 	"strings"
@@ -362,7 +363,16 @@ func (p *Postgres) CreateCustomCard(ctx context.Context, userID string, input do
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	slug := customSlug(input.Name)
-	var cardID, referenceSlug string
+	var cardID, referenceSlug, sameNameIssuer string
+	// Two banks can sell a card under one name; only the same bank's card is a
+	// duplicate.
+	err = tx.QueryRow(ctx, `SELECT issuer FROM revocred.catalog_cards WHERE owner_user_id = $1 AND slug = $2`, userID, slug).Scan(&sameNameIssuer)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return domain.WalletCard{}, fmt.Errorf("check custom card name: %w", err)
+	}
+	if err == nil && !strings.EqualFold(strings.TrimSpace(sameNameIssuer), strings.TrimSpace(input.Issuer)) {
+		slug = issuerSlug(slug, input.Issuer)
+	}
 	// Link the card to the search-index row with the exact same issuer and
 	// name, if any. The link identifies the product; it never overrides terms
 	// the cardholder entered.
@@ -437,6 +447,16 @@ RETURNING id::text, user_id::text, catalog_card_id::text, nickname, status, open
 	}
 	applyCommunityTerms(item.Card, p.communityTermsFor(referenceSlug))
 	return item, nil
+}
+
+// issuerSlug keeps a second card with the same name apart from the first.
+func issuerSlug(slug, issuer string) string {
+	sum := fnv.New32a()
+	_, _ = sum.Write([]byte(strings.ToLower(strings.TrimSpace(issuer))))
+	if len(slug) > 31 {
+		slug = strings.TrimRight(slug[:31], "-")
+	}
+	return fmt.Sprintf("%s-%08x", slug, sum.Sum32())
 }
 
 func customSlug(name string) string {
@@ -743,7 +763,7 @@ func walletNames(wallet []domain.WalletCard) []string {
 		if item.Status != "active" || item.Card == nil {
 			continue
 		}
-		names = append(names, item.Card.Name)
+		names = append(names, strategy.HeldName(item.Card.Issuer, item.Card.Name))
 	}
 	return names
 }

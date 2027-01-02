@@ -153,17 +153,7 @@ func (DeterministicProvider) Reply(_ context.Context, prompt string, groundedCon
 		return finish(blocks)
 	}
 
-	category := ""
-	for _, candidate := range basicCategories(facts) {
-		if strings.Contains(normalized, candidate) {
-			category = strings.TrimSuffix(candidate, "ies")
-			if candidate == "groceries" || candidate == "grocery" {
-				category = "groceries"
-			}
-			break
-		}
-	}
-	if category != "" {
+	if category := basicCategory(normalized, facts); category != "" {
 		var best *domain.CatalogCard
 		rate := 0.0
 		for _, item := range groundedContext.Wallet {
@@ -230,12 +220,7 @@ var cardNameNoise = map[string]bool{
 // mention wins; otherwise the card with the most distinctive name words
 // matched wins, wallet cards first on ties. Generic words never match alone.
 func matchCard(normalized string, facts snapshot) map[string]any {
-	words := map[string]bool{}
-	for _, word := range strings.FieldsFunc(normalized, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '\'')
-	}) {
-		words[word] = true
-	}
+	words := questionWords(normalized)
 	var best map[string]any
 	bestScore := 0
 	for _, entry := range append(append([]map[string]any{}, facts.Wallet...), facts.Catalog...) {
@@ -260,12 +245,48 @@ func matchCard(normalized string, facts snapshot) map[string]any {
 	return best
 }
 
-func basicCategories(f snapshot) []string {
-	out := []string{"dining", "groceries", "grocery", "travel", "gas", "rent"}
-	for _, g := range f.PurchaseGuide {
-		if g.Category != "" {
-			out = append(out, strings.ToLower(g.Category))
+// categoryWords maps everyday words to the spending category they mean.
+var categoryWords = []struct {
+	category string
+	words    []string
+}{
+	{"dining", []string{"dining", "restaurant", "restaurants", "takeout", "food", "eat", "eating", "dinner", "lunch", "breakfast", "coffee"}},
+	{"groceries", []string{"groceries", "grocery", "supermarket", "supermarkets"}},
+	{"gas", []string{"gas", "gasoline", "fuel"}},
+	{"travel", []string{"travel", "traveling", "trip", "trips", "vacation", "flight", "flights", "hotel", "hotels", "airfare"}},
+	{"rent", []string{"rent", "mortgage"}},
+}
+
+// basicCategory finds the spending category a question names. Whole words only:
+// "Las Vegas" is not about gas.
+func basicCategory(normalized string, f snapshot) string {
+	words := questionWords(normalized)
+	for _, entry := range categoryWords {
+		for _, word := range entry.words {
+			if words[word] {
+				return entry.category
+			}
 		}
 	}
-	return out
+	for _, guide := range f.PurchaseGuide {
+		category := strings.ToLower(guide.Category)
+		all := category != ""
+		for word := range questionWords(category) {
+			all = all && words[word]
+		}
+		if all {
+			return category
+		}
+	}
+	return ""
+}
+
+func questionWords(normalized string) map[string]bool {
+	words := map[string]bool{}
+	for _, word := range strings.FieldsFunc(normalized, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '\'')
+	}) {
+		words[word] = true
+	}
+	return words
 }

@@ -272,3 +272,39 @@ func TestBuildPlaybookUnknownOrRetiredCodeIsEmpty(t *testing.T) {
 		}
 	}
 }
+
+// Many banks sell a "Gold" or "Platinum" card. Only American Express's own may
+// cover those roles, whatever the member owns.
+func TestOtherBanksCardsDoNotCoverAPlanRole(t *testing.T) {
+	for _, held := range []struct{ issuer, name, covers string }{
+		{"American Express", "Amex Gold", "Amex Gold"},
+		{"American Express", "American Express® Gold Card", "Amex Gold"},
+		{"Amex", "Gold", "Amex Gold"},
+		{"American Express", "The Platinum Card®", "Platinum"},
+		{"American Express", "Platinum", "Platinum"},
+		{"American Express", "Business Platinum Card®", "Platinum"},
+		{"", "Platinum", "Platinum"},
+		{"Chase", "Chase Freedom Rise Credit Card", "Freedom Rise"},
+		{"American Express", "Delta SkyMiles Gold", ""},
+		{"American Express", "Delta SkyMiles Platinum Business American Express Card", ""},
+		{"Coastal Community Bank", "Robinhood Gold Card", ""},
+		{"PenFed Credit Union", "PenFed Gold Visa® Card", ""},
+		{"Capital One", "Platinum", ""},
+		{"Capital One", "Platinum Secured", ""},
+		{"Citi", "AAdvantage Platinum Select", ""},
+		{"Some Bank", "Gold", ""},
+		{"Enterprise Bank", "Enterprise Bank Visa", ""},
+		{"Sunrise Credit Union", "Sunrise Credit Union Visa", ""},
+	} {
+		name := HeldName(held.issuer, held.name)
+		for _, role := range []string{"Amex Gold", "Platinum", "Freedom Rise"} {
+			match, _ := matchWallet(role, []string{name})
+			if covered := match != ""; covered != (role == held.covers) {
+				t.Errorf("%s %q as %q: covers %s = %v", held.issuer, held.name, name, role, covered)
+			}
+		}
+	}
+	if got := HeldName("Capital One", "Platinum"); got != "Capital One Platinum" {
+		t.Errorf("name shown for another bank's Platinum: %q", got)
+	}
+}

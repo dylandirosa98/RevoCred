@@ -85,7 +85,7 @@ class ChatBlocksView extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 8, right: 10),
                       child: block.ordered
                           ? Text(
-                              '${itemIndex + 1}.',
+                              '${itemIndex + block.start}.',
                               style: TextStyle(color: accent),
                             )
                           : Container(

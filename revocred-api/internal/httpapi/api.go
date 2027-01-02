@@ -306,7 +306,7 @@ func (a *API) postCustomWallet(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := a.repository.CreateCustomCard(r.Context(), authenticatedUser(r.Context()).ID, input)
 	if errors.Is(err, store.ErrConflict) {
-		writeError(w, r, http.StatusConflict, "wallet_card_exists", "a custom card with this name already exists", nil)
+		writeError(w, r, http.StatusConflict, "wallet_card_exists", "this card is already in the wallet", nil)
 		return
 	}
 	if err != nil {
@@ -406,7 +406,7 @@ func (a *API) putStrategy(w http.ResponseWriter, r *http.Request) {
 	names := make([]string, 0, len(wallet))
 	for _, item := range wallet {
 		if item.Status == "active" && item.Card != nil {
-			names = append(names, item.Card.Name)
+			names = append(names, strategy.HeldName(item.Card.Issuer, item.Card.Name))
 		}
 	}
 	playbook := strategy.Build(input.StrategyCode, names, nil)

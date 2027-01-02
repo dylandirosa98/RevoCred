@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 
@@ -38,7 +39,7 @@ func (a *API) applyOffer(w http.ResponseWriter, r *http.Request) {
 	}
 	destination, err := a.repository.RecordOfferClick(r.Context(), r.PathValue("id"), placement)
 	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, r, http.StatusNotFound, "offer_unavailable", "This offer is no longer available. Return to RevoCred to refresh your options.", nil)
+		offerUnavailable(w, r)
 		return
 	}
 	if err != nil {
@@ -46,11 +47,32 @@ func (a *API) applyOffer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !affiliate.ValidDestination(destination) {
-		writeError(w, r, http.StatusNotFound, "offer_unavailable", "This offer is unavailable.", nil)
+		offerUnavailable(w, r)
 		return
 	}
 	w.Header().Set("Location", destination)
 	w.WriteHeader(http.StatusFound)
+}
+
+const offerUnavailablePage = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Link no longer available</title>
+<style>body{font:17px/1.5 system-ui,sans-serif;max-width:34rem;margin:20vh auto 0;padding:0 24px;color:#15182d}</style></head>
+<body><h1>This link is no longer available</h1>
+<p>Go back to RevoCred to see current options, or look up the card on its issuer's own website.</p></body></html>
+`
+
+// offerUnavailable answers a person who tapped an old link with a readable
+// page, and API clients with the usual error.
+func offerUnavailable(w http.ResponseWriter, r *http.Request) {
+	if !strings.Contains(r.Header.Get("Accept"), "text/html") {
+		writeError(w, r, http.StatusNotFound, "offer_unavailable", "This offer is no longer available. Return to RevoCred to refresh your options.", nil)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+	w.WriteHeader(http.StatusNotFound)
+	_, _ = io.WriteString(w, offerUnavailablePage)
 }
 
 func isPrefetch(value string) bool {

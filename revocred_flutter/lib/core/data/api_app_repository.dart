@@ -16,17 +16,6 @@ import 'app_repository.dart';
 import 'auth_link.dart';
 import 'explore_rewards_asset.dart';
 
-/// A request the API refused. The status and code let the app say something
-/// useful; the server's own text is never shown as is.
-class ApiRequestException extends StateError {
-  ApiRequestException(super.message, this.status, this.code);
-  final int status;
-  final String code;
-
-  @override
-  String toString() => 'ApiRequestException($status, $code): $message';
-}
-
 class ApiAppRepository implements AppRepository, AIPlanSource {
   ApiAppRepository({
     required this.baseUrl,
