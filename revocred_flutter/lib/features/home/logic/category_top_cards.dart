@@ -3,9 +3,8 @@ import '../../../core/models/app_models.dart';
 
 /// Home purchase categories that have a row in the client's best-card-per-
 /// category table (strategy.CategoryTable in revocred-api/internal/strategy/
-/// matrix.go, mirrored as [categoryGuide]). Categories missing here (Transit,
-/// Online shopping, Drugstores, Utilities and so on) show no "Top cards"
-/// section rather than an empty one.
+/// matrix.go, mirrored as [categoryGuide]). A category missing here (Transit)
+/// shows no "Top cards" section rather than an empty one.
 const homeCategoryTableRows = <String, String>{
   'Dining': 'dining',
   'Groceries': 'groceries',
@@ -13,6 +12,12 @@ const homeCategoryTableRows = <String, String>{
   'Travel': 'travel',
   'Streaming': 'streaming',
   'Rent': 'housing',
+  'Online shopping': 'online_shopping',
+  'Entertainment': 'entertainment',
+  'Drugstores': 'drugstores',
+  'Wholesale clubs': 'wholesale_clubs',
+  'Utilities': 'utilities',
+  'Phone & internet': 'phone_internet',
   'General purchases': 'other',
 };
 
@@ -24,7 +29,13 @@ const homeCategoryDescriptions = <String, String>{};
 /// Hand-picked one-line reasons per card, keyed by table row id and then by
 /// the table's card name, e.g. `{'dining': {'Amex Gold': '...'}}`. When a
 /// card has no entry its catalog "best use" and earn rate are shown instead.
-const homeCategoryCardNotes = <String, Map<String, String>>{};
+const homeCategoryCardNotes = <String, Map<String, String>>{
+  // Chase's calendar lists live entertainment for Apr-Jun 2027 (read
+  // 2027-01-01); other quarters vary, so the note stays general.
+  'entertainment': {
+    'Freedom Flex': 'Rotating 5% category in some quarters; activate first',
+  },
+};
 
 /// The issuer each table name belongs to. Resolution never crosses issuers,
 /// so "Platinum" cannot become Capital One Platinum and "Strata" never becomes
@@ -42,6 +53,8 @@ const _tableIssuers = <String, String>{
   'Strata': 'citi',
   'Strata Premier': 'citi',
   'Savor': 'capitalone',
+  'SavorOne': 'capitalone',
+  'Blue Cash Everyday': 'americanexpress',
   'Venture X': 'capitalone',
   StrategyPlan.biltBlue: 'bilt',
 };
@@ -55,6 +68,13 @@ const _rowRateKeys = <String, List<String>>{
   'other': ['other'],
   'travel': ['travel', 'flights', 'hotels'],
   'housing': ['rent'],
+  // No catalog rate of their own means the flat rate is why the card is here.
+  'online_shopping': ['online_shopping', 'other'],
+  'entertainment': ['entertainment', 'other'],
+  'drugstores': ['drugstores', 'other'],
+  'wholesale_clubs': ['other'],
+  'utilities': ['other'],
+  'phone_internet': ['other'],
 };
 
 const _rateKeyLabels = <String, String>{
@@ -92,9 +112,16 @@ class CategoryTopCard {
 
 /// The category table to show: the API playbook's copy when present, else
 /// the bundled mirror so guests and members without a strategy still see it.
+/// Rows an older API copy lacks come from the mirror.
 List<CategoryPick> homeCategoryGuide(PlaybookAssignment? playbook) {
   final fromApi = playbook?.categoryGuide ?? const <CategoryPick>[];
-  return fromApi.isNotEmpty ? fromApi : categoryGuide;
+  if (fromApi.isEmpty) return categoryGuide;
+  final known = {for (final row in fromApi) row.category};
+  return [
+    ...fromApi,
+    for (final row in categoryGuide)
+      if (!known.contains(row.category)) row,
+  ];
 }
 
 /// Resolves the table row for a Home category. Returns an empty list when the
@@ -115,13 +142,17 @@ List<CategoryTopCard> categoryTopCards({
     final held = resolveTableCard(name, wallet);
     final card = held ?? resolveTableCard(name, catalog);
     if (card != null && out.any((item) => item.card?.id == card.id)) continue;
+    final picked = notes[name];
     out.add(
       CategoryTopCard(
         tableName: name,
         card: card,
         owned: held != null,
-        note: notes[name] ?? card?.bestUse.trim() ?? '',
-        earnLabel: card == null ? '' : _earnLabel(card, rowId),
+        note: picked ?? card?.bestUse.trim() ?? '',
+        // A hand-picked reason replaces a flat rate that is not the reason.
+        earnLabel: card == null
+            ? ''
+            : _earnLabel(card, rowId, bonusOnly: picked != null),
       ),
     );
   }
@@ -149,7 +180,7 @@ CreditCard? resolveTableCard(String tableName, List<CreditCard> cards) {
   return null;
 }
 
-String _earnLabel(CreditCard card, String rowId) {
+String _earnLabel(CreditCard card, String rowId, {bool bonusOnly = false}) {
   final rates = card.modeledRates;
   if (rates.isEmpty) return '';
   final base = rates['other'] ?? 0;
@@ -158,6 +189,7 @@ String _earnLabel(CreditCard card, String rowId) {
   for (final key in _rowRateKeys[rowId] ?? const <String>[]) {
     final rate = rates[key];
     if (rate == null || rate <= best) continue;
+    if (key == 'other' && bonusOnly) continue;
     if (key != 'other' && rate <= base) continue;
     best = rate;
     bestKey = key;

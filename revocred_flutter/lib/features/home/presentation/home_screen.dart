@@ -181,8 +181,6 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
     ('Wholesale clubs', '🛒'),
     ('Utilities', '💡'),
     ('Phone & internet', '📱'),
-    ('Home improvement', '🛠️'),
-    ('Office supplies', '🗂️'),
     ('General purchases', '💳'),
   ];
 

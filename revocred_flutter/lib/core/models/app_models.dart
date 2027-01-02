@@ -88,6 +88,33 @@ List<String> _travelPerkLines(dynamic value, [String label = '']) {
   return [label.isEmpty ? display : '$label: $display'];
 }
 
+/// Short rate labels, highest first and the everything-else rate last. Gas
+/// reads "gas/EV" only when the card's own terms include EV charging.
+List<String> _rewardRateLabels(
+  Map<String, dynamic>? rates,
+  List<String> benefits,
+) {
+  final entries = [
+    for (final entry in (rates ?? const <String, dynamic>{}).entries)
+      if (entry.value is num) (key: entry.key, rate: entry.value as num),
+  ];
+  final order = {
+    for (final (index, entry) in entries.indexed) entry.key: index,
+  };
+  entries.sort((a, b) {
+    if ((a.key == 'other') != (b.key == 'other')) {
+      return a.key == 'other' ? 1 : -1;
+    }
+    final rate = b.rate.compareTo(a.rate);
+    return rate != 0 ? rate : order[a.key]!.compareTo(order[b.key]!);
+  });
+  final ev = benefits.any((b) => b.toLowerCase().contains('ev charging'));
+  return [
+    for (final entry in entries)
+      '${entry.rate}x ${entry.key == 'gas' && ev ? 'gas/EV' : entry.key.replaceAll('_', ' ')}',
+  ];
+}
+
 class CreditCard {
   const CreditCard({
     required this.id,
@@ -155,11 +182,8 @@ class CreditCard {
     int? renewalMonth,
   }) {
     final rewardRates = (json['reward_rates'] as Map?)?.cast<String, dynamic>();
-    final rates =
-        rewardRates?.entries
-            .map((entry) => '${entry.value}x ${entry.key.replaceAll('_', ' ')}')
-            .toList() ??
-        const <String>[];
+    final benefits = _stringList(json['benefits']);
+    final rates = _rewardRateLabels(rewardRates, benefits);
     final annualFeeCents = (json['annual_fee_cents'] as num?)?.round() ?? 0;
     final strongestRate = rewardRates?.values.whereType<num>().fold<num>(
       0,
@@ -175,7 +199,7 @@ class CreditCard {
           : '\$${(annualFeeCents / 100).toStringAsFixed(0)}',
       bestUse: (json['best_use'] ?? '').toString(),
       multiplier: strongestRate == null ? '1x' : '${strongestRate}x',
-      benefits: _stringList(json['benefits']),
+      benefits: benefits,
       pointMultipliers: rates,
       modeledRates:
           rewardRates?.map(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:revocred_flutter/shared/widgets/community_card_details.dart';
 import 'package:revocred_flutter/app.dart';
 import 'package:revocred_flutter/core/config/app_config.dart';
 import 'package:revocred_flutter/core/data/demo_seed.dart';
@@ -110,7 +111,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Card details'), findsOneWidget);
     expect(find.text('REWARD RATES'), findsOneWidget);
-    expect(find.text('BENEFITS'), findsOneWidget);
+    // The shared sections, so credits match every other card view.
+    expect(find.byType(CardTermsSections), findsOneWidget);
 
     await tester.tap(find.byTooltip('Close card details'));
     await tester.pumpAndSettle();

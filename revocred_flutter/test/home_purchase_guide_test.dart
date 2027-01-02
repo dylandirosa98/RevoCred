@@ -407,11 +407,17 @@ void _topCardsTests() {
     expect(find.widgetWithText(OutlinedButton, 'Apply'), findsNothing);
 
     // Categories without a table row show no empty section.
-    for (final id in ['transit', 'online-shopping']) {
-      await tester.tap(find.byKey(ValueKey('decision-category-$id')));
-      await tester.pumpAndSettle();
-      expect(section, findsNothing, reason: id);
-    }
+    await tester.tap(find.byKey(const ValueKey('decision-category-transit')));
+    await tester.pumpAndSettle();
+    expect(section, findsNothing);
+    await tester.tap(
+      find.byKey(const ValueKey('decision-category-online-shopping')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: section, matching: find.text('Blue Cash Everyday')),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('decision-category-gas')));
     await tester.pumpAndSettle();
     expect(find.text('Top cards for Gas'), findsOneWidget);
@@ -423,6 +429,8 @@ void _topCardsTests() {
     // Rent maps to the Housing row; Streaming to Streaming.
     await tester.tap(find.byKey(const ValueKey('decision-more-categories')));
     await tester.pumpAndSettle();
+    expect(find.text('Home improvement'), findsNothing);
+    expect(find.text('Office supplies'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('decision-more-category-rent')));
     await tester.pumpAndSettle();
     expect(find.text('Top cards for Rent'), findsOneWidget);

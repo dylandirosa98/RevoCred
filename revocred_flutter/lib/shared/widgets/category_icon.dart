@@ -19,8 +19,6 @@ class CategoryIcon extends StatelessWidget {
     'Wholesale clubs' => (Icons.warehouse_outlined, const Color(0xff467aba)),
     'Utilities' => (Icons.lightbulb_outline, const Color(0xffa77a10)),
     'Phone & internet' => (Icons.wifi, const Color(0xff426dc1)),
-    'Home improvement' => (Icons.handyman_outlined, const Color(0xffb76b2f)),
-    'Office supplies' => (Icons.folder_outlined, const Color(0xff727ca7)),
     _ => (Icons.credit_card, const Color(0xff6950ba)),
   };
 

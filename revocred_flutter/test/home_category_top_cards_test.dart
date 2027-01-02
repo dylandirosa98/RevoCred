@@ -48,27 +48,24 @@ void main() {
         'Travel': 'travel',
         'Streaming': 'streaming',
         'Rent': 'housing',
+        'Online shopping': 'online_shopping',
+        'Entertainment': 'entertainment',
+        'Drugstores': 'drugstores',
+        'Wholesale clubs': 'wholesale_clubs',
+        'Utilities': 'utilities',
+        'Phone & internet': 'phone_internet',
         'General purchases': 'other',
       });
-      for (final category in const [
-        'Transit',
-        'Online shopping',
-        'Drugstores',
-        'Entertainment',
-        'Utilities',
-        'Phone & internet',
-      ]) {
-        expect(
-          categoryTopCards(
-            homeCategory: category,
-            guide: categoryGuide,
-            wallet: demoCatalog,
-            catalog: demoCatalog,
-          ),
-          isEmpty,
-          reason: '$category has no table row',
-        );
-      }
+      expect(
+        categoryTopCards(
+          homeCategory: 'Transit',
+          guide: categoryGuide,
+          wallet: demoCatalog,
+          catalog: demoCatalog,
+        ),
+        isEmpty,
+        reason: 'Transit has no table row',
+      );
     });
 
     test('falls back to the bundled table without a playbook', () {
@@ -93,7 +90,13 @@ void main() {
           CategoryPick(category: 'dining', label: 'Dining', cards: ['Savor']),
         ],
       );
-      expect(homeCategoryGuide(fromApi).single.cards, ['Savor']);
+      final merged = homeCategoryGuide(fromApi);
+      expect(merged.first.cards, ['Savor'], reason: 'the API row wins');
+      expect(
+        merged.map((row) => row.category).toSet(),
+        categoryGuide.map((row) => row.category).toSet(),
+        reason: 'rows an older API lacks come from the bundled table',
+      );
     });
 
     test('resolves exact names and issuer-prefixed names, never substrings '
@@ -163,6 +166,20 @@ void main() {
         catalog: [double],
       );
       expect(other.first.earnLabel, '2% on everything');
+      final entertainment = categoryTopCards(
+        homeCategory: 'Entertainment',
+        guide: categoryGuide,
+        wallet: const [],
+        catalog: [flex, double],
+      );
+      expect(entertainment.map((item) => item.tableName), [
+        'SavorOne',
+        'Freedom Flex',
+        'Double Cash',
+      ]);
+      expect(entertainment[1].earnLabel, isEmpty);
+      expect(entertainment[1].note, startsWith('Rotating 5% category'));
+      expect(entertainment[2].earnLabel, '2% on everything');
       // A bonus no better than the card's base rate is not shown as one.
       final gas = categoryTopCards(
         homeCategory: 'Gas',

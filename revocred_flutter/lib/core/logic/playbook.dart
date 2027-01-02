@@ -294,6 +294,36 @@ const categoryGuide = [
     label: 'Housing',
     cards: [StrategyPlan.biltBlue],
   ),
+  CategoryPick(
+    category: 'online_shopping',
+    label: 'Online shopping',
+    cards: ['Blue Cash Everyday'],
+  ),
+  CategoryPick(
+    category: 'entertainment',
+    label: 'Entertainment',
+    cards: ['SavorOne', 'Freedom Flex', 'Double Cash'],
+  ),
+  CategoryPick(
+    category: 'drugstores',
+    label: 'Drugstores',
+    cards: ['Freedom Flex', 'Freedom Unlimited'],
+  ),
+  CategoryPick(
+    category: 'wholesale_clubs',
+    label: 'Wholesale clubs',
+    cards: ['Venture X', 'Freedom Unlimited'],
+  ),
+  CategoryPick(
+    category: 'utilities',
+    label: 'Utilities',
+    cards: ['Double Cash', 'Venture X', 'Freedom Unlimited'],
+  ),
+  CategoryPick(
+    category: 'phone_internet',
+    label: 'Phone & internet',
+    cards: ['Venture X', 'Double Cash'],
+  ),
 ];
 
 const _chaseCheckingAction = 'Open a Chase checking account first';

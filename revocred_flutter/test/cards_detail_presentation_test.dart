@@ -143,7 +143,7 @@ void main() {
       findsOneWidget,
     );
     expect(card.communityData!.rewardRates.first, _sourceRate);
-    expect(card.pointMultipliers, ['1x other', '3x dining']);
+    expect(card.pointMultipliers, ['3x dining', '1x other']);
     expect(tester.takeException(), isNull);
   });
 
@@ -334,8 +334,13 @@ void main() {
       findsNothing,
     );
     expect(find.textContaining('Priority Pass lounges'), findsWidgets);
+    // The community and catalog lines about one benefit show once.
     expect(
       find.textContaining('TSA PreCheck or Global Entry credit'),
+      findsNothing,
+    );
+    expect(
+      find.textContaining('Global Entry or TSA PreCheck application fee'),
       findsOneWidget,
     );
     expect(

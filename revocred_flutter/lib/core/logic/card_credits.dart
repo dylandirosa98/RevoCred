@@ -4,7 +4,7 @@ import '../data/reviewed_benefits.dart';
 import 'card_detail_text.dart';
 
 /// How often a credit's face value is granted, as far as the source says.
-enum CreditPeriod { year, month, stay, unknown }
+enum CreditPeriod { year, month, stay, fourYears, unknown }
 
 /// One dollar credit shown in the card's Credits summary. Display only: it is
 /// never a scoring or valuation input.
@@ -38,6 +38,7 @@ class CardCredit {
       CreditPeriod.year => '$money/yr',
       CreditPeriod.month => '$money/mo',
       CreditPeriod.stay => '$money/stay',
+      CreditPeriod.fourYears => '$money/4 yrs',
       CreditPeriod.unknown => money,
     };
   }
@@ -105,7 +106,7 @@ CardDetailGroups organizeCardDetails({
   List<String> benefits = const [],
   String annualFee = '',
 }) {
-  final lines = _distinct(benefits);
+  final lines = _distinct(benefits).expand(_splitApplicationFeeLine).toList();
   final rewardLines = _distinct(rewards);
   final lineKeys = lines.map(_key).toSet();
 
@@ -147,7 +148,8 @@ CardDetailGroups organizeCardDetails({
   // 2. Conservative text reading for every other line.
   for (final line in lines) {
     if (consumed.contains(_key(line))) continue;
-    final parsed = parseDollarCredits(line);
+    final feeCredit = parseApplicationFeeCredit(line);
+    final parsed = feeCredit != null ? [feeCredit] : parseDollarCredits(line);
     if (parsed.isEmpty) continue;
     consumed.add(_key(line));
     for (final credit in parsed) {
@@ -221,7 +223,7 @@ CardDetailGroups organizeCardDetails({
 
   return CardDetailGroups(
     credits: ordered,
-    rewards: [...rewardLines, ...extraRewards],
+    rewards: _highestFirst([...rewardLines, ...extraRewards]),
     addedRewards: extraRewards,
     benefits: benefitOut,
     notes: notes,
@@ -229,12 +231,74 @@ CardDetailGroups organizeCardDetails({
   );
 }
 
+/// Drops community lines about a benefit the reviewed catalog terms already
+/// describe, so a card does not list its lounges or fee credit twice.
+List<String> withoutCatalogRepeats(
+  Iterable<String> lines,
+  List<String> catalogBenefits,
+) => [
+  for (final line in lines)
+    if (!_benefitTopics.any(
+      (topic) =>
+          topic.hasMatch(_split(line).$1) &&
+          catalogBenefits.any(topic.hasMatch),
+    ))
+      line,
+];
+
+final _benefitTopics = [
+  for (final pattern in const [
+    r'\blounges?\b|priority pass',
+    r'global entry|precheck|\bnexus\b',
+    r'anniversary (?:bonus )?miles',
+    r'\brental\b',
+    r'trip cancell?ation',
+    r'dashpass',
+    r'cell phone protection',
+  ])
+    RegExp(pattern, caseSensitive: false),
+];
+
+/// Reads a Global Entry / TSA PreCheck / NEXUS application fee credit. It is
+/// granted once every four years, so it never counts toward a yearly total.
+/// Null when the line is something else or states no dollar amount.
+CardCredit? parseApplicationFeeCredit(String line) {
+  final text = cardDetailText(line);
+  if (!_applicationFee.hasMatch(text) ||
+      !RegExp(r'\bcredit', caseSensitive: false).hasMatch(text)) {
+    return null;
+  }
+  final amounts = [
+    for (final match in _dollarAmount.allMatches(text))
+      _cents(match.group(1)!, match.group(2)),
+  ];
+  if (amounts.isEmpty) return null;
+  amounts.sort();
+  final cents = amounts.last;
+  final fourYears = RegExp(
+    r'every\s+(?:4|four)\s+years',
+    caseSensitive: false,
+  ).hasMatch(text);
+  final nexus = RegExp(r'\bnexus\b', caseSensitive: false).hasMatch(text);
+  final lower = amounts.first < cents
+      ? ' (TSA PreCheck up to ${formatCreditMoney(amounts.first)})'
+      : '';
+  return CardCredit(
+    name: 'Global Entry / TSA PreCheck${nexus ? ' / NEXUS' : ''} credit',
+    amountCents: cents,
+    period: fourYears ? CreditPeriod.fourYears : CreditPeriod.unknown,
+    detail: fourYears
+        ? 'One application fee every four years$lower'
+        : 'Application fee credit$lower',
+    sources: [line],
+  );
+}
+
 /// Reads dollar credits stated in one benefit line, conservatively.
 ///
 /// A credit needs a leading dollar amount (optionally "Up to") followed by a
-/// name containing credit, cash or benefit. Global Entry / TSA PreCheck /
-/// NEXUS application-fee credits and multi-year credits are not read: they
-/// belong with benefits. A yearly period is only set when the text says so.
+/// name containing credit, cash or benefit. Multi-year credits are not read;
+/// see [parseApplicationFeeCredit]. A yearly period is only set when the text says so.
 List<CardCredit> parseDollarCredits(String line) {
   final text = cardDetailText(line);
   if (_notACredit.hasMatch(text)) return const [];
@@ -387,6 +451,24 @@ final _genericName = RegExp(
   r'^(?:(?:annual|yearly|monthly)\s+)?(?:statement\s+)?(?:credits?|cash|benefit)$',
   caseSensitive: false,
 );
+final _applicationFee = RegExp(
+  r'global entry|precheck|\bnexus\b',
+  caseSensitive: false,
+);
+
+/// Gives an application fee credit that shares a line with other benefits
+/// ("... every 4 years; transfer miles to 15+ programs") its own line.
+List<String> _splitApplicationFeeLine(String line) {
+  if (!_applicationFee.hasMatch(line) || line.contains(' — ')) return [line];
+  final parts = _semicolonParts(line);
+  if (parts.length < 2 || parts.where(_applicationFee.hasMatch).length != 1) {
+    return [line];
+  }
+  return [
+    for (final part in parts) '${part[0].toUpperCase()}${part.substring(1)}',
+  ];
+}
+
 final _notACredit = RegExp(
   r'global entry|precheck|nexus|application[- ]fee|\bannual fee\b|'
   r'every\s+(?:\d+(?:\.\d+)?|two|three|four|five)\s+years|'
@@ -660,6 +742,22 @@ final _multiplier = RegExp(
 );
 
 bool _isEarnLine(String line) => _earnStart.hasMatch(line.trim());
+
+/// Highest earn rate first; equal rates keep their source order and lines
+/// without a leading rate go last.
+List<String> _highestFirst(List<String> lines) {
+  num rate(String line) {
+    final text = _leadingRate(line);
+    return text == null ? -1 : num.parse(text.substring(0, text.length - 1));
+  }
+
+  final indexed = lines.indexed.toList()
+    ..sort((a, b) {
+      final order = rate(b.$2).compareTo(rate(a.$2));
+      return order != 0 ? order : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, line) in indexed) line];
+}
 
 String? _leadingRate(String line) {
   final match = RegExp(

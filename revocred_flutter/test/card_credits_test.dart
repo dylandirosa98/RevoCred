@@ -68,8 +68,8 @@ void main() {
       );
     });
 
-    test('Venture X: one travel credit from two sources; PreCheck stays a '
-        'benefit', () {
+    test('Venture X: one travel credit from two sources; PreCheck without an '
+        'amount stays a benefit', () {
       final groups = organizeCardDetails(
         cardId: ventureXId,
         productId: 'us-capital-one-venture-x',
@@ -96,7 +96,7 @@ void main() {
       expect(groups.notes.first, 'No foreign transaction fees');
     });
 
-    test('cards without dollar credits get no credits', () {
+    test('only the fee credit is read on cards without yearly credits', () {
       final groups = organizeCardDetails(
         rewards: ['1.5x everywhere'],
         benefits: [
@@ -112,8 +112,48 @@ void main() {
         ],
         annualFee: r'$0',
       );
-      expect(groups.credits, isEmpty);
-      expect(groups.benefits, hasLength(5));
+      expect(groups.credits.single.amountLabel, r'$120/4 yrs');
+      expect(groups.knownAnnualCreditCents, 0);
+      expect(groups.benefits, hasLength(4));
+    });
+
+    test('application fee credits leave the rest of their line in benefits', () {
+      final groups = organizeCardDetails(
+        benefits: const [
+          r'Up to $120 Global Entry or TSA PreCheck application fee credit every four years; transferable ThankYou Points',
+        ],
+      );
+      expect(groups.credits.single.name, 'Global Entry / TSA PreCheck credit');
+      expect(groups.credits.single.annualCents, isNull);
+      expect(groups.benefits, ['Transferable ThankYou Points']);
+    });
+
+    test('rewards run from the highest rate to the lowest', () {
+      final groups = organizeCardDetails(
+        rewards: const ['1x other', '3x dining', '2x travel', '10x portal'],
+        benefits: const ['3x on gas stations'],
+      );
+      expect(groups.rewards, [
+        '10x portal',
+        '3x dining',
+        '3x on gas stations',
+        '2x travel',
+        '1x other',
+      ]);
+    });
+
+    test('catalog terms replace community lines on the same benefit', () {
+      expect(
+        withoutCatalogRepeats(
+          const [
+            'Priority Pass lounges — 1,300+ lounges.',
+            'Baggage Delay Insurance — Essentials, not lounge access.',
+            r'Uber Cash — Up to $200 annually.',
+          ],
+          const ['Lounge access at 1,300+ locations'],
+        ),
+        [startsWith('Baggage'), startsWith('Uber Cash')],
+      );
     });
 
     test('reviewed credits need their evidence line on the card', () {

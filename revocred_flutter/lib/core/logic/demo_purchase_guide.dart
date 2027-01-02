@@ -21,8 +21,6 @@ PurchaseGuide demoPurchaseGuide(
     'wholesale-clubs': 'Wholesale clubs',
     'utilities': 'Utilities',
     'phone-and-internet': 'Phone & internet',
-    'home-improvement': 'Home improvement',
-    'office-supplies': 'Office supplies',
     'general-purchases': 'General purchases',
   };
   const rates = <String, Map<String, double>>{

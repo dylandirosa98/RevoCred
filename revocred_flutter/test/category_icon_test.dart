@@ -19,14 +19,12 @@ void main() {
       'Wholesale clubs',
       'Utilities',
       'Phone & internet',
-      'Home improvement',
-      'Office supplies',
       'General purchases',
     ]) {
       final (_, color) = CategoryIcon.designFor(category);
       expect(color, isNot(Colors.black));
       colors.add(color);
     }
-    expect(colors.length, 16);
+    expect(colors.length, 14);
   });
 }

@@ -30,7 +30,7 @@ void main() {
       'benefits': ['Newer issuer snapshot benefit'],
       'community_data': community,
     });
-    expect(card.pointMultipliers, ['1x other', '3x dining']);
+    expect(card.pointMultipliers, ['3x dining', '1x other']);
     expect(card.benefits, ['Newer issuer snapshot benefit']);
     expect(card.communityData?.rewardRates.first, contains('8x'));
     expect(card.copyWith(isActive: true).communityData?.id, community['id']);

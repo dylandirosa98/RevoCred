@@ -6,7 +6,17 @@ String cardDetailText(String text) {
     r'\s*·\s*cap:\s*',
     caseSensitive: false,
   ).firstMatch(text);
-  if (marker == null) return text.trim();
+  if (marker == null) {
+    return text
+        // Structured duplicates of amounts the sentence already states.
+        .replaceAll(RegExp(r'\s*·\s*coverage (?:amount|currency):[^·]*'), '')
+        // "1x — 1x on other purchases" repeats its own rate.
+        .replaceFirstMapped(
+          RegExp(r'^(\d+(?:\.\d+)?[x%]) — (?=\1 )'),
+          (_) => '',
+        )
+        .trim();
+  }
   final description = text.substring(0, marker.start).trim();
   String limit = 'see issuer terms';
   try {

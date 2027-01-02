@@ -13,7 +13,7 @@ and [docs/legal/README.md](../legal/README.md) for the legal-page placeholders.
 | Support URL (version information) | https://api.revocred.com/support |
 | Marketing URL (optional) | https://revocred.com |
 | License Agreement (App Information → custom EULA) | Paste the text of https://api.revocred.com/terms, or keep Apple's standard EULA and link the terms in the description |
-| Support email (App Review contact and in-app) | support@revocred.com (mailbox being set up; unverified) |
+| Support email (App Review contact and in-app) | support@revocred.com (the owner confirmed on 2027-01-01 that it is active) |
 
 The API serves these pages from `main` (`revocred-api/internal/legal`). Before
 submission, open each URL signed out on an iPhone and confirm no `[[` remains.
@@ -35,7 +35,7 @@ Description draft:
 > and explore a personalized rewards strategy. Review your wallet, compare
 > category choices and revisit a strategy report you can share as a PDF.
 >
-> Explore Rewards turns your yearly points into example flights and hotel
+> The Points Simulator turns your yearly points into example flights and hotel
 > stays, so you can see roughly what your cards could book and how long it
 > takes to earn a trip. In-app reminders flag annual fees and card credits
 > before they come up.
@@ -58,7 +58,7 @@ The wallet estimate and application-ranking model are separate; details belong
 in the actual UI, not misleading "maximize everything" listing language.
 
 **Owner-only metadata still required:** seller and copyright name
-(`[[COMPANY LEGAL NAME]]`, must match the Apple Developer account holder), category
+(RevoCred LLC; the Apple Developer account is still an individual membership, so the store would show the account holder's name until it is converted to an organization), category
 (suggest Finance, secondary Education), screenshots from this exact build using
 fictional data and no issuer card art unless rights are confirmed, and asset
 rights sign-off. Keep issuer and card trademarks out of the name, subtitle and
@@ -150,7 +150,7 @@ protected sign-in fields, never in Git.
 > discusses cards, rewards, travel and money; messages and answers pass
 > through OpenAI's moderation check. Each REVO answer has a **Report** option.
 >
-> **Explore Rewards:** on Home, tap **Explore Rewards** to see example flight
+> **Points Simulator:** on Home, tap **Points Simulator** to see example flight
 > and hotel redemptions based on the account's yearly points. These are
 > labeled examples from fixed tables, not live fares or bookings; nothing is
 > booked or purchased in the app.
@@ -194,9 +194,8 @@ Before submitting:
   **As of 2026-11-25 production still names "OpenCode Go and DeepSeek
   (testing)"**; the owner is creating the OpenAI account. The notes above say
   OpenAI, so switch before submitting or edit these notes to match.
-- Fill the legal pages' owner facts with `scripts/fill_legal_facts.py` and
-  deploy the API. **As of 2026-11-25 the live pages still show `[[...]]`
-  placeholders**, which a reviewer opening the Privacy Policy URL will see.
+- Legal pages: owner facts filled 2027-01-01 (RevoCred LLC, Roseville, CA).
+  Open all three URLs once more before submitting.
 - Custom SMTP (Resend) must be live so sign-up and password reset emails
   arrive.
 

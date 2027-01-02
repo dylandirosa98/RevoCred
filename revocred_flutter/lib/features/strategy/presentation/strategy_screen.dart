@@ -422,13 +422,9 @@ class _CardDetailSheet extends ConsumerWidget {
                   const SizedBox(height: 8),
                   for (final item in card.pointMultipliers)
                     _DetailRow(icon: Icons.bolt_outlined, text: item),
-                  const SizedBox(height: 14),
-                  const SectionLabel('Benefits'),
-                  const SizedBox(height: 8),
-                  for (final item in card.benefits)
-                    _DetailRow(icon: Icons.check_circle_outline, text: item),
-                  if (card.communityData != null)
-                    CommunityCardDetails(data: card.communityData!),
+                  // Same sections as every other card view, so each fee card
+                  // shows all its credits.
+                  CardTermsSections(card: card, showRatePills: false),
                   const SizedBox(height: 18),
                   Container(
                     padding: const EdgeInsets.all(13),

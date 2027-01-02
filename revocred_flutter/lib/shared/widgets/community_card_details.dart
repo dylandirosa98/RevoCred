@@ -14,9 +14,16 @@ const _noBenefits =
 /// then notes. Picks the community layout when the card has source data and
 /// the catalog layout otherwise. Display only; never a scoring input.
 class CardTermsSections extends StatelessWidget {
-  const CardTermsSections({required this.card, super.key});
+  const CardTermsSections({
+    required this.card,
+    this.showRatePills = true,
+    super.key,
+  });
 
   final CreditCard card;
+
+  /// Off where the screen already lists the card's short earn rates.
+  final bool showRatePills;
 
   @override
   Widget build(BuildContext context) {
@@ -40,22 +47,27 @@ class CardTermsSections extends StatelessWidget {
       benefits: card.benefits,
       annualFee: card.annualFee,
     );
-    final pills = groups.rewards
-        .where((rate) => !groups.addedRewards.contains(rate))
-        .toList();
+    final pills = showRatePills
+        ? groups.rewards
+              .where((rate) => !groups.addedRewards.contains(rate))
+              .toList()
+        : const <String>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         CardCreditsSummary(credits: groups.credits),
-        const SizedBox(height: 18),
-        const SectionLabel('Rewards'),
-        const SizedBox(height: 9),
+        if (pills.isNotEmpty || groups.addedRewards.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          const SectionLabel('Rewards'),
+          const SizedBox(height: 9),
+        ],
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [for (final rate in pills) StatusPill(label: rate)],
         ),
-        if (groups.addedRewards.isNotEmpty) const SizedBox(height: 10),
+        if (pills.isNotEmpty && groups.addedRewards.isNotEmpty)
+          const SizedBox(height: 10),
         for (final rate in groups.addedRewards)
           _DetailRow(icon: Icons.bolt_outlined, text: rate),
         if (groups.benefits.isNotEmpty || groups.credits.isEmpty) ...[
@@ -112,7 +124,10 @@ class CommunityCardDetails extends StatelessWidget {
       rewards: data.rewardRates.isNotEmpty
           ? data.rewardRates
           : fallbackRewardRates,
-      benefits: [...data.benefits, ...catalogBenefits],
+      benefits: [
+        ...withoutCatalogRepeats(data.benefits, catalogBenefits),
+        ...catalogBenefits,
+      ],
       annualFee: annualFee,
     );
     final shownKeys = {
@@ -121,12 +136,16 @@ class CommunityCardDetails extends StatelessWidget {
         ...groups.hidden,
         ...groups.notes,
         ...groups.rewards,
+        for (final credit in groups.credits) credit.name,
       ])
         _detailKey(line),
     };
     final seenPerks = <String>{};
     final travelPerks = [
-      for (final perk in cardTravelPerkText(data.travelPerks))
+      for (final perk in withoutCatalogRepeats(
+        cardTravelPerkText(data.travelPerks),
+        catalogBenefits,
+      ))
         if (perk.trim().isNotEmpty &&
             !shownKeys.contains(_detailKey(perk)) &&
             seenPerks.add(_detailKey(perk)))
