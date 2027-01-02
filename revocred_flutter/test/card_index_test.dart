@@ -45,36 +45,24 @@ Widget _sheet(ReferenceCard card) => ProviderScope(
 );
 
 void main() {
-  testWidgets(
-    'skip keeps the card out of scoring and says the score may be off',
-    (tester) async {
-      await tester.pumpWidget(_sheet(_reference(withTerms: false)));
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+  testWidgets('skipping the terms is allowed and explained', (tester) async {
+    await tester.pumpWidget(_sheet(_reference(withTerms: false)));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
 
-      expect(
-        find.textContaining("We don't have verified rates for this card"),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('Issuer list checked 2026-09-26'),
-        findsOneWidget,
-      );
-      // The reason skipping is offered must be stated on the sheet itself.
-      expect(
-        find.textContaining('your score may be less accurate than it could be'),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('index-card-skip-terms')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('index-card-save-terms')),
-        findsOneWidget,
-      );
-    },
-  );
+    expect(
+      find.textContaining("We don't have verified rates for this card"),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Issuer list checked 2026-09-26'),
+      findsOneWidget,
+    );
+    // The reason skipping is offered must be stated on the sheet itself.
+    expect(find.textContaining('left out of your score'), findsOneWidget);
+    expect(find.byKey(const ValueKey('index-card-skip-terms')), findsOneWidget);
+    expect(find.byKey(const ValueKey('index-card-save-terms')), findsOneWidget);
+  });
 
   testWidgets('pre-fills published rates and returns the entered terms', (
     tester,

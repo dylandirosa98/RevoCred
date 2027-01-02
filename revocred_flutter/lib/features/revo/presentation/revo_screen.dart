@@ -24,6 +24,7 @@ class RevoScreen extends ConsumerStatefulWidget {
 class _RevoScreenState extends ConsumerState<RevoScreen> {
   final controller = TextEditingController();
   final scrollController = ScrollController();
+  final latestKey = GlobalKey();
   bool sending = false;
   bool submitting = false;
   String? localError;
@@ -31,6 +32,7 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
   int lastVisibleItemCount = -1;
   bool nearBottom = true;
   bool forceNextScroll = false;
+  bool answered = false;
 
   @override
   void initState() {
@@ -54,9 +56,14 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
     if (visibleItemCount != lastVisibleItemCount) {
       lastVisibleItemCount = visibleItemCount;
       final shouldScroll = nearBottom || forceNextScroll;
+      final showAnswer = answered && !sending;
       forceNextScroll = false;
+      if (!sending) answered = false;
+      // Someone who scrolled up to read meanwhile is left where they are.
       if (shouldScroll) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => showAnswer ? _showAnswerStart() : _scrollToLatest(),
+        );
       }
     }
     // On small phones, large text or with the keyboard open, the header gives
@@ -171,24 +178,45 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                           ),
                         ],
                       )
-                    : ListView.builder(
-                        key: const ValueKey('chat-history'),
-                        controller: scrollController,
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: EdgeInsets.all(product.pagePadding),
-                        itemCount: data.messages.length + (sending ? 1 : 0),
-                        itemBuilder: (context, index) {
-                          if (index == data.messages.length) {
-                            return _ThinkingAnswer(label: status);
-                          }
-                          return _MessageDocument(
-                            message: data.messages[index],
-                            contextLabel: !config.useMocks
-                                ? 'Grounded in your wallet, strategy and ranking'
-                                : 'Grounded in the demo wallet on screen',
-                          );
-                        },
+                    // Newest first from the bottom up, so a long conversation
+                    // opens on its latest message without measuring the rest.
+                    : Align(
+                        alignment: Alignment.topCenter,
+                        child: ListView.builder(
+                          key: const ValueKey('chat-history'),
+                          controller: scrollController,
+                          reverse: true,
+                          shrinkWrap: true,
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: EdgeInsets.all(product.pagePadding),
+                          itemCount: visibleItemCount,
+                          findChildIndexCallback: (key) {
+                            final index = data.messages.indexWhere(
+                              (message) => ValueKey(message.id) == key,
+                            );
+                            return index < 0
+                                ? null
+                                : visibleItemCount - 1 - index;
+                          },
+                          itemBuilder: (context, reversed) {
+                            final index = visibleItemCount - 1 - reversed;
+                            if (index == data.messages.length) {
+                              return _ThinkingAnswer(label: status);
+                            }
+                            final message = data.messages[index];
+                            return KeyedSubtree(
+                              key: ValueKey(message.id),
+                              child: _MessageDocument(
+                                key: reversed == 0 ? latestKey : null,
+                                message: message,
+                                contextLabel: !config.useMocks
+                                    ? 'Based on your cards, plan and ranking'
+                                    : 'Based on the demo cards on screen',
+                              ),
+                            );
+                          },
+                        ),
                       ),
               ),
               if (localError != null)
@@ -258,10 +286,6 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                               maxLines: 4,
                               maxLength: 1000,
                               textInputAction: TextInputAction.newline,
-                              onTap: () => Future<void>.delayed(
-                                const Duration(milliseconds: 250),
-                                _scrollToLatest,
-                              ),
                               decoration: const InputDecoration(
                                 hintText: 'Ask about your wallet or next move',
                                 counterText: '',
@@ -323,8 +347,9 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
           });
         },
       );
-      if (mounted && sent && controller.text.trim() == prompt) {
-        controller.clear();
+      if (mounted && sent) {
+        if (controller.text.trim() == prompt) controller.clear();
+        answered = true;
       }
     } finally {
       if (mounted) {
@@ -369,9 +394,23 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
 
   void _scrollToLatest() {
     if (!mounted || !scrollController.hasClients) return;
-    final position = scrollController.position;
     scrollController.animateTo(
-      position.maxScrollExtent,
+      0,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  /// A new answer is read from its first line, so a long one is scrolled to
+  /// its start instead of its end.
+  void _showAnswerStart() {
+    if (!mounted || !scrollController.hasClients) return;
+    scrollController.jumpTo(0);
+    final answer = latestKey.currentContext;
+    if (answer == null) return;
+    Scrollable.ensureVisible(
+      answer,
+      alignment: 1,
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
     );
@@ -379,13 +418,16 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
 
   void _trackScrollPosition() {
     if (!scrollController.hasClients) return;
-    final position = scrollController.position;
-    nearBottom = position.maxScrollExtent - position.pixels < 140;
+    nearBottom = scrollController.position.pixels < 140;
   }
 }
 
 class _MessageDocument extends StatelessWidget {
-  const _MessageDocument({required this.message, required this.contextLabel});
+  const _MessageDocument({
+    required this.message,
+    required this.contextLabel,
+    super.key,
+  });
   final ChatMessage message;
   final String contextLabel;
 

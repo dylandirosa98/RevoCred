@@ -165,12 +165,14 @@ func TestRecommendationChartComparesRankedOptions(t *testing.T) {
 		{Rank: 2, Card: "Double Cash", OngoingUSD: 114},
 		{Rank: 3, Card: "SavorOne", OngoingUSD: 0},
 	}
+	// The plan, not the first rank, names the next card.
+	facts.NextCard = "Double Cash"
 	blocks := ParseReply("[[chart:recommendation_value]]", facts)
 	if len(blocks) != 1 || blocks[0].Chart == nil {
 		t.Fatalf("chart missing: %+v", blocks)
 	}
 	bars := blocks[0].Chart.Bars
-	if len(bars) != 2 || bars[0].Label != "Strata" || bars[0].Caption != "recommended next" || bars[1].Value != 114 {
+	if len(bars) != 2 || bars[0].Label != "Strata" || bars[0].Caption != "per year" || bars[1].Caption != "recommended next" || bars[1].Value != 114 {
 		t.Fatalf("bars = %+v", bars)
 	}
 }

@@ -1,14 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:revocred_flutter/core/data/app_repository.dart';
+import 'package:revocred_flutter/core/data/demo_seed.dart';
+import 'package:revocred_flutter/core/data/onboarding_draft_store.dart';
+import 'package:revocred_flutter/core/models/app_models.dart';
 import 'package:revocred_flutter/app.dart';
 import 'package:revocred_flutter/core/config/app_config.dart';
 import 'package:revocred_flutter/core/data/mock_app_repository.dart';
 import 'package:revocred_flutter/core/router/app_router.dart';
+import 'package:revocred_flutter/core/theme/app_theme.dart';
+import 'package:revocred_flutter/shared/widgets/card_terms_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _GuestRepository extends MockAppRepository {
   @override
   bool get isAuthenticated => false;
+
+  /// As Supabase does at start when nobody is signed in.
+  @override
+  Stream<AccountSession> get sessionChanges => Stream.fromFuture(
+    Future.delayed(
+      const Duration(milliseconds: 300),
+      () => const AccountSession(authenticated: false),
+    ),
+  );
+
+  @override
+  Future<AppData> previewQuestionnaire(QuestionnaireAnswers answers) async =>
+      createDemoAppData().copyWith(
+        isPersonalPreview: true,
+        questionnaireAnswers: answers,
+      );
 }
 
 void main() {
@@ -64,5 +86,93 @@ void main() {
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Dana'), findsOneWidget);
+  });
+
+  testWidgets('a visitor finds the finished plan again after a restart', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    await OnboardingDraftStore(preferences).save(
+      const QuestionnaireAnswers(
+        lifeStage: 'adult-optimizing',
+        existingCardIds: [],
+        feeTolerance: 'none',
+        idealCardCount: '',
+        travelScope: 'none',
+        creditTier: 'good',
+        monthlySpend: {'dining': 300},
+        rewardsGoal: 'cash_back',
+        displayName: 'Dana',
+      ),
+    );
+    appRouter.go('/welcome');
+    await tester.pumpWidget(
+      RevoCredBootstrap(
+        key: UniqueKey(),
+        config: const AppConfig(useMocks: false),
+        repository: _GuestRepository(),
+        preferences: preferences,
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    final plan = find.byKey(const ValueKey('see-plan-action'));
+    expect(plan, findsOneWidget);
+    await tester.tap(plan);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(
+      appRouter.routeInformationProvider.value.uri.path,
+      '/strategy-report',
+    );
+  });
+
+  testWidgets('a rate the server would refuse is caught in the terms sheet', (
+    tester,
+  ) async {
+    TermsChoice? choice;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.decisionFlow,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => choice = await showCardTermsSheet(
+                context,
+                const ReferenceCard(
+                  id: 'x',
+                  issuer: 'Citi',
+                  name: 'Example',
+                  network: 'Visa',
+                  rewardsType: 'points',
+                  annualFeeCents: 0,
+                  rewardRates: {},
+                  termsStatus: 'unknown',
+                  sourceUrl: '',
+                  sourceCapturedOn: '',
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final dining = find.byKey(const ValueKey('index-card-rate-dining'));
+    final save = find.byKey(const ValueKey('index-card-save-terms'));
+    await tester.enterText(dining, '99');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Use a rate from 0 to 20.'), findsOneWidget);
+    await tester.enterText(dining, '3');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(choice?.rewardRates['dining'], 3);
   });
 }

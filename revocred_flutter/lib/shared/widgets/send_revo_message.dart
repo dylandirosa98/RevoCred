@@ -92,6 +92,9 @@ Future<bool> sendRevoMessage(
         await app.sendMessage(
           prompt,
           aiConsentVersion: useAI ? consent.disclosure.version : null,
+          // Where the app sells more AI answers the limit is an offer;
+          // elsewhere the member simply gets a basic answer.
+          basicAtLimit: !ref.read(subscriptionServiceProvider).available,
           expectedSessionGeneration: session,
           onStatus: onStatus,
         );

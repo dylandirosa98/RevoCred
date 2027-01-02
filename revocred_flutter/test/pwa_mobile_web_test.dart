@@ -399,7 +399,7 @@ void main() {
 
         await tester.tap(find.text('Export my data'));
         await tester.pump(const Duration(milliseconds: 300));
-        expect(find.text('Your account data (JSON)'), findsOneWidget);
+        expect(find.text('Your account data'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();

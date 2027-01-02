@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/logic/person_name.dart';
 import '../../../core/data/onboarding_draft_store.dart';
+import '../../../core/logic/card_line.dart';
 import '../../../core/logic/card_search.dart';
 import '../../../core/logic/spend_scale.dart';
 import '../../../core/models/app_models.dart';
@@ -29,6 +30,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
   String lifeStage = '';
   final firstName = TextEditingController();
   final lastName = TextEditingController();
+  final cardSearch = TextEditingController();
   final existingCardIds = <String>[];
   Timer? _searchDebounce;
   String feeTolerance = '';
@@ -168,7 +170,11 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         }
         if (progress != null) {
           step = progress.step.clamp(0, totalSteps - 1);
-          addedFromIndex.addAll(progress.answers.addedCards);
+        }
+        // A member's searched cards are in their wallet by now; a visitor's
+        // exist only in the answers.
+        if (!state.isAuthenticated && saved != null) {
+          addedFromIndex.addAll(saved.addedCards);
         }
         final displayName = saved?.displayName.trim().isNotEmpty == true
             ? saved!.displayName.trim()
@@ -180,9 +186,9 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
           firstName.text = parts.first;
           lastName.text = parts.length > 1 ? parts.skip(1).join(' ') : '';
         }
-        if (hasOwnWallet(state) || saved != null) {
+        if (state.isAuthenticated || saved != null) {
           existingCardIds.addAll(
-            progress == null && hasOwnWallet(state)
+            state.isAuthenticated && hasOwnWallet(state)
                 ? state.data!.wallet.map((card) => card.id)
                 : saved!.existingCardIds,
           );
@@ -235,6 +241,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     _scroll.dispose();
     firstName.dispose();
     lastName.dispose();
+    cardSearch.dispose();
     super.dispose();
   }
 
@@ -290,11 +297,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: _exitButton(context),
-        title: Text(
-          MediaQuery.sizeOf(context).width < 360
-              ? 'Your strategy'
-              : 'Strategy questionnaire',
-        ),
+        title: const Text('Your strategy'),
         backgroundColor: context.product.canvas,
         actions: [
           Padding(
@@ -397,7 +400,13 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
                         style: TextStyle(color: context.product.muted),
                       ),
                     ),
-                  _navigation(),
+                  // As wide as the questions above it on a large screen.
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: _navigation(),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -488,7 +497,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         key: const ValueKey('question-spend'),
         title: 'Estimate your monthly spending',
         hint:
-            'Use your normal monthly budget. Amounts do not change which cards are in your plan, but paying any rent or mortgage adds Bilt Blue. Other amounts are used only for value estimates. Your answers are sent to the API to calculate a plan; in demo mode they stay on this device.',
+            'Use your normal month. These amounts estimate what your cards are worth. They do not change which cards are in your plan, except that paying rent or a mortgage adds Bilt Blue.',
         child: _spendInputs(),
       ),
       _ => _Question(
@@ -740,21 +749,34 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
               name: card.cardName,
               detail: card.includeTerms
                   ? 'Using the terms you entered'
-                  : 'No terms - not used in your score',
+                  : 'No terms entered',
               onRemove: () => setState(() => addedFromIndex.remove(card)),
             ),
           if (addedFromIndex.any((card) => !card.includeTerms))
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'Cards added without terms are not used in your score, so your score may be less accurate than it could be.',
+                'Where you skipped the terms, RevoCred uses public card data when it has some. Otherwise the card is left out of your score.',
                 style: TextStyle(fontSize: 12, color: product.muted),
               ),
             ),
           const SizedBox(height: 16),
         ],
+        if (savedWalletIds.isEmpty && selectedCount == 0) ...[
+          CheckboxListTile(
+            key: const ValueKey('no-existing-cards'),
+            title: const Text('I do not have any credit cards'),
+            value: cardsConfirmed,
+            contentPadding: EdgeInsets.zero,
+            onChanged: (value) =>
+                setState(() => cardsConfirmed = value == true),
+          ),
+          const SizedBox(height: 10),
+        ],
         TextField(
           key: const ValueKey('questionnaire-card-search'),
+          // Coming back to this step keeps the search that filters the list.
+          controller: cardSearch,
           inputFormatters: [LengthLimitingTextInputFormatter(60)],
           onChanged: (value) {
             setState(() => cardQuery = value);
@@ -813,7 +835,9 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
                   }),
             secondary: IssuerMark(issuer: card.issuer, size: 36),
             title: Text(card.name),
-            subtitle: Text('${card.issuer} | ${card.annualFee}'),
+            subtitle: Text(
+              '${card.issuer} · ${annualFeeLabel(card.annualFee)}',
+            ),
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.trailing,
           ),
@@ -826,7 +850,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
             subtitle: Text(
               card.hasTerms
                   ? 'Earn rates on file (checked ${card.sourceCapturedOn})'
-                  : 'Identity only - you will enter the terms',
+                  : 'Earn rates not on file. You can enter them.',
             ),
             trailing: addedFromIndex.any((item) => item.referenceId == card.id)
                 ? Icon(Icons.check_circle, color: product.success)
@@ -872,22 +896,6 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
             icon: const Icon(Icons.edit_outlined),
             label: const Text('Add a card that is not listed'),
           ),
-        if (savedWalletIds.isEmpty) ...[
-          const Divider(height: 28),
-          CheckboxListTile(
-            key: const ValueKey('no-existing-cards'),
-            title: const Text('I do not have any credit cards'),
-            value: cardsConfirmed && selectedCount == 0,
-            contentPadding: EdgeInsets.zero,
-            onChanged: (value) => setState(() {
-              cardsConfirmed = value == true;
-              if (cardsConfirmed) {
-                existingCardIds.clear();
-                addedFromIndex.clear();
-              }
-            }),
-          ),
-        ],
       ],
     );
   }
@@ -966,6 +974,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     final choice = await showCardTermsSheet(context, card);
     if (choice == null || !mounted) return;
     setState(() {
+      cardsConfirmed = false;
       addedFromIndex.add(
         OnboardingCardDraft.fromReference(
           card,
@@ -997,7 +1006,9 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Could not save your answers. ${friendlyError(error)}',
+              error is PlanNotLoadedException
+                  ? 'Your answers are saved, but your plan did not load. ${friendlyError(error.cause)}'
+                  : 'Could not save your answers. ${friendlyError(error)}',
             ),
           ),
         );

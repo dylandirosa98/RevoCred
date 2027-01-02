@@ -22,10 +22,13 @@ type SharingDisclosure struct {
 }
 
 const (
-	sharingContext = "Your message and saved plan context, including first name, life stage, credit band, spending, wallet, strategy, ranking and up to eight recent messages, are shared with the AI service."
+	sharingContext = "What is shared: your message, up to eight recent messages and your plan. Your plan means first name, life stage, credit level, spending, cards, strategy and card ranking."
 	sharingSession = "OpenCode Go testing also sends an account-linked session identifier."
-	sharingRest    = "RevoCred may read public HTTPS pages and readable PDFs; private identifiers are blocked in tool requests. Public sources may be outdated and never change scores or ranking. Do not share card numbers, security codes or passwords. Basic answers use the server without external AI. Permission is saved for your account until you turn it off in Profile. You will be asked again if the AI service or this notice changes."
 	sharingSafety  = "OpenAI also checks messages and answers for harmful content."
+	sharingLookups = "REVO may read public web pages to check card terms. Your personal details are kept out of those lookups. Pages can be out of date, and they never change your score or plan."
+	sharingCare    = "Never type card numbers, security codes or passwords."
+	sharingBasic   = "Basic answers do not use AI and share nothing."
+	sharingRevoke  = "Your permission is saved until you turn it off in Profile. You will be asked again if the AI service or this notice changes."
 )
 
 // Disclosure fails closed for providers whose actual recipient we cannot name.
@@ -60,39 +63,26 @@ func (p goProvider) SharingDisclosure() (SharingDisclosure, error) {
 	if recipient == "" {
 		return SharingDisclosure{}, errors.New("AI recipient disclosure is unavailable")
 	}
-	points := []string{
-		"Your message and saved plan context are shared with the AI service.",
-		"Context includes first name, life stage, credit band, spending, wallet, strategy, ranking and up to eight recent messages.",
-	}
-	dataUse := sharingContext
+	points := []string{sharingContext}
 	// Only OpenCode receives the session header (see Reply); OpenAI does not.
 	if openCode {
 		points = append(points, sharingSession)
-		dataUse += " " + sharingSession
 	}
 	if p.openAI {
 		points = append(points, sharingSafety)
-		dataUse += " " + sharingSafety
 	}
-	points = append(points,
-		"Public HTTPS pages and readable PDFs may be read; private identifiers are blocked in tool requests and sources never change scores or ranking.",
-		"Do not share card numbers, security codes or passwords. Basic answers use the server without external AI.",
-		"Permission is saved for your account until you turn it off in Profile; you will be asked again if the AI service or notice changes.",
-	)
-	dataUse += " " + sharingRest
+	points = append(points, sharingLookups, sharingCare, sharingBasic, sharingRevoke)
 	searchProvider := ""
 	if p.searchEnabled() {
 		searchProvider = "Brave Search"
 		if p.searchProvider == "searxng" {
 			searchProvider = "Self-hosted SearXNG and its upstream search engines"
 		}
-		point := searchProvider + " receives minimal public product or topic queries, not your profile or chat history; sources may be incomplete or outdated."
-		points = append(points, point)
-		dataUse += " " + point
+		points = append(points, searchProvider+" receives short public searches, such as a card name. It does not receive your profile or chat history.")
 	}
-	result := SharingDisclosure{External: true, Recipient: recipient, Model: p.model, DataUse: dataUse, DataUsePoints: points, SearchProvider: searchProvider}
+	result := SharingDisclosure{External: true, Recipient: recipient, Model: p.model, DataUse: strings.Join(points, " "), DataUsePoints: points, SearchProvider: searchProvider}
 	encoded, _ := json.Marshal(result)
-	digest := sha256.Sum256(append([]byte("revo-sharing-v4\n"+p.endpoint+"\n"+p.searchBaseURL+"\n"), encoded...))
+	digest := sha256.Sum256(append([]byte("revo-sharing-v5\n"+p.endpoint+"\n"+p.searchBaseURL+"\n"), encoded...))
 	result.Version = hex.EncodeToString(digest[:])
 	return result, nil
 }

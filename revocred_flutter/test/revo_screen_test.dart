@@ -17,6 +17,8 @@ const _replyId = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
 
 class _ChatRepository extends MockAppRepository {
   String mode = 'ai';
+  String answer = 'Use Amex Gold for groceries.';
+  final basicAtLimit = <bool>[];
   bool hang = false;
   bool cleared = false;
   final ratings = <String>[];
@@ -26,7 +28,9 @@ class _ChatRepository extends MockAppRepository {
   Stream<ChatStreamEvent> streamMessage(
     String prompt, {
     String? aiConsentVersion,
+    bool basicAtLimit = false,
   }) async* {
+    this.basicAtLimit.add(basicAtLimit);
     yield const ChatStatusEvent('searching', 'Searching the web…');
     if (hang) {
       final wait = Completer<void>();
@@ -37,7 +41,7 @@ class _ChatRepository extends MockAppRepository {
       reply: ChatMessage(
         id: _replyId,
         role: MessageRole.assistant,
-        content: 'Use Amex Gold for groceries.',
+        content: answer,
         mode: mode,
         createdAt: DateTime(2026),
       ),
@@ -128,6 +132,40 @@ void main() {
       find.byKey(const ValueKey('revo-composer')),
     );
     expect(composer.controller!.text, isEmpty);
+  });
+
+  testWidgets('a long answer is shown from its first line', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = _ChatRepository()
+      ..answer = [for (var i = 1; i <= 80; i++) 'Line $i.'].join('\n');
+    await _launch(tester, repository);
+    await _send(tester, 'Explain everything');
+    await tester.pumpAndSettle();
+    final list = tester.getRect(find.byKey(const ValueKey('chat-history')));
+    final answer = tester.getRect(find.textContaining('Line 1.'));
+    expect(answer.height, greaterThan(list.height));
+    expect(answer.top, greaterThanOrEqualTo(list.top));
+    expect(answer.top, lessThan(list.top + 80));
+
+    // Opening the tab again shows the newest message at once.
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+    appRouter.go('/revo');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(find.textContaining('Line 1.'), findsOneWidget);
+  });
+
+  testWidgets('with nothing to sell, the daily limit gives a basic answer', (
+    tester,
+  ) async {
+    final repository = _ChatRepository();
+    await _launch(tester, repository);
+    await _send(tester, 'Best grocery card?');
+    await tester.pumpAndSettle();
+    expect(repository.basicAtLimit, [true]);
   });
 
   testWidgets('feedback and report reach the server', (tester) async {

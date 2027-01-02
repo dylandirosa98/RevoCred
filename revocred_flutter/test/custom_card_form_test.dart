@@ -36,7 +36,7 @@ void main() {
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(find.text('Enter the card name.'), findsOneWidget);
-    expect(find.text('Enter the issuer, like Chase.'), findsOneWidget);
+    expect(find.text('Enter the bank, like Chase.'), findsOneWidget);
     expect(saved, isNull);
 
     await tester.enterText(
@@ -44,7 +44,7 @@ void main() {
       'Store card',
     );
     await tester.enterText(
-      find.widgetWithText(TextField, 'Issuer'),
+      find.widgetWithText(TextField, 'Bank'),
       'Example Bank',
     );
     await tester.enterText(find.widgetWithText(TextField, 'Dining'), '45');
@@ -94,7 +94,7 @@ void main() {
     final fee = find.widgetWithText(TextField, 'Annual fee (dollars)');
     final save = find.byKey(const ValueKey('custom-card-save'));
     await tester.enterText(name, 'N' * 200);
-    await tester.enterText(find.widgetWithText(TextField, 'Issuer'), 'Bank');
+    await tester.enterText(find.widgetWithText(TextField, 'Bank'), 'Bank');
     await tester.enterText(fee, '999999');
     await tester.tap(save);
     await tester.pumpAndSettle();

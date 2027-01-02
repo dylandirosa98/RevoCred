@@ -21,6 +21,12 @@ final appRepositoryProvider = Provider<AppRepository>(
   (ref) => throw UnimplementedError('AppRepository must be overridden.'),
 );
 
+/// The answers were saved, but the plan made from them did not load.
+class PlanNotLoadedException implements Exception {
+  const PlanNotLoadedException(this.cause);
+  final String cause;
+}
+
 class AppState {
   const AppState({
     required this.isAuthenticated,
@@ -112,8 +118,11 @@ class AppController extends Notifier<AppState> {
           return;
         }
         if (!session.authenticated) {
+          // A visitor without a session also gets this event at start. It must
+          // not throw away the plan they already made.
+          if (!state.isAuthenticated) return;
           _sessionGeneration++;
-          if (state.isAuthenticated) unawaited(draftStore.clear());
+          unawaited(draftStore.clear());
           state = AppState(
             isAuthenticated: false,
             isLoading: false,
@@ -437,6 +446,7 @@ class AppController extends Notifier<AppState> {
   Future<void> sendMessage(
     String prompt, {
     String? aiConsentVersion,
+    bool basicAtLimit = false,
     int? expectedSessionGeneration,
     ValueChanged<String>? onStatus,
   }) async {
@@ -474,7 +484,11 @@ class AppController extends Notifier<AppState> {
     }
 
     final subscription = _repository
-        .streamMessage(prompt, aiConsentVersion: aiConsentVersion)
+        .streamMessage(
+          prompt,
+          aiConsentVersion: aiConsentVersion,
+          basicAtLimit: basicAtLimit,
+        )
         .listen(
           (event) {
             switch (event) {
@@ -593,7 +607,7 @@ class AppController extends Notifier<AppState> {
     if (!_config.useMocks) {
       await refresh();
       if (state.error != null) {
-        throw StateError(state.error ?? 'Could not refresh app data.');
+        throw PlanNotLoadedException(state.error!);
       }
     }
     if (generation != _sessionGeneration) throw const SessionExpiredException();

@@ -82,11 +82,19 @@ class ChatBlocksView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.only(top: 8, right: 10),
+                      padding: EdgeInsets.only(
+                        top: block.ordered ? 0 : 8,
+                        right: 10,
+                      ),
                       child: block.ordered
+                          // Same size and line height as the item beside it.
                           ? Text(
                               '${itemIndex + block.start}.',
-                              style: TextStyle(color: accent),
+                              style: TextStyle(
+                                color: accent,
+                                height: 1.5,
+                                fontSize: bodySize,
+                              ),
                             )
                           : Container(
                               width: 5,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/logic/card_line.dart';
 import '../../core/models/app_models.dart';
 import '../../core/theme/app_theme.dart';
 import 'content_layout.dart';
@@ -54,22 +55,10 @@ class _CustomCardFormState extends State<_CustomCardForm> {
   String? _required(TextEditingController field, String label) =>
       showErrors && field.text.trim().isEmpty ? 'Enter the $label.' : null;
 
-  /// Matches the API's limit for a yearly fee.
-  String? get _feeError =>
-      showErrors && (int.tryParse(fee.text) ?? 0) > maxAnnualFee
-      ? r'Enter a yearly fee up to $10,000.'
-      : null;
-  static const maxAnnualFee = 10000;
+  String? get _feeError => showErrors ? annualFeeError(fee.text) : null;
 
-  /// Matches the API: each rate is 0–20x and the catch-all is at least 1x.
-  String? _rateError(String key) {
-    if (!showErrors) return null;
-    final rate = double.tryParse(rates[key]!.text.trim());
-    if (rate == null) return 'Enter a number, like 1 or 1.5.';
-    if (rate < 0 || rate > 20) return 'Use a rate from 0 to 20.';
-    if (key == 'other' && rate < 1) return 'The catch-all rate is at least 1.';
-    return null;
-  }
+  String? _rateError(String key) =>
+      showErrors ? rewardRateError(key, rates[key]!.text) : null;
 
   @override
   void dispose() {
@@ -116,7 +105,7 @@ class _CustomCardFormState extends State<_CustomCardForm> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Enter the terms you actually have. This is user-supplied, not issuer-verified.',
+                  'Enter what your card really earns. RevoCred cannot check these numbers with the bank.',
                   style: TextStyle(color: context.product.muted),
                 ),
                 const SizedBox(height: 16),
@@ -138,8 +127,8 @@ class _CustomCardFormState extends State<_CustomCardForm> {
                   textCapitalization: TextCapitalization.words,
                   onChanged: (_) => showErrors ? setState(() {}) : null,
                   decoration: InputDecoration(
-                    labelText: 'Issuer',
-                    errorText: _required(issuer, 'issuer, like Chase'),
+                    labelText: 'Bank',
+                    errorText: _required(issuer, 'bank, like Chase'),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -180,10 +169,12 @@ class _CustomCardFormState extends State<_CustomCardForm> {
                 TextField(
                   controller: bestUse,
                   inputFormatters: [LengthLimitingTextInputFormatter(120)],
-                  decoration: const InputDecoration(labelText: 'Best use'),
+                  decoration: const InputDecoration(
+                    labelText: 'Best use (optional)',
+                  ),
                 ),
                 const SizedBox(height: 16),
-                const SectionLabel('Reward rates (x)'),
+                const SectionLabel('Points or % back per dollar'),
                 const SizedBox(height: 8),
                 for (final entry in rates.entries)
                   Padding(
@@ -195,7 +186,7 @@ class _CustomCardFormState extends State<_CustomCardForm> {
                       ),
                       onChanged: (_) => showErrors ? setState(() {}) : null,
                       decoration: InputDecoration(
-                        labelText: _rateLabel(entry.key),
+                        labelText: rewardRateLabel(entry.key),
                         errorText: _rateError(entry.key),
                       ),
                     ),
@@ -204,7 +195,7 @@ class _CustomCardFormState extends State<_CustomCardForm> {
                   type: MaterialType.transparency,
                   child: SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Transferable points'),
+                    title: const Text('Points move to airlines or hotels'),
                     value: transferable,
                     onChanged: (value) => setState(() => transferable = value),
                   ),
@@ -272,15 +263,4 @@ class _CustomCardFormState extends State<_CustomCardForm> {
     }
     Navigator.pop(context, card);
   }
-
-  String _rateLabel(String key) => switch (key) {
-    'other' => 'Catch-all / everything else',
-    'dining' => 'Dining',
-    'groceries' => 'Groceries',
-    'gas' => 'Gas',
-    'travel' => 'Travel',
-    'flights' => 'Flights',
-    'hotels' => 'Hotels',
-    _ => key,
-  };
 }

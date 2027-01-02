@@ -1,4 +1,5 @@
 import '../../../core/logic/auth_error.dart';
+import '../../../core/logic/friendly_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,31 +75,44 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
 
   Future<void> run(Future<void> Function() action, String? success) async {
     if (busy) return;
+    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       busy = true;
       message = null;
     });
+    // This page is longer than a phone screen, so the result is shown over it
+    // and not at its end. The help page has room right below its buttons.
+    void show(String? text) {
+      if (text == null) return;
+      if (widget.help) {
+        if (mounted) setState(() => message = text);
+      } else if (messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(text)));
+      }
+    }
+
     try {
       await action();
-      if (mounted) setState(() => message = success);
+      show(success);
     } catch (error) {
       if (mounted) {
-        setState(
-          () => message = switch (error) {
-            AuthException() =>
-              error.code == 'reauthentication_needed' ||
-                      error.code == 'reauthentication_not_valid'
-                  ? 'For your security, sign in again before changing your account.'
-                  : error.code == 'invalid_credentials'
-                  ? 'That password is incorrect. Please try again.'
-                  : friendlyAuthError(error),
-            SessionExpiredException() =>
-              'Your session has expired. Please sign in again.',
-            StateError() => error.message.toString(),
-            _ =>
-              'Unable to complete this request. Check your connection and try again.',
-          },
-        );
+        show(switch (error) {
+          AuthException() =>
+            error.code == 'reauthentication_needed' ||
+                    error.code == 'reauthentication_not_valid'
+                ? 'For your security, sign in again before changing your account.'
+                : error.code == 'invalid_credentials'
+                ? 'That password is incorrect. Please try again.'
+                : friendlyAuthError(error),
+          SessionExpiredException() =>
+            'Your session has expired. Please sign in again.',
+          ApiRequestException() => friendlyError(error),
+          StateError() => error.message.toString(),
+          _ =>
+            'Unable to complete this request. Check your connection and try again.',
+        });
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -248,9 +262,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                               : Icons.visibility_off_outlined,
                         ),
                       ),
-                      labelText: widget.recovery
-                          ? 'New password (at least 12 characters)'
-                          : 'New password (at least 12 characters)',
+                      labelText: 'New password',
+                      helperText: 'At least 12 characters.',
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -279,12 +292,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 6),
-                    EmailNotificationsToggle(
-                      toggleKey: const ValueKey('email-notifications-toggle'),
-                      onStatusMessage: (text) {
-                        if (mounted) setState(() => message = text);
-                      },
-                    ),
+                    const EmailNotificationsToggle(),
                     const Divider(height: 40),
                     OutlinedButton(
                       onPressed: busy
@@ -296,9 +304,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                                 await showDialog<void>(
                                   context: context,
                                   builder: (context) => AlertDialog(
-                                    title: const Text(
-                                      'Your account data (JSON)',
-                                    ),
+                                    title: const Text('Your account data'),
                                     content: ConstrainedBox(
                                       constraints: BoxConstraints(
                                         maxWidth: 560,
@@ -322,7 +328,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                                               'revocred-account-export.json',
                                             );
                                           },
-                                          child: const Text('Download JSON'),
+                                          child: const Text('Download'),
                                         ),
                                       TextButton(
                                         onPressed: () async {
@@ -333,7 +339,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                                             Navigator.pop(context);
                                           }
                                         },
-                                        child: const Text('Copy JSON'),
+                                        child: const Text('Copy'),
                                       ),
                                       TextButton(
                                         onPressed: () => Navigator.pop(context),
@@ -343,7 +349,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                                   ),
                                 );
                               },
-                              'Export ready. Keep it private; it contains your account information.',
+                              'Keep your export private. It contains your account information.',
                             ),
                       child: const Text('Export my data'),
                     ),
@@ -464,11 +470,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                                 .read(appControllerProvider.notifier)
                                 .signOut();
                             if (context.mounted) context.go('/welcome');
-                          }, 'Signed out.'),
+                          }, null),
                     child: const Text('Cancel recovery and sign out'),
                   ),
                 if (busy) const LinearProgressIndicator(),
-                if (message != null && !widget.help) _status(),
               ],
             ),
           ),

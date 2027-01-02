@@ -576,6 +576,7 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
   Stream<ChatStreamEvent> streamMessage(
     String prompt, {
     String? aiConsentVersion,
+    bool basicAtLimit = false,
   }) {
     final abort = Completer<void>();
     void cancel() {
@@ -598,6 +599,7 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
         request.body = jsonEncode({
           'content': prompt,
           'ai_consent_version': ?aiConsentVersion,
+          if (basicAtLimit) 'basic_at_limit': true,
         });
         // The server answers within 45 seconds; keep-alives arrive every 10.
         return _http.send(request).timeout(const Duration(seconds: 55));

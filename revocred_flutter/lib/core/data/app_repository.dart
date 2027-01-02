@@ -101,9 +101,13 @@ abstract interface class AppRepository {
 
   /// Sends a message and reports progress before the saved exchange. Closing
   /// the subscription cancels the request.
+  ///
+  /// With [basicAtLimit] a member whose AI answers for the day are used up
+  /// gets a basic answer instead of an error.
   Stream<ChatStreamEvent> streamMessage(
     String prompt, {
     String? aiConsentVersion,
+    bool basicAtLimit = false,
   });
 
   /// The account's saved AI sharing permission.

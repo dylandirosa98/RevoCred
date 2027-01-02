@@ -427,6 +427,17 @@ class _AiAnswersSettingState extends ConsumerState<_AiAnswersSetting> {
   bool saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    // One visit without a connection must not hide this setting for good.
+    Future.microtask(() {
+      if (mounted && ref.read(chatConsentProvider).hasError) {
+        ref.invalidate(chatConsentProvider);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final consent = ref.watch(chatConsentProvider).value;
     if (consent == null || !consent.external) return const SizedBox.shrink();

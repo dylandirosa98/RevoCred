@@ -35,6 +35,7 @@ class _PlanRepository extends MockAppRepository {
   Stream<ChatStreamEvent> streamMessage(
     String prompt, {
     String? aiConsentVersion,
+    bool basicAtLimit = false,
   }) async* {
     throw const ChatSendException(
       'chat_daily_limit',

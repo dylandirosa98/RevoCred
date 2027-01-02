@@ -23,12 +23,16 @@ const (
 	aiRequestsPerMinute         = 10
 	chatKeepAlive               = 10 * time.Second
 	chatDailyLimitMessage       = "You've reached today's REVO AI limit. Basic answers are still available."
+	chatLimitNote               = "You have used today's AI answers, so this is a basic answer. AI answers reset within 24 hours."
 	chatFreeLimitMessage        = "You've used today's free REVO AI answers. Basic answers are still available, and AI answers reset within 24 hours."
 )
 
 type chatInput struct {
 	Content          string `json:"content"`
 	AIConsentVersion string `json:"ai_consent_version"`
+	// BasicAtLimit asks for a basic answer, instead of an error, once the
+	// member's AI answers for the day are used up.
+	BasicAtLimit bool `json:"basic_at_limit"`
 }
 
 func (a *API) decodeChatInput(w http.ResponseWriter, r *http.Request) (chatInput, bool) {
@@ -97,6 +101,7 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 		provider = a.storedConsentProvider(stored)
 	}
 	var reservation store.AIUse
+	limitNote := ""
 	if provider.Mode() != "deterministic" {
 		// Uses given back below never cost the member an answer, so this keeps
 		// repeated failures from reaching the provider without bound.
@@ -108,7 +113,10 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 			a.internalError(w, r, err)
 			return
 		}
-		if !use.Allowed {
+		if !use.Allowed && input.BasicAtLimit {
+			provider = chat.NewDeterministicProvider()
+			limitNote = chatLimitNote
+		} else if !use.Allowed {
 			message := chatDailyLimitMessage
 			if !use.Subscriber {
 				message = chatFreeLimitMessage
@@ -165,6 +173,13 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 		Playbook:        bootstrap.Playbook,
 	}
 	a.runChat(w, r, provider, input.Content, grounded, func(ctx context.Context, reply chat.Reply, mode string) ([]domain.ChatMessage, error) {
+		if limitNote != "" {
+			if len(reply.Blocks) == 0 {
+				reply.Blocks = []chat.Block{{Type: "paragraph", Text: reply.Text}}
+			}
+			reply.Blocks = append(reply.Blocks, chat.Block{Type: "note", Text: limitNote})
+			reply.Text = chat.RenderText(reply.Blocks)
+		}
 		return a.repository.AppendChatExchange(ctx, userID, input.Content, reply.Text, replyBlocks(reply), mode)
 	})
 }

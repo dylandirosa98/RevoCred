@@ -134,6 +134,12 @@ func TestDailyAILimit(t *testing.T) {
 	if response.Code != http.StatusTooManyRequests || !strings.Contains(response.Body.String(), "chat_daily_limit") || provider.calls != 0 {
 		t.Fatalf("limit not enforced: %d %s", response.Code, response.Body)
 	}
+	// An app that asks for it gets a basic answer with the reason instead.
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, chatRequest(http.MethodPost, "/v1/chat/messages", `{"content":"Explain","basic_at_limit":true}`))
+	if response.Code != http.StatusCreated || !strings.Contains(response.Body.String(), chatLimitNote) || provider.calls != 0 || repo.aiUsed != 3 {
+		t.Fatalf("no basic answer at the limit: %d %s", response.Code, response.Body)
+	}
 	// Basic answers are not capped.
 	repo.chatConsent = ""
 	response = httptest.NewRecorder()

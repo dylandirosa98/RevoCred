@@ -33,12 +33,10 @@ final emailNotificationsProvider =
 class EmailNotificationsToggle extends ConsumerStatefulWidget {
   const EmailNotificationsToggle({
     this.toggleKey = const ValueKey('email-notifications-toggle'),
-    this.onStatusMessage,
     super.key,
   });
 
   final Key toggleKey;
-  final ValueChanged<String>? onStatusMessage;
 
   @override
   ConsumerState<EmailNotificationsToggle> createState() =>
@@ -57,30 +55,21 @@ class _EmailNotificationsToggleState
           .read(emailNotificationsProvider.notifier)
           .setEnabled(value);
       if (!mounted) return;
-      final note = saved
-          ? 'Subscribed to RevoCred update emails.'
-          : 'Unsubscribed from RevoCred update emails.';
-      if (widget.onStatusMessage != null) {
-        widget.onStatusMessage!(note);
-      } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(note)));
-      }
+      _show(
+        saved
+            ? 'Subscribed to RevoCred update emails.'
+            : 'Unsubscribed from RevoCred update emails.',
+      );
     } catch (error) {
-      if (!mounted) return;
-      final note = friendlyError(error);
-      if (widget.onStatusMessage != null) {
-        widget.onStatusMessage!(note);
-      } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(note)));
-      }
+      if (mounted) _show(friendlyError(error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  void _show(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
 
   @override
   Widget build(BuildContext context) {

@@ -570,7 +570,7 @@ class _WelcomeCopy extends StatelessWidget {
   }
 }
 
-class _WelcomeActions extends StatelessWidget {
+class _WelcomeActions extends ConsumerWidget {
   const _WelcomeActions({
     required this.onCreateAccount,
     required this.onSignIn,
@@ -580,15 +580,30 @@ class _WelcomeActions extends StatelessWidget {
   final VoidCallback onSignIn;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context, WidgetRef ref) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _GradientAction(
-        key: const ValueKey('build-strategy-action'),
-        label: 'Build my strategy',
-        onPressed: onCreateAccount,
-        trailing: Icons.arrow_forward,
-      ),
+      // A visitor who already made a plan goes back to it, not to the
+      // questions.
+      if (ref.watch(
+        appControllerProvider.select(
+          (state) =>
+              !state.isAuthenticated && state.data?.isPersonalPreview == true,
+        ),
+      ))
+        _GradientAction(
+          key: const ValueKey('see-plan-action'),
+          label: 'See my plan',
+          onPressed: () => context.go('/strategy-report'),
+          trailing: Icons.arrow_forward,
+        )
+      else
+        _GradientAction(
+          key: const ValueKey('build-strategy-action'),
+          label: 'Build my strategy',
+          onPressed: onCreateAccount,
+          trailing: Icons.arrow_forward,
+        ),
       const SizedBox(height: 4),
       TextButton(
         key: const ValueKey('existing-account-action'),

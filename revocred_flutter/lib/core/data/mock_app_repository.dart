@@ -418,6 +418,7 @@ class MockAppRepository implements AppRepository, AIPlanSource {
   Stream<ChatStreamEvent> streamMessage(
     String prompt, {
     String? aiConsentVersion,
+    bool basicAtLimit = false,
   }) async* {
     yield const ChatStatusEvent('thinking', 'Thinking…');
     final reply = await sendMessage(prompt, aiConsentVersion: aiConsentVersion);

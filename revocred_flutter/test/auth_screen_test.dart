@@ -125,6 +125,7 @@ void main() {
       ProviderScope(
         overrides: [
           appConfigProvider.overrideWithValue(const AppConfig(useMocks: false)),
+          appRepositoryProvider.overrideWithValue(_ConfirmationRepository()),
         ],
         child: MaterialApp(
           theme: AppTheme.decisionFlow,

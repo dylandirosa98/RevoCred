@@ -276,7 +276,7 @@ func spendChart(facts snapshot, title string) (Chart, bool) {
 		return Chart{}, false
 	}
 	chart := Chart{Title: firstNonEmpty(title, "Your monthly spending"), Unit: "usd",
-		Note: "What you entered in the questionnaire. Housing is excluded from reward estimates."}
+		Note: "What you entered in your questionnaire. Housing earns no estimated rewards."}
 	for category, cents := range facts.MonthlySpend {
 		if cents <= 0 {
 			continue
@@ -296,8 +296,8 @@ func spendChart(facts snapshot, title string) (Chart, bool) {
 
 func rateChart(facts snapshot, title string) (Chart, bool) {
 	categories := []string{"dining", "groceries", "gas", "travel", "flights", "hotels"}
-	chart := Chart{Title: firstNonEmpty(title, "Best modeled earn rate in your wallet"), Unit: "percent",
-		Note: "One cent per point, excluding bonuses, credits and conditional uplift. This chart shows earning rates, not the Home ongoing wallet total. Verify current issuer terms."}
+	chart := Chart{Title: firstNonEmpty(title, "Best earning rate in your wallet"), Unit: "percent",
+		Note: "Counts each point as one cent and leaves out welcome offers and credits. Check current terms with the issuer."}
 	for _, category := range categories {
 		best, name, valueLabel := 0.0, "", ""
 		for _, card := range facts.Wallet {
@@ -331,13 +331,14 @@ func rateChart(facts snapshot, title string) (Chart, bool) {
 // comparison; the whole wallet's value is a different measure and is left out.
 func recommendationChart(facts snapshot, title string) (Chart, bool) {
 	chart := Chart{Title: firstNonEmpty(title, "What each option adds per year"), Unit: "usd",
-		Note: "Modeled additional wallet value after each card's annual fee, from the RevoCred ranking."}
+		Note: "What each card would add to your wallet in a normal year, after its annual fee. Your plan also weighs the order that gets you approved."}
 	for _, option := range facts.Ranking {
 		if option.OngoingUSD <= 0 {
 			continue
 		}
 		caption := "per year"
-		if option.Rank == 1 {
+		// The plan names the next card; the first ranked option can differ.
+		if option.Card == facts.NextCard {
 			caption = "recommended next"
 		}
 		chart.Bars = append(chart.Bars, Bar{Label: option.Card, Value: option.OngoingUSD, Caption: caption})

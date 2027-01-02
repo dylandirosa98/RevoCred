@@ -246,10 +246,7 @@ void main() {
         find.textContaining('Terms for Bank of America Atmos'),
         findsOneWidget,
       );
-      expect(
-        find.text('Skip - do not use this card in my score'),
-        findsOneWidget,
-      );
+      expect(find.text('Skip'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/logic/card_line.dart';
 import '../../core/models/app_models.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -51,6 +52,8 @@ class _CardTermsForm extends StatefulWidget {
 class _CardTermsFormState extends State<_CardTermsForm> {
   late final TextEditingController fee;
   late final Map<String, TextEditingController> rates;
+  // Errors appear after the first attempt, not while typing.
+  bool showErrors = false;
   static const categories = <String>[
     'other',
     'dining',
@@ -148,10 +151,15 @@ class _CardTermsFormState extends State<_CardTermsForm> {
                   key: const ValueKey('index-card-fee'),
                   controller: fee,
                   keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(9),
+                  ],
+                  onChanged: (_) => showErrors ? setState(() {}) : null,
+                  decoration: InputDecoration(
                     labelText: 'Annual fee in dollars',
                     prefixText: r'$ ',
+                    errorText: showErrors ? annualFeeError(fee.text) : null,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -169,9 +177,13 @@ class _CardTermsFormState extends State<_CardTermsForm> {
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                       ],
+                      onChanged: (_) => showErrors ? setState(() {}) : null,
                       decoration: InputDecoration(
-                        labelText: category.replaceAll('_', ' '),
+                        labelText: rewardRateLabel(category),
                         suffixText: 'x',
+                        errorText: showErrors
+                            ? rewardRateError(category, rates[category]!.text)
+                            : null,
                       ),
                     ),
                   ),
@@ -186,12 +198,12 @@ class _CardTermsFormState extends State<_CardTermsForm> {
                   key: const ValueKey('index-card-skip-terms'),
                   onPressed: () =>
                       Navigator.pop(context, const TermsChoice.skipped()),
-                  child: const Text('Skip - do not use this card in my score'),
+                  child: const Text('Skip'),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Without terms RevoCred cannot include this card in your wallet score or value, so your score may be less accurate than it could be.',
-                  style: TextStyle(color: product.warning, fontSize: 12),
+                  'If you skip, RevoCred uses public card data when it has some. Otherwise the card is left out of your score and yearly value.',
+                  style: TextStyle(color: product.muted, fontSize: 12),
                 ),
               ],
             ),
@@ -202,6 +214,13 @@ class _CardTermsFormState extends State<_CardTermsForm> {
   }
 
   void _accept() {
+    if (annualFeeError(fee.text) != null ||
+        rates.entries.any(
+          (rate) => rewardRateError(rate.key, rate.value.text) != null,
+        )) {
+      setState(() => showErrors = true);
+      return;
+    }
     final parsed = <String, double>{};
     for (final entry in rates.entries) {
       final value = double.tryParse(entry.value.text);
