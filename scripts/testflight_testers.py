@@ -2,7 +2,8 @@
 """Inspect TestFlight and manage its internal testers via the App Store Connect API.
 
   status    read-only report (build state, groups, beta review readiness)
-  internal  create the internal group if needed and invite TESTER_EMAIL
+  internal  create the internal group if needed, then invite TESTER_EMAIL and
+            the Apple account holder (re-sends an invite that is still pending)
 
 This repository is public, so output never includes names, emails, phone
 numbers or public beta links. Needs PyJWT + cryptography.
@@ -106,22 +107,31 @@ def internal(client, app):
             "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]
         print("created the internal group")
     members = client.get(f"betaGroups/{group['id']}/betaTesters", limit=200)
+    invite(client, app, group["id"], members, "tester", email)
+    for user in client.get("users", **{"filter[roles]": "ACCOUNT_HOLDER"}):
+        a = user["attributes"]
+        invite(client, app, group["id"], members, "account holder", a["username"],
+               firstName=a.get("firstName"), lastName=a.get("lastName"))
+
+
+def invite(client, app, group_id, members, label, email, **names):
     member = next((t for t in members
                    if (t["attributes"].get("email") or "").lower() == email.lower()), None)
-    if member:
-        state = member["attributes"].get("state")
-        print("tester is already in the group:", state)
-        if state != "INSTALLED":
-            client.call("POST", "betaTesterInvitations", {"data": {
-                "type": "betaTesterInvitations", "relationships": {
-                    "app": {"data": {"type": "apps", "id": app}},
-                    "betaTester": {"data": {"type": "betaTesters", "id": member["id"]}}}}})
-            print("invite sent again")
+    if member is None:
+        attributes = {"email": email, **{k: v for k, v in names.items() if v}}
+        client.call("POST", "betaTesters", {"data": {
+            "type": "betaTesters", "attributes": attributes,
+            "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": group_id}]}}}})
+        print(f"{label}: added; Apple emails the invite")
         return
-    client.call("POST", "betaTesters", {"data": {
-        "type": "betaTesters", "attributes": {"email": email},
-        "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": group["id"]}]}}}})
-    print("tester added; Apple emails the invite")
+    state = member["attributes"].get("state")
+    print(f"{label}: already in the group, {state}")
+    if state != "INSTALLED":
+        client.call("POST", "betaTesterInvitations", {"data": {
+            "type": "betaTesterInvitations", "relationships": {
+                "app": {"data": {"type": "apps", "id": app}},
+                "betaTester": {"data": {"type": "betaTesters", "id": member["id"]}}}}})
+        print(f"{label}: invite sent again")
 
 
 def main(argv):
