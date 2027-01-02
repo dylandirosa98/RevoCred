@@ -8,8 +8,8 @@ When you write, include your iPhone model and iOS version, what you were doing, 
 
 ## Signing in
 
-- **No confirmation email?** Check the address you entered and your spam folder. On the welcome screen, open account recovery and choose Resend account confirmation. You can open the link in the email or type its code in the app.
-- **Forgot your password?** Open account recovery on the welcome screen and choose Send password reset. Open the link in the email on the same iPhone, or type its code in the app. If it has expired, request a new one.
+- **No confirmation email?** Check the address you entered and your spam folder. On the welcome screen, tap Trouble signing in? and choose Resend account confirmation. You can open the link in the email or type its code in the app.
+- **Forgot your password?** On the welcome screen, tap Trouble signing in? and choose Send password reset. Open the link in the email on the same iPhone, or type its code in the app. If it has expired, request a new one.
 - **Still stuck?** Email us from the address on your account.
 
 ## Export or delete your data

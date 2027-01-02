@@ -1,5 +1,8 @@
 # Auth, privacy and submission readiness
 
+**Older record (November and December 2026).** The current answers, listing text and
+review notes are in [submission-draft.md](submission-draft.md).
+
 **Decision: NOT READY for App Store submission or real-user distribution.**
 This is a source/local acceptance record, not a signed-native, legal or hosted
 certification. No hosted user was created, no production setting changed, no
