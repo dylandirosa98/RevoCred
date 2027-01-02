@@ -56,17 +56,20 @@ class _StrategyReportScreenState extends ConsumerState<StrategyReportScreen> {
           child: Text('Strategy report'),
         ),
         actions: [
-          TextButton(
-            key: const ValueKey('continue-strategy-report'),
-            onPressed: () => context.go(
-              appState.isAuthenticated
-                  ? '/home'
-                  : '/welcome?save=true&from=report',
+          // Right after the questionnaire there is nothing to go back to, so
+          // offer the way on; opened from another page, Back is enough.
+          if (!appState.isAuthenticated || !context.canPop())
+            TextButton(
+              key: const ValueKey('continue-strategy-report'),
+              onPressed: () => context.go(
+                appState.isAuthenticated
+                    ? '/home'
+                    : '/welcome?save=true&from=report',
+              ),
+              child: Text(
+                appState.isAuthenticated ? 'Continue' : 'Finish account',
+              ),
             ),
-            child: Text(
-              appState.isAuthenticated ? 'Continue' : 'Finish account',
-            ),
-          ),
           Builder(
             builder: (shareContext) => IconButton(
               key: const ValueKey('share-strategy-report'),
@@ -117,12 +120,23 @@ class _StrategyReportScreenState extends ConsumerState<StrategyReportScreen> {
                         share: oneButton,
                         shareContext: shareContext,
                       ),
-                icon: Icon(
-                  oneButton
-                      ? Icons.ios_share_outlined
-                      : Icons.download_outlined,
+                icon: exporting
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        oneButton
+                            ? Icons.ios_share_outlined
+                            : Icons.download_outlined,
+                      ),
+                label: Text(
+                  exporting
+                      ? 'Making your PDF…'
+                      : oneButton
+                      ? 'Save or share PDF'
+                      : 'Download PDF',
                 ),
-                label: Text(oneButton ? 'Save or share PDF' : 'Download PDF'),
               ),
             ),
             share: oneButton
@@ -160,6 +174,8 @@ class _StrategyReportScreenState extends ConsumerState<StrategyReportScreen> {
     bool share = false,
     BuildContext? shareContext,
   }) async {
+    // Two taps in one frame both see an enabled button.
+    if (exporting) return;
     final shareBox = shareContext?.findRenderObject() as RenderBox?;
     final shareBounds = shareBox == null
         ? null

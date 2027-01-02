@@ -118,5 +118,5 @@ const cardArtCatalog = <String, List<String>>{
     'Atmos Rewards Ascent Visa Signature',
     'Atmos Rewards Summit Visa Infinite',
   ],
-  'Bilt': ['Bilt Mastercard'],
+  'Bilt': ['Bilt Blue', 'Bilt Mastercard'],
 };

@@ -8,6 +8,9 @@ String cardArtIdentity(String value) => value
     .replaceAll('+', 'plus')
     .replaceAll(RegExp(r'[^a-z0-9]'), '');
 
+/// Shown for cards without a drawing of their own. It carries no card name.
+const genericCardArt = 'assets/images/cards/generic.png';
+
 String cardArtAsset(CreditCard card) =>
     cardArtAssetForName(card.name, issuer: card.issuer);
 
@@ -36,7 +39,7 @@ String cardArtAssetForName(String name, {String? issuer}) {
         (identity == 'gold' || identity == 'americanexpressgold')) {
       return 'assets/images/cards/americanexpress-amexgold.png';
     }
-    return 'assets/images/cards/generic.png';
+    return genericCardArt;
   }
   final key = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
   final design = switch (key) {

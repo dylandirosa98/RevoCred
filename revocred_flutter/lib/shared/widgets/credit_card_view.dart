@@ -24,6 +24,7 @@ class CreditCardArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final asset = cardArtAsset(card);
     return Semantics(
       image: true,
       label: '${card.name}, stylized card illustration',
@@ -40,13 +41,38 @@ class CreditCardArt extends StatelessWidget {
             ),
           ],
         ),
-        child: Image.asset(
-          cardArtAsset(card),
-          width: width,
-          height: height,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.high,
-          excludeFromSemantics: true,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              asset,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+              excludeFromSemantics: true,
+            ),
+            // Written where the drawings carry their product name.
+            if (asset == genericCardArt)
+              Positioned(
+                left: width * .055,
+                right: width * .055,
+                bottom: height * .045,
+                child: ExcludeSemantics(
+                  child: Text(
+                    card.name.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      color: const Color(0xFFF6F9FF),
+                      fontFamily: 'SpaceGrotesk',
+                      fontSize: width * .055,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -88,9 +114,9 @@ class _WalletCardStackState extends State<WalletCardStack> {
       builder: (context, constraints) {
         final cardWidth = math.min(constraints.maxWidth, 480.0);
         final cardHeight = cardWidth / 1.62;
-        final stackOffset = constraints.maxWidth < 600
-            ? math.max(product.cardStackOffset, 48.0)
-            : product.cardStackOffset;
+        // The strip of a card that shows below the one in front of it holds
+        // its name, at the bottom of the drawing.
+        final stackOffset = math.max(product.cardStackOffset, cardHeight * .22);
         final horizontalStep = switch (product.panelTreatment) {
           PanelTreatment.paper => 8.0,
           PanelTreatment.outlined => 3.0,
@@ -129,8 +155,14 @@ class _WalletCardStackState extends State<WalletCardStack> {
                         child: Semantics(
                           button: true,
                           selected: index == 0,
-                          label:
-                              '${ordered[index].name}. ${index == 0 ? 'Preferred card, selected' : 'Tap to select'}',
+                          label: ordered[index].name,
+                          hint: index == 0 ? null : 'Shows its details',
+                          excludeSemantics: true,
+                          onTap: () => setState(
+                            () => selectedIndex = widget.cards.indexWhere(
+                              (card) => card.id == ordered[index].id,
+                            ),
+                          ),
                           child: GestureDetector(
                             key: ValueKey('wallet-card-${ordered[index].id}'),
                             onTap: () => setState(

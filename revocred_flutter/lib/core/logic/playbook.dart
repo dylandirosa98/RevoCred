@@ -451,10 +451,10 @@ List<PlaybookStep> scheduleLadder(
                 ? 'Apply $gap+ months after opening $lastHeld'
                 : 'Apply first',
             timingNote: waitFromHeld
-                ? 'Your plan spaces cards at least ${StrategyPlan.firstGapMonths} months apart between card 1 and card 2, and at least ${StrategyPlan.laterGapMonths} months apart after that. If you opened $lastHeld $gap or more months ago, you can apply now. Opening dates were not collected, so confirm the date yourself.'
+                ? 'Your plan spaces cards at least ${StrategyPlan.firstGapMonths} months apart between card 1 and card 2, and at least ${StrategyPlan.laterGapMonths} months apart after that. If you opened $lastHeld $gap or more months ago, you can apply now. RevoCred does not know when you opened it, so check the date yourself.'
                 : preStep?.isFirst == true
-                ? 'Open your Chase checking account first, then apply. Check issuer rules and your budget before applying. Opening dates and inquiry history were not collected.'
-                : 'Card 1 of your plan. Check your recent applications, issuer rules and budget before applying. Opening dates and inquiry history were not collected.',
+                ? 'Open your Chase checking account first, then apply. RevoCred does not see your past applications, so check those, the issuer’s rules and your budget before you apply.'
+                : 'Card 1 of your plan. RevoCred does not see your past applications, so check those, the issuer’s rules and your budget before you apply.',
             minMonthsAfterPrevious: gap,
             afterCard: waitFromHeld ? lastHeld : '',
             earliestMonth: () => 0,
@@ -472,7 +472,7 @@ List<PlaybookStep> scheduleLadder(
                 ? 'Month $month or later'
                 : 'Month $month: $wait+ months after $after',
             timingNote:
-                'Planning estimate counted from your next application. Re-check before applying; proceed only if issuer rules permit.',
+                'An estimate, counted from your next application. Check the issuer’s rules again before you apply.',
             minMonthsAfterPrevious: gap,
             afterCard: after,
             earliestMonth: () => earliest,

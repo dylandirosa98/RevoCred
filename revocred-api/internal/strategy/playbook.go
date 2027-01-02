@@ -272,14 +272,14 @@ func Schedule(playbook *Playbook) {
 			wait := step.MinMonthsAfterPrevious
 			if wait == 0 || lastHeld == "" {
 				step.Timing = "Apply first"
-				step.TimingNote = "Card 1 of your plan. Check your recent applications, issuer rules and budget before applying. Opening dates and inquiry history were not collected."
+				step.TimingNote = "Card 1 of your plan. RevoCred does not see your past applications, so check those, the issuer’s rules and your budget before you apply."
 				if playbook.PreStep != nil && playbook.PreStep.Status == "first" {
-					step.TimingNote = "Open your Chase checking account first, then apply. Check issuer rules and your budget before applying. Opening dates and inquiry history were not collected."
+					step.TimingNote = "Open your Chase checking account first, then apply. RevoCred does not see your past applications, so check those, the issuer’s rules and your budget before you apply."
 				}
 			} else {
 				step.AfterCard = lastHeld
 				step.Timing = fmt.Sprintf("Apply %d+ months after opening %s", wait, lastHeld)
-				step.TimingNote = fmt.Sprintf("Your plan spaces cards at least %d months apart between card 1 and card 2, and at least %d months apart after that. If you opened %s %d or more months ago, you can apply now. Opening dates were not collected, so confirm the date yourself.", FirstGapMonths, LaterGapMonths, lastHeld, wait)
+				step.TimingNote = fmt.Sprintf("Your plan spaces cards at least %d months apart between card 1 and card 2, and at least %d months apart after that. If you opened %s %d or more months ago, you can apply now. RevoCred does not know when you opened it, so check the date yourself.", FirstGapMonths, LaterGapMonths, lastHeld, wait)
 			}
 			lastPlanned = step.Name
 		case "later":
@@ -296,7 +296,7 @@ func Schedule(playbook *Playbook) {
 			} else {
 				step.Timing = fmt.Sprintf("Month %d: %d+ months after %s", month, wait, step.AfterCard)
 			}
-			step.TimingNote = "Planning estimate counted from your next application. Re-check before applying; proceed only if issuer rules permit."
+			step.TimingNote = "An estimate, counted from your next application. Check the issuer’s rules again before you apply."
 			lastPlanned = step.Name
 		}
 	}

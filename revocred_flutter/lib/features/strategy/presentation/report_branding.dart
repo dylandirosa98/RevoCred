@@ -2,6 +2,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 
+/// The report's purple is too dark to read on a dark background; this is its
+/// light version.
+const reportPurpleOnDark = Color(0xffa78bfa);
+
 class ReportBrand extends StatelessWidget {
   const ReportBrand({super.key, this.onDark = false});
   final bool onDark;
@@ -22,9 +26,14 @@ class ReportBrand extends StatelessWidget {
                   color: onDark ? Colors.white : context.product.ink,
                 ),
               ),
-              const TextSpan(
+              TextSpan(
                 text: 'CRED',
-                style: TextStyle(color: Color(0xff6400ed)),
+                style: TextStyle(
+                  color:
+                      onDark || Theme.of(context).brightness == Brightness.dark
+                      ? reportPurpleOnDark
+                      : const Color(0xff6400ed),
+                ),
               ),
             ],
           ),

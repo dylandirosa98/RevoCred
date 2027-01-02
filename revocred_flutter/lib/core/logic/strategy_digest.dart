@@ -1,4 +1,5 @@
 import '../models/app_models.dart';
+import 'playbook.dart';
 
 class StrategyDigest {
   const StrategyDigest({
@@ -55,15 +56,52 @@ String? strategyNextWait(AppData data) {
 const strategySpacingRule =
     'Space applications at least ${StrategyPlan.firstGapMonths} months apart between card 1 and card 2, then at least ${StrategyPlan.laterGapMonths} months apart for each card after that.';
 
-/// Credit stage from the member's answer, falling back to the ladder.
-String strategyCreditStage(AppData data) {
-  final tier =
-      data.questionnaireAnswers?.creditTier ??
-      data.strategyPreferences?.creditTier ??
-      '';
-  if (tier.isEmpty) return data.strategyPlan?.userType ?? 'Unknown';
-  return StrategyPlan.isBeginnerTier(tier) ? 'Beginner' : 'Established credit';
+const _creditTiers = ['building', 'fair', 'good', 'excellent'];
+
+String _creditTier(AppData data) =>
+    data.questionnaireAnswers?.creditTier ??
+    data.strategyPreferences?.creditTier ??
+    '';
+
+/// The member's own credit answer, falling back to the ladder.
+String strategyCreditStage(AppData data) => switch (_creditTier(data)) {
+  'building' => 'Beginner',
+  'fair' => 'Fair credit',
+  'good' => 'Good credit',
+  'excellent' => 'Excellent credit',
+  _ => data.strategyPlan?.userType ?? 'Unknown',
+};
+
+/// What credit a card still to get asks for, when it is more than the member
+/// said they have. Null when their answer already meets it.
+String? strategyCreditNeeded(AppData data, CreditCard? card) {
+  final needed = _creditTiers.indexOf(card?.minimumCreditTier ?? '');
+  if (needed < 2 || _creditTiers.indexOf(_creditTier(data)) >= needed) {
+    return null;
+  }
+  return needed == 3 ? 'excellent credit' : 'good credit or better';
 }
+
+/// Names of the spending categories with the most money, highest first.
+List<String> strategyTopSpending(AppData data) {
+  final spending =
+      data.monthlySpend.entries.where((entry) => entry.value > 0).toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+  return [
+    for (final entry in spending.take(3)) spendingCategoryLabel(entry.key),
+  ];
+}
+
+/// A spending key as the questionnaire and the report name it.
+String spendingCategoryLabel(String key) => switch (key) {
+  'housing' => 'Rent or mortgage',
+  'dining' => 'Dining and takeout',
+  'groceries' => 'Groceries',
+  'gas' => 'Gas & EV charging',
+  'travel' => 'Travel',
+  'streaming' => 'Streaming subscriptions',
+  _ => 'Other everyday spending',
+};
 
 /// Whether the report should show a travel focus at all. Cash-back ladders
 /// never asked the flights / hotels / both follow-up.
@@ -103,7 +141,7 @@ class StrategyRoadmapSlot {
     this.position = 0,
     this.timing = 'Timing not available',
     this.timingNote =
-        'Verify account history and issuer rules before applying.',
+        'Check your past applications and the issuer’s rules before you apply.',
   });
 
   final String targetName;
@@ -139,30 +177,25 @@ List<StrategyRoadmapSlot> strategyRoadmapSlots(AppData data) {
                   data.wallet.any((card) => card.id == step.cardId)),
         )
         .toList();
-    int rank(String status, String name, String cardId) {
-      if (cardId.isEmpty
-          ? _walletCardFor(data, name) != null
-          : data.wallet.any((card) => card.id == cardId)) {
-        return 0;
-      }
-      return switch (status) {
-        'have' => 0,
-        'next' => 1,
-        'later' => 2,
-        _ => 3,
-      };
-    }
-
-    // Preserve server role order within each group; actionable next always
-    // precedes conditional future applications, even if appended by the server.
+    bool owned(PlaybookStep step) => step.cardId.isEmpty
+        ? _walletCardFor(data, step.name) != null
+        : data.wallet.any((card) => card.id == step.cardId);
+    // Steps run in the plan's own order (card 1, 2, 3 ...). Cards outside the
+    // numbered plan follow: owned ones first, then next, later and unavailable.
+    int rank(PlaybookStep step) => step.position > 0
+        ? step.position
+        : 100 +
+              (owned(step)
+                  ? 0
+                  : switch (step.status) {
+                      'have' => 0,
+                      'next' => 1,
+                      'later' => 2,
+                      _ => 3,
+                    });
     final indexed = orderedSteps.indexed.toList()
       ..sort((a, b) {
-        final result = rank(
-          a.$2.status,
-          a.$2.name,
-          a.$2.cardId,
-        ).compareTo(rank(b.$2.status, b.$2.name, b.$2.cardId));
-
+        final result = rank(a.$2).compareTo(rank(b.$2));
         return result == 0 ? a.$1.compareTo(b.$1) : result;
       });
     final slots = indexed.map((entry) {
@@ -205,7 +238,7 @@ List<StrategyRoadmapSlot> strategyRoadmapSlots(AppData data) {
         timingNote: status == 'have'
             ? 'No new application needed.'
             : step.timingNote.isEmpty
-            ? 'Opening dates and inquiry history were not collected. Verify issuer rules before applying.'
+            ? 'RevoCred does not see your past applications. Check the issuer’s rules before you apply.'
             : step.timingNote,
         status: substituted
             ? StrategySlotStatus.substituted
@@ -395,8 +428,9 @@ List<CreditCard> strategyComparisonCards(AppData data, {int limit = 4}) {
   for (final slot in strategyRoadmapSlots(data)) {
     if (!slot.isCovered) add(strategySlotCard(data, slot));
   }
+  final owned = {for (final card in data.wallet) card.id};
   for (final card in data.catalog) {
-    add(card);
+    if (!owned.contains(card.id)) add(card);
   }
   return cards.take(limit).toList();
 }

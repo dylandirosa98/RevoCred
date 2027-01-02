@@ -27,16 +27,9 @@ void main() {
       expect(strategyValueExplanation(modeled), contains('70%'));
       expect(
         strategyValueExplanation(modeled),
-        contains('anniversary rewards - annual fees'),
+        contains('plus anniversary rewards, minus annual fees'),
       );
-      expect(
-        strategyValueExplanation(modeled),
-        contains('Excludes welcome bonuses'),
-      );
-      expect(
-        strategyValueExplanation(modeled),
-        isNot(contains('excludes bonuses and conditional credits')),
-      );
+      expect(strategyValueExplanation(modeled), contains('Welcome bonuses'));
     },
   );
   testWidgets(
@@ -63,24 +56,23 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining('Your strategy is a card ladder'),
+        find.textContaining('Apply in this order, one card at a time'),
         findsNothing,
       );
       await toggleDropdown(tester, 'report-section-method');
       expect(
-        find.textContaining('Your strategy is a card ladder'),
+        find.textContaining('Apply in this order, one card at a time'),
         findsOneWidget,
       );
       expect(
-        find.textContaining('Space applications at least 4 months apart'),
+        find.textContaining('Wait at least 4 months between card 1 and card 2'),
         findsOneWidget,
       );
-      expect(find.textContaining('Not guaranteed.'), findsOneWidget);
+      expect(
+        find.textContaining('Nothing here is guaranteed.'),
+        findsOneWidget,
+      );
       expect(find.text('Current annual net rewards'), findsNothing);
-      expect(
-        find.textContaining('excludes bonuses and conditional credits'),
-        findsNothing,
-      );
       expect(tester.takeException(), isNull);
     },
   );

@@ -310,7 +310,7 @@ void main() {
       await toggleDropdown(tester, 'report-section-method');
       expect(
         find.textContaining(
-          'Your strategy is a card ladder',
+          'Apply in this order, one card at a time',
           findRichText: true,
         ),
         findsOneWidget,
@@ -319,7 +319,10 @@ void main() {
       expect(find.text('Open a Chase checking account first'), findsOneWidget);
       expect(find.text('BEFORE CARD 1'), findsOneWidget);
       expect(find.text('CARD 1: RECOMMENDED NEXT'), findsOneWidget);
-      expect(find.textContaining('Requires excellent credit'), findsOneWidget);
+      expect(
+        find.textContaining('usually needs excellent credit'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
 
       appRouter.go('/strategy');

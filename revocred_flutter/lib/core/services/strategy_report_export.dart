@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../logic/money.dart';
 import '../logic/strategy_digest.dart';
 import '../logic/strategy_report_copy.dart';
 import '../logic/card_art.dart';
@@ -123,7 +124,7 @@ Future<Uint8List> buildStrategyReportPdf(
           ),
           pw.SizedBox(height: 4),
           _text(
-            'A ${slots.length}-role plan to maximize your rewards and reach your goals',
+            'A ${slots.length}-card plan to get more rewards and reach your goals',
             size: 11,
           ),
           pw.SizedBox(height: 12),
@@ -136,19 +137,15 @@ Future<Uint8List> buildStrategyReportPdf(
               _text('${card.name} — Already owned', size: 10),
             pw.SizedBox(height: 12),
           ],
-          // Same tiles as the app: three for cash back, four for travel.
+          // Same tiles as the app.
           _columns([
             _summary('Your goal', plan.goal, 'goal'),
-            _summary('Credit stage', strategyCreditStage(data), 'stage'),
+            _summary('Credit', strategyCreditStage(data), 'stage'),
             if (strategyShowsTravelFocus(data))
               _summary('Travel focus', strategyTravelFocus(data), 'travel'),
-            _summary(
-              'Top spending categories',
-              digest.spending.isEmpty
-                  ? data.profile.topSpendCategories
-                  : digest.spending.take(3).map((entry) => entry.$1).join(', '),
-              'spending',
-            ),
+            if (strategyTopSpending(data) case final spending
+                when spending.isNotEmpty)
+              _summary('Top spending', spending.join(', '), 'spending'),
           ]),
           pw.SizedBox(height: 12),
           for (var start = 0; start < slots.length; start += 4) ...[
@@ -245,7 +242,7 @@ Future<Uint8List> buildStrategyReportPdf(
                           _text(slots[i].timingNote, size: 8),
                           if (slots[i].status == StrategySlotStatus.substituted)
                             _text(
-                              'Owned substitute for ${slots[i].targetName}',
+                              'In place of ${slots[i].targetName}',
                               size: 8,
                             ),
                         ],
@@ -270,7 +267,7 @@ Future<Uint8List> buildStrategyReportPdf(
                   ),
                   pw.SizedBox(height: 4),
                   _text(
-                    'Reference only. It does not change your ladder or its order.',
+                    'This list does not change your plan or its order.',
                     size: 8,
                   ),
                   pw.SizedBox(height: 6),
@@ -332,7 +329,7 @@ Future<Uint8List> buildStrategyReportPdf(
                                   : slots[i].status ==
                                         StrategySlotStatus.unavailable
                                   ? 'Not currently recommended'
-                                  : 'Use after acquisition',
+                                  : 'Once you have it',
                               size: 7,
                               color: _purple,
                             ),
@@ -348,7 +345,7 @@ Future<Uint8List> buildStrategyReportPdf(
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  _iconHeading('Your potential rewards', 'bars'),
+                  _iconHeading('Your cards today', 'bars'),
                   pw.SizedBox(height: 8),
                   _text(strategyValueExplanation(data), size: 8),
                   pw.SizedBox(height: 8),
@@ -360,8 +357,8 @@ Future<Uint8List> buildStrategyReportPdf(
                     ),
                     child: _rewardLine(
                       'trophy',
-                      'ESTIMATED ONGOING YEARLY VALUE',
-                      '\$${data.projectedYearlyValue}/year',
+                      'ESTIMATED YEARLY VALUE',
+                      '${formatDollars(data.projectedYearlyValue)}/year',
                     ),
                   ),
                 ],
@@ -384,7 +381,7 @@ Future<Uint8List> buildStrategyReportPdf(
             pw.SizedBox(height: 6),
           ],
           _text(
-            'Educational guidance, not approval advice. Pay statements in full, verify current issuer terms, and check account history before applying. Interest can erase rewards.',
+            'Educational information, not financial advice. Pay your statements in full, and check the issuer’s current terms before you apply. Interest can cost more than rewards earn.',
             size: 8,
           ),
           pw.SizedBox(height: 10),
@@ -533,7 +530,7 @@ pw.Widget _pdfScore(AppData data) {
                 ),
                 pw.SizedBox(height: 4),
                 _text(
-                  'Follow your ${strategyRoadmapSlots(data).length}-role strategy to make more of your spending.',
+                  'Follow your ${strategyRoadmapSlots(data).length}-card plan to make more of your spending.',
                   size: 8,
                 ),
               ],
@@ -589,7 +586,7 @@ pw.Widget _card(
       ? 'COMPLETED'
       : switch (slot.status) {
           StrategySlotStatus.completed => 'IN YOUR WALLET',
-          StrategySlotStatus.substituted => 'OWNED SUBSTITUTE',
+          StrategySlotStatus.substituted => 'COVERED BY YOUR CARD',
           StrategySlotStatus.next => 'RECOMMENDED NEXT',
           StrategySlotStatus.later => 'APPLY LATER',
           StrategySlotStatus.unavailable => 'DO NOT APPLY NOW',
@@ -604,18 +601,23 @@ pw.Widget _card(
       children: [
         pw.Container(
           padding: const pw.EdgeInsets.all(8),
-          height: 48,
+          // Room for a title and a timing line that each wrap once.
+          height: 62,
           color: slot.isCovered || slot.status == StrategySlotStatus.next
               ? _purple
               : _ink,
           child: pw.Column(
             children: [
-              _text(
-                slot.position > 0 ? 'CARD ${slot.position}: $status' : status,
-                size: 12,
-                color: PdfColors.white,
-                bold: true,
+              pw.FittedBox(
+                fit: pw.BoxFit.scaleDown,
+                child: _text(
+                  slot.position > 0 ? 'CARD ${slot.position}: $status' : status,
+                  size: 12,
+                  color: PdfColors.white,
+                  bold: true,
+                ),
               ),
+              pw.SizedBox(height: 2),
               _text(
                 strategyTimingCaption(slot),
                 size: 8,
@@ -682,8 +684,6 @@ pw.Widget _card(
     ),
   );
 }
-
-int strategyReportYearOneValue(AppData data) => data.projectedYearlyValue;
 
 /// The exported file's name: the member's first name, never the internal
 /// ladder code, e.g. `revocred-alex-strategy-report.pdf`.

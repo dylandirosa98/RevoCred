@@ -104,7 +104,7 @@ class ProfileScreen extends ConsumerWidget {
           const SizedBox(height: 14),
           InkWell(
             key: const ValueKey('view-strategy-report'),
-            onTap: () => context.go('/strategy-report'),
+            onTap: () => context.push('/strategy-report'),
             borderRadius: BorderRadius.circular(product.radius),
             child: AppPanel(
               child: Row(

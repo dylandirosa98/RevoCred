@@ -184,7 +184,7 @@ void main() {
     expect(slots[2].timing, 'Month 6: 6+ months after Freedom Flex');
     expect(strategyCoveredRoleCount(data), 1);
     expect(strategyTravelFocus(data), 'Hotels');
-    expect(strategyCreditStage(data), 'Established credit');
+    expect(strategyCreditStage(data), 'Fair credit');
   });
 
   test('beginner travel focus and credit stage come from the answers', () {
@@ -220,7 +220,64 @@ void main() {
       ),
     );
     expect(strategyShowsTravelFocus(data), isFalse);
-    expect(strategyDigest(data).goal, 'Cash back • Established credit');
+    expect(strategyDigest(data).goal, 'Cash back • Good credit');
+  });
+
+  test('a credit warning shows only when a card asks for more credit', () {
+    AppData member(String tier) => createDemoAppData().copyWith(
+      questionnaireAnswers: QuestionnaireAnswers(
+        lifeStage: 'adult-learning',
+        existingCardIds: const [],
+        feeTolerance: 'none',
+        travelScope: 'none',
+        creditTier: tier,
+        monthlySpend: const {},
+        rewardsGoal: 'cash_back',
+      ),
+    );
+    CreditCard card(String tier) =>
+        CreditCard.fromApiJson({'id': 'c', 'minimum_credit_tier': tier});
+    expect(
+      strategyCreditNeeded(member('excellent'), card('excellent')),
+      isNull,
+    );
+    expect(strategyCreditNeeded(member('good'), card('good')), isNull);
+    expect(
+      strategyCreditNeeded(member('good'), card('excellent')),
+      'excellent credit',
+    );
+    expect(
+      strategyCreditNeeded(member('fair'), card('good')),
+      'good credit or better',
+    );
+    expect(strategyCreditNeeded(member('building'), card('fair')), isNull);
+    expect(strategyCreditNeeded(member('building'), card('')), isNull);
+  });
+
+  test('top spending uses the questionnaire’s names and skips empty ones', () {
+    final data = createDemoAppData().copyWith(
+      monthlySpend: const {
+        'dining': 200,
+        'housing': 1800,
+        'gas': 0,
+        'everyday': 300,
+      },
+    );
+    expect(strategyTopSpending(data), [
+      'Rent or mortgage',
+      'Other everyday spending',
+      'Dining and takeout',
+    ]);
+    expect(strategyTopSpending(data.copyWith(monthlySpend: const {})), isEmpty);
+  });
+
+  test('cards to compare never include one already owned', () {
+    final data = createDemoAppData();
+    final owned = {for (final card in data.wallet) card.id};
+    expect(
+      strategyComparisonCards(data, limit: 100).map((card) => card.id),
+      everyElement(isNot(isIn(owned))),
+    );
   });
 
   test('owned approved substitute replaces its roadmap role', () {

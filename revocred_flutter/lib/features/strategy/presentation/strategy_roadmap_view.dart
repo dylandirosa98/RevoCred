@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/logic/money.dart';
 import '../../../core/logic/playbook.dart';
 import '../../../core/logic/strategy_digest.dart';
 import '../../../core/logic/strategy_report_copy.dart';
@@ -111,6 +112,10 @@ class StrategyRoadmapView extends StatelessWidget {
                   number: index + 1,
                   slot: slot,
                   card: strategySlotCard(data, slot),
+                  creditNeeded: strategyCreditNeeded(
+                    data,
+                    strategySlotCard(data, slot),
+                  ),
                 ),
               ],
             ],
@@ -149,14 +154,16 @@ class StrategyRoadmapView extends StatelessWidget {
             key: const ValueKey('report-section-answers'),
             icon: Icons.person_outline,
             title: 'Your answers',
-            summary: 'Goal, credit stage and top spending',
+            summary: 'Goal, credit and spending',
             child: _OverviewGrid(data: data, plan: plan),
           ),
           DetailsDropdown(
             key: const ValueKey('report-section-method'),
             icon: Icons.info_outline,
             title: 'How this plan works',
-            summary: 'Card order, spacing and the yearly estimate',
+            summary: data.wallet.isEmpty
+                ? 'Card order and spacing'
+                : 'Card order, spacing and the yearly estimate',
             child: _PlanMethod(data: data),
           ),
         ].indexed) ...[if (index > 0) const SizedBox(height: 10), section],
@@ -177,11 +184,12 @@ class StrategyRoadmapView extends StatelessWidget {
             children: [
               const SizedBox(width: 205, child: ReportBrand(onDark: true)),
               Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'SAME SPENDING. MORE REWARDS.',
                     style: TextStyle(
-                      color: const Color(0xffa46bff),
+                      color: reportPurpleOnDark,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -297,7 +305,7 @@ class _OwnedWallet extends StatelessWidget {
                           if (card.termsUnknown) ...[
                             const SizedBox(height: 6),
                             Text(
-                              'Terms not entered; excluded from scoring.',
+                              'No rates entered, so it is not in your score.',
                               style: TextStyle(
                                 color: product.muted,
                                 fontSize: 11,
@@ -379,7 +387,7 @@ class _StrategyHero extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            'A ${strategyRoadmapSlots(data).length}-role plan to maximize your rewards and reach your goals. ${data.wallet.length} ${data.wallet.length == 1 ? 'card' : 'cards'} currently in your wallet.',
+            'A ${strategyRoadmapSlots(data).length}-card plan to get more rewards and reach your goals. You have ${data.wallet.length} ${data.wallet.length == 1 ? 'card' : 'cards'} now.',
             style: TextStyle(color: product.ink, fontSize: 15, height: 1.4),
           ),
           const SizedBox(height: 8),
@@ -455,23 +463,16 @@ class _OverviewGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final spending =
-        data.monthlySpend.entries.where((entry) => entry.value > 0).toList()
-          ..sort((a, b) => b.value.compareTo(a.value));
-    // Only answers the questionnaire still asks. Cash-back ladders have no
-    // travel follow-up, so they show three tiles instead of four.
+    final spending = strategyTopSpending(data);
+    // Only what the member answered. Cash-back ladders have no travel
+    // follow-up, and someone may enter no spending at all.
     final items = [
       (Icons.track_changes, 'Your goal', plan.goal),
-      (Icons.insights_outlined, 'Credit stage', strategyCreditStage(data)),
+      (Icons.insights_outlined, 'Credit', strategyCreditStage(data)),
       if (strategyShowsTravelFocus(data))
         (Icons.flight_takeoff, 'Travel focus', strategyTravelFocus(data)),
-      (
-        Icons.shopping_cart_outlined,
-        'Top spending',
-        spending.isEmpty
-            ? data.profile.topSpendCategories
-            : spending.take(3).map((entry) => _title(entry.key)).join(', '),
-      ),
+      if (spending.isNotEmpty)
+        (Icons.shopping_cart_outlined, 'Top spending', spending.join(', ')),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -561,11 +562,15 @@ class _PlanStep extends StatelessWidget {
     required this.number,
     required this.slot,
     required this.card,
+    required this.creditNeeded,
   });
 
   final int number;
   final StrategyRoadmapSlot slot;
   final CreditCard? card;
+
+  /// The credit this card asks for, when it is more than the member has.
+  final String? creditNeeded;
 
   @override
   Widget build(BuildContext context) {
@@ -582,7 +587,11 @@ class _PlanStep extends StatelessWidget {
             StrategySlotStatus.later => 'FUTURE OPTION',
             StrategySlotStatus.unavailable => 'NOT CURRENTLY NEEDED',
           };
-    final eligibility = _eligibilityNote(card, slot);
+    final eligibility =
+        slot.status == StrategySlotStatus.next ||
+            slot.status == StrategySlotStatus.later
+        ? creditNeeded
+        : null;
     final muted = TextStyle(color: product.muted, fontSize: 13, height: 1.4);
     return Material(
       key: isNext
@@ -659,9 +668,7 @@ class _PlanStep extends StatelessWidget {
                   // Visible without opening, so nobody applies too early.
                   if (eligibility != null)
                     Text(
-                      card?.minimumCreditTier == 'excellent'
-                          ? 'Needs excellent credit'
-                          : 'Needs good credit or better',
+                      'Needs $eligibility',
                       style: TextStyle(
                         color: product.warning,
                         fontSize: 12,
@@ -693,10 +700,10 @@ class _PlanStep extends StatelessWidget {
             const SizedBox(height: 8),
             Text(slot.timingNote, style: muted),
           ],
-          if (eligibility case final note?) ...[
+          if (eligibility != null) ...[
             const SizedBox(height: 8),
             Text(
-              note,
+              'This card usually needs $eligibility. Paying the earlier cards on time helps you get there, so wait until your credit is ready.',
               style: TextStyle(
                 color: product.warning,
                 fontSize: 12,
@@ -713,24 +720,6 @@ class _PlanStep extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Eligibility caveat for roadmap steps the member must still qualify for.
-/// Shown only on actionable future steps with an elevated catalog tier, so
-/// starter cards never carry a warning and owned cards stay quiet.
-String? _eligibilityNote(CreditCard? card, StrategyRoadmapSlot slot) {
-  if (slot.isCovered ||
-      (slot.status != StrategySlotStatus.next &&
-          slot.status != StrategySlotStatus.later)) {
-    return null;
-  }
-  return switch (card?.minimumCreditTier) {
-    'excellent' =>
-      'Requires excellent credit — unlocks once your score qualifies. The earlier steps build that history.',
-    'good' =>
-      'Requires good credit or better — apply once your score qualifies.',
-    _ => null,
-  };
 }
 
 /// The non-card step before card 1 on beginner ladders. Shown as an action,
@@ -814,7 +803,7 @@ class _CategoryGuide extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'A reference list of strong cards for each kind of spending. It does not change your ladder or its order.',
+          'Strong cards for each kind of spending. This list does not change your plan or its order.',
           style: TextStyle(color: product.muted, fontSize: 12, height: 1.4),
         ),
         const SizedBox(height: 10),
@@ -940,7 +929,7 @@ class _UsageTile extends StatelessWidget {
               ? 'Ready to use'
               : slot.status == StrategySlotStatus.unavailable
               ? 'Not currently recommended'
-              : 'Use after acquisition',
+              : 'Once you have it',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11, color: context.product.muted),
         ),
@@ -975,7 +964,7 @@ class _YearlyValue extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Text(
-            '\$$value',
+            formatDollars(value),
             style: TextStyle(
               fontFamily: 'Anton',
               fontSize: 26,
@@ -1065,13 +1054,6 @@ class _EducationReminder extends StatelessWidget {
     ),
   );
 }
-
-String _title(String value) => value
-    .replaceAll('_', ' ')
-    .split(' ')
-    .where((part) => part.isNotEmpty)
-    .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
-    .join(' ');
 
 IconData _useIcon(String use) {
   final text = use.toLowerCase();

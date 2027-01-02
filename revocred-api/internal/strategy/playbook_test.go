@@ -148,7 +148,7 @@ func TestScheduleSpacesFourThenSixMonths(t *testing.T) {
 		t.Fatalf("Bilt timing = %q", got.Steps[5].Timing)
 	}
 	for _, step := range got.Steps[1:] {
-		if !strings.Contains(step.TimingNote, "Planning estimate") {
+		if !strings.Contains(step.TimingNote, "An estimate") {
 			t.Fatalf("later timing must be a relative estimate, not a date: %+v", step)
 		}
 	}
@@ -164,7 +164,7 @@ func TestScheduleCountsWaitFromTheCardYouAlreadyHold(t *testing.T) {
 	if next.Timing != "Apply 4+ months after opening Citi Double Cash" || next.AfterCard != "Citi Double Cash" || month(next) != 0 {
 		t.Fatalf("next = %+v", next)
 	}
-	if !strings.Contains(next.TimingNote, "Opening dates were not collected") {
+	if !strings.Contains(next.TimingNote, "does not know when you opened it") {
 		t.Fatalf("next timing must disclose unknown opening dates: %q", next.TimingNote)
 	}
 	if got.Steps[2].Timing != "Month 6: 6+ months after Freedom Flex" {

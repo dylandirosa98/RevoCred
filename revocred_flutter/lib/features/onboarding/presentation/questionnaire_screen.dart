@@ -9,6 +9,7 @@ import '../../../core/data/onboarding_draft_store.dart';
 import '../../../core/logic/card_line.dart';
 import '../../../core/logic/card_search.dart';
 import '../../../core/logic/spend_scale.dart';
+import '../../../core/logic/strategy_digest.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
@@ -910,7 +911,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
             padding: const EdgeInsets.only(bottom: 18),
             child: _SpendSlider(
               key: ValueKey('spend-${entries[index].key}'),
-              label: _label(entries[index].key),
+              label: spendingCategoryLabel(entries[index].key),
               value: entries[index].value,
               onChanged: (value) =>
                   setState(() => spendValues[entries[index].key] = value),
@@ -1038,16 +1039,6 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     addedCards: addedFromIndex,
     displayName: '${firstName.text.trim()} ${lastName.text.trim()}'.trim(),
   );
-
-  String _label(String value) => switch (value) {
-    'housing' => 'Rent or mortgage',
-    'dining' => 'Dining and takeout',
-    'groceries' => 'Groceries',
-    'gas' => 'Gas & EV charging',
-    'travel' => 'Travel',
-    'streaming' => 'Streaming subscriptions',
-    _ => 'Other everyday spend',
-  };
 
   Widget _nameInputs() => Row(
     crossAxisAlignment: CrossAxisAlignment.start,

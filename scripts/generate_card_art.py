@@ -108,8 +108,8 @@ def render(key, issuer, title, top, bottom, motif, light=False):
     while d.textlength(issuer, font=font(issuer_size)) > 1060:
         issuer_size -= 2
     d.text((65, 40), issuer, font=font(issuer_size), fill=fg)
-    # Larger product lettering is readable on Retina phones. Long names wrap
-    # instead of being shrunk to a blurry, single-line micro-label.
+    # The product name sits in the bottom strip: that is the part of a card
+    # that stays visible when it is stacked behind others in the wallet.
     title_size = 68
     while True:
         lines = ['']
@@ -119,11 +119,12 @@ def render(key, issuer, title, top, bottom, motif, light=False):
                 lines.append(word)
             else:
                 lines[-1] = candidate
-        if len(lines) <= 2 or title_size <= 40:
+        if (len(lines) == 1 and title_size <= 68) or (len(lines) == 2 and title_size <= 56) or title_size <= 40:
             break
         title_size -= 2
+    top_y = 716 - len(lines) * (title_size + 6)
     for i, line in enumerate(lines):
-        d.text((67, 166 + i * (title_size + 3)), line, font=font(title_size), fill=fg)
+        d.text((67, top_y + i * (title_size + 6)), line, font=font(title_size), fill=fg)
     # Original engraved chip and contactless motif, never a working card number.
     chip = (69, 315, 207, 416)
     d.rounded_rectangle(chip, radius=18, fill=(208,205,186), outline=(239,236,218), width=3)
@@ -134,7 +135,7 @@ def render(key, issuer, title, top, bottom, motif, light=False):
     d.rounded_rectangle((114, 340, 160, 391), radius=8, fill=(214,212,194), outline=(129,134,126), width=3)
     for r in [20, 33, 46]:
         d.arc((214-r, 364-r, 214+r, 364+r), -55, 55, fill=fg, width=5)
-    d.text((65, 672), 'STYLIZED ILLUSTRATION', font=font(26), fill=muted)
+    d.text((65, 470), 'STYLIZED ILLUSTRATION', font=font(26), fill=muted)
     mask = Image.new('L', (W * SCALE,H * SCALE))
     ScaledDraw(mask).rounded_rectangle((0,0,W-1,H-1), radius=48, fill=255)
     image.putalpha(mask)
@@ -160,7 +161,9 @@ def main():
     render('quicksilver', 'Capital One', 'Quicksilver', (213,222,231), (128,143,160), 'metal', True)
     render('discover', 'DISCOVER', 'Cash Back', (50,56,66), (17,21,30), 'orbit')
     render('bilt', 'BILT', 'Rewards', (48,49,55), (15,16,21), 'contour')
-    render('generic', 'REWARDS', 'Your card', (36,73,111), (16,28,52), 'sapphire')
+    # Cards RevoCred has no drawing for: the app writes the card's own name in
+    # the bottom strip (CreditCardArt).
+    render('generic', 'Rewards', '', (36,73,111), (16,28,52), 'sapphire')
     for issuer, names in catalog().items():
         for name in names:
             top, bottom, motif, light = recipe(issuer, name)

@@ -95,10 +95,12 @@ void main() {
     link.onTap!();
     await tester.pumpAndSettle();
 
-    expect(
-      appRouter.routeInformationProvider.value.uri.path,
-      '/strategy-report',
-    );
     expect(find.byKey(const ValueKey('strategy-report')), findsOneWidget);
+    // Opened from Profile, Back returns there instead of "Continue" to Home.
+    expect(find.text('Continue'), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('strategy-report')), findsNothing);
+    expect(appRouter.routeInformationProvider.value.uri.path, '/profile');
   });
 }
