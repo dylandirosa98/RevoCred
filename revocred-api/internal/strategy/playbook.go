@@ -369,9 +369,9 @@ func matchWallet(target string, held []string) (string, bool) {
 func family(name string) string {
 	key := normalize(name)
 	switch {
-	case strings.Contains(key, "savor"):
+	case ownBrand(key, "savor", "capitalone"):
 		return "savor"
-	case strings.Contains(key, "quicksilver"):
+	case ownBrand(key, "quicksilver", "capitalone"):
 		return "quicksilver"
 	case strings.Contains(key, "freedomrise") || key == "rise":
 		return "freedomrise"
@@ -397,7 +397,7 @@ func family(name string) string {
 	// one must never cover the other's ladder role.
 	case strings.Contains(key, "stratapremier"):
 		return "stratapremier"
-	case strings.Contains(key, "strata"):
+	case ownBrand(key, "strata", "citi"):
 		return "strata"
 	// Any current Bilt card already routes rent or mortgage through Bilt.
 	case strings.Contains(key, "bilt"):
@@ -405,6 +405,13 @@ func family(name string) string {
 	default:
 		return key
 	}
+}
+
+// ownBrand reports whether a normalized name starts with a product word, with or
+// without its own bank in front. "Union Bank Strata" is not Citi's Strata.
+func ownBrand(key, product, bank string) bool {
+	key = strings.TrimPrefix(key, "the")
+	return strings.HasPrefix(strings.TrimPrefix(key, bank), product)
 }
 
 // amexMetal reports whether a normalized name is American Express's own Gold or

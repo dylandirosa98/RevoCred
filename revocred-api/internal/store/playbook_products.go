@@ -18,7 +18,7 @@ func bindPlaybookProducts(playbook *strategy.Playbook, catalog []domain.CatalogC
 			id := ""
 			matches := 0
 			for _, held := range wallet {
-				if held.Status == "active" && held.Card != nil && (held.Card.Name == step.CoveredBy || strategy.HeldName(held.Card.Issuer, held.Card.Name) == step.CoveredBy) {
+				if held.Status == "active" && held.Card != nil && strategy.HeldName(held.Card.Issuer, held.Card.Name) == step.CoveredBy {
 					id = held.CatalogCardID
 					matches++
 				}
