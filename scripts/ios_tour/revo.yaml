@@ -1,0 +1,23 @@
+# A question for REVO. Runs after member.yaml, still signed in.
+appId: com.revocred.mobile
+---
+- launchApp
+- extendedWaitUntil:
+    visible: '.*Make the next swipe count.*'
+    timeout: 90000
+- waitForAnimationToEnd
+- tapOn: '.*Ask REVO.*Tab 4 of 5.*|Ask REVO'
+- waitForAnimationToEnd
+- tapOn: '.*Ask about.*'
+- inputText: 'Which card should I use for groceries?'
+- waitForAnimationToEnd
+- takeScreenshot: shots/22-revo-keyboard
+- tapOn: 'Send message.*'
+- waitForAnimationToEnd
+- takeScreenshot: shots/23-ai-permission
+- tapOn: 'Agree and continue'
+- extendedWaitUntil:
+    visible: '.*Use your Amex Gold for groceries.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: shots/24-revo-answer

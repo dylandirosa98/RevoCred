@@ -10,7 +10,7 @@ ROOT = HERE.parent.parent
 APP = ROOT / 'revocred_flutter/build/ios/iphonesimulator/Runner.app'
 OUT = ROOT / 'ios-tour-out'
 DEVICES = ('iPhone 17 Pro Max', 'iPhone 17 Pro', 'iPhone SE (3rd generation)')
-FLOWS = ('guest', 'member')
+FLOWS = ('guest', 'member', 'reminders', 'revo', 'report')
 
 
 def sim(*args, timeout=300):

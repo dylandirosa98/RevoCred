@@ -1,0 +1,28 @@
+# The full plan and the Points Simulator. Runs after member.yaml, still signed in.
+appId: com.revocred.mobile
+---
+- launchApp
+- extendedWaitUntil:
+    visible: '.*Make the next swipe count.*'
+    timeout: 90000
+- waitForAnimationToEnd
+- tapOn: '.*Strategy.*Tab 3 of 5.*|Strategy'
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: 'See the full plan.*'
+- tapOn: 'See the full plan.*'
+- waitForAnimationToEnd
+- takeScreenshot: shots/25-report
+- swipe: {start: '50%, 75%', end: '50%, 25%'}
+- waitForAnimationToEnd
+- takeScreenshot: shots/26-report-2
+- tapOn: 'Back'
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: '.*Points Simulator.*'
+- tapOn: '.*Points Simulator.*'
+- waitForAnimationToEnd
+- takeScreenshot: shots/27-simulator
+- swipe: {start: '50%, 80%', end: '50%, 30%'}
+- waitForAnimationToEnd
+- takeScreenshot: shots/28-simulator-2

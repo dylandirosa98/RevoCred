@@ -15,11 +15,7 @@ appId: com.revocred.mobile
 - tapOn: 'Password.*'
 - inputText: 'tour-password-1'
 - takeScreenshot: shots/10-sign-in-keyboard
-- hideKeyboard:
-    optional: true
-- tapOn:
-    text: 'Sign in'
-    index: 0
+- pressKey: Enter
 - extendedWaitUntil:
     visible: '.*Make the next swipe count.*'
     timeout: 60000
@@ -52,16 +48,3 @@ appId: com.revocred.mobile
 - tapOn: '.*Profile.*Tab 5 of 5.*|Profile'
 - waitForAnimationToEnd
 - takeScreenshot: shots/20-profile
-- tapOn: '.*Home.*Tab 1 of 5.*|Home'
-- waitForAnimationToEnd
-- tapOn: '.*Card reminders.*'
-- waitForAnimationToEnd
-- takeScreenshot: shots/21-reminders
-- tapOn: 'Close reminders.*'
-- waitForAnimationToEnd
-- tapOn: '.*Ask REVO.*Tab 4 of 5.*'
-- waitForAnimationToEnd
-- tapOn: '.*Ask about.*'
-- inputText: 'Which card should I use for groceries?'
-- waitForAnimationToEnd
-- takeScreenshot: shots/22-revo-keyboard

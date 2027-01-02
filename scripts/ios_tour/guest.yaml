@@ -11,8 +11,9 @@ appId: com.revocred.mobile
 - tapOn: '.*First name.*'
 - inputText: 'Jordan'
 - takeScreenshot: shots/02-name-keyboard
-- hideKeyboard:
-    optional: true
+# Moving the list puts the keyboard away.
+- swipe: {start: '50%, 42%', end: '50%, 30%'}
+- waitForAnimationToEnd
 - scrollUntilVisible:
     element: '.*Established and expanding rewards.*'
 - tapOn: '.*Established and expanding rewards.*'

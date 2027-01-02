@@ -1,0 +1,13 @@
+# The reminders sheet. Runs after member.yaml, still signed in.
+appId: com.revocred.mobile
+---
+- launchApp
+- extendedWaitUntil:
+    visible: '.*Make the next swipe count.*'
+    timeout: 90000
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: 'View all.*'
+- tapOn: 'View all.*'
+- waitForAnimationToEnd
+- takeScreenshot: shots/21-reminders
