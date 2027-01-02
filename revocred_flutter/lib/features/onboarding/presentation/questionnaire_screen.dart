@@ -101,6 +101,13 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
       final controller = ref.read(appControllerProvider.notifier);
       await controller.prepareQuestionnaire();
       if (!mounted) return;
+      final session = ref.read(appControllerProvider);
+      if (session.isAuthenticated &&
+          session.isLoading &&
+          session.data == null) {
+        await controller.refresh();
+        if (!mounted) return;
+      }
       final state = ref.read(appControllerProvider);
       final saved = state.isAuthenticated
           ? state.data?.questionnaireAnswers
@@ -132,7 +139,9 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         }
         final displayName = saved?.displayName.trim().isNotEmpty == true
             ? saved!.displayName.trim()
-            : state.data?.profile.name.trim() ?? '';
+            : state.isAuthenticated && !ref.read(appConfigProvider).useMocks
+            ? state.data?.profile.name.trim() ?? ''
+            : '';
         if (displayName.isNotEmpty) {
           final parts = displayName.split(RegExp(r'\s+'));
           firstName.text = parts.first;
@@ -157,10 +166,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
   }
 
   bool get canContinue => switch (step) {
-    0 =>
-      firstName.text.trim().isNotEmpty &&
-          lastName.text.trim().isNotEmpty &&
-          lifeStage.isNotEmpty,
+    0 => firstName.text.trim().isNotEmpty && lifeStage.isNotEmpty,
     // A card added from search is an answer too, so it must satisfy this step.
     1 =>
       existingCardIds.isNotEmpty || addedFromIndex.isNotEmpty || cardsConfirmed,
@@ -964,6 +970,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Expanded(
+        flex: 2,
         child: TextField(
           key: const ValueKey('onboarding-first-name'),
           controller: firstName,
@@ -980,6 +987,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
       ),
       const SizedBox(width: 12),
       Expanded(
+        flex: 3,
         child: TextField(
           key: const ValueKey('onboarding-last-name'),
           controller: lastName,
@@ -988,7 +996,12 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
           autofillHints: const [AutofillHints.familyName],
           maxLength: 30,
           decoration: const InputDecoration(
-            labelText: 'Last name',
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('Last name (optional)'),
+            ),
+            floatingLabelBehavior: FloatingLabelBehavior.always,
             counterText: '',
           ),
         ),

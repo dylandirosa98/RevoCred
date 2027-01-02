@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:revocred_flutter/app.dart';
+import 'package:revocred_flutter/core/router/app_router.dart';
 import 'package:revocred_flutter/core/config/app_config.dart';
 import 'package:revocred_flutter/core/data/api_app_repository.dart';
 import 'package:revocred_flutter/core/data/app_repository.dart';
@@ -32,11 +35,8 @@ const answers = QuestionnaireAnswers(
   displayName: 'Avery Chen',
 );
 
-Map<String, dynamic> planJson({bool saved = false}) => {
-  'profile': {
-    'display_name': 'Member',
-    'credit_card_strategy': saved ? 'S03' : '',
-  },
+Map<String, dynamic> planJson({bool saved = false, String name = ''}) => {
+  'profile': {'display_name': name, 'credit_card_strategy': saved ? 'S14' : ''},
   'catalog': [
     {'id': 'owned', 'name': 'Owned card'},
     {'id': 'next', 'name': 'Next card'},
@@ -52,7 +52,7 @@ Map<String, dynamic> planJson({bool saved = false}) => {
   if (saved) 'latest_questionnaire': answers.toRecommendationJson(),
   if (saved)
     'latest_recommendations': {
-      'strategy_code': 'S03',
+      'strategy_code': 'S14',
       'items': [
         {
           'card_id': 'next',
@@ -67,6 +67,8 @@ class PreviewRepository extends MockAppRepository {
   bool authenticated = false;
   String email = 'member@example.test';
   QuestionnaireAnswers? saved;
+  QuestionnaireAnswers? previewed;
+  String profileName = '';
   int saves = 0;
   bool failSave = false;
   Map<String, dynamic>? handoff;
@@ -111,19 +113,25 @@ class PreviewRepository extends MockAppRepository {
   Future<AppData> loadAppData() async {
     await Future<void>.delayed(const Duration(milliseconds: 5));
     return AppData.fromApiJson(
-      planJson(saved: saved != null),
+      planJson(saved: saved != null, name: profileName),
       messages: [],
       email: email,
     );
   }
 
   @override
-  Future<AppData> previewQuestionnaire(QuestionnaireAnswers input) async =>
-      AppData.fromApiJson(
-        planJson(saved: true),
-        messages: [],
-        email: '',
-      ).copyWith(isPersonalPreview: true);
+  Future<AppData> previewQuestionnaire(QuestionnaireAnswers input) async {
+    previewed = input;
+    return AppData.fromApiJson(
+      {
+        ...planJson(saved: true, name: input.displayName),
+        'latest_questionnaire': input.toRecommendationJson(),
+      },
+      messages: [],
+      email: '',
+    ).copyWith(isPersonalPreview: true);
+  }
+
   @override
   Future<DemoRecommendation?> saveQuestionnaire(
     QuestionnaireAnswers input,
@@ -148,6 +156,128 @@ ProviderContainer containerFor(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  final firstName = find.byKey(const ValueKey('onboarding-first-name'));
+  final lastName = find.byKey(const ValueKey('onboarding-last-name'));
+  final next = find.byKey(const ValueKey('questionnaire-next'));
+
+  Future<void> openQuestionnaire(
+    WidgetTester tester,
+    PreviewRepository repository, {
+    QuestionnaireAnswers? draft,
+  }) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    if (draft != null) await OnboardingDraftStore(preferences).save(draft);
+    appRouter.go('/questionnaire');
+    await tester.pumpWidget(
+      RevoCredBootstrap(
+        config: const AppConfig(useMocks: false),
+        repository: repository,
+        preferences: preferences,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'a guest starts blank and can build a strategy with first name only',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = PreviewRepository();
+      await openQuestionnaire(tester, repo);
+      expect(tester.widget<TextField>(firstName).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(lastName).controller!.text, isEmpty);
+
+      final label = find.text('Last name (optional)');
+      final labelSize = tester.getSize(label);
+      final labelText = tester.widget<Text>(label);
+      final painter = TextPainter(
+        text: TextSpan(
+          text: labelText.data,
+          style: DefaultTextStyle.of(tester.element(label)).style,
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      expect(labelSize.width, greaterThanOrEqualTo(painter.width));
+      painter.dispose();
+      expect(
+        tester.getRect(label).right,
+        lessThan(tester.getRect(lastName).right),
+      );
+      expect(tester.getTopLeft(firstName).dy, tester.getTopLeft(lastName).dy);
+
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('18+ and learning credit basics'));
+      expect(tester.widget<FilledButton>(next).onPressed, isNull);
+      await tester.enterText(firstName, 'Dana');
+      await tester.pumpAndSettle();
+      await tap(next);
+      expect(find.text('Which cards do you already have?'), findsOneWidget);
+
+      await tap(find.byKey(const ValueKey('no-existing-cards')));
+      await tap(next);
+      await tap(find.text('Good credit'));
+      await tap(next);
+      await tap(next);
+      await tap(find.text('Simple cash back'));
+      await tap(next);
+      expect(repo.previewed?.displayName, 'Dana');
+      expect(
+        find.text(
+          'DANA’S PERSONALIZED CREDIT CARD STRATEGY',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('a new signed-in account without a profile name starts blank', (
+    tester,
+  ) async {
+    await openQuestionnaire(tester, PreviewRepository()..authenticated = true);
+    expect(tester.widget<TextField>(firstName).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(lastName).controller!.text, isEmpty);
+  });
+
+  testWidgets('a real signed-in profile name prefills the questionnaire', (
+    tester,
+  ) async {
+    await openQuestionnaire(
+      tester,
+      PreviewRepository()
+        ..authenticated = true
+        ..profileName = 'Dana',
+    );
+    expect(tester.widget<TextField>(firstName).controller!.text, 'Dana');
+    expect(tester.widget<TextField>(lastName).controller!.text, isEmpty);
+  });
+
+  testWidgets('saved questionnaire answers supply the name', (tester) async {
+    await openQuestionnaire(
+      tester,
+      PreviewRepository()
+        ..authenticated = true
+        ..saved = answers,
+    );
+    expect(tester.widget<TextField>(firstName).controller!.text, 'Avery');
+    expect(tester.widget<TextField>(lastName).controller!.text, 'Chen');
+  });
+
+  testWidgets('a guest draft supplies the name', (tester) async {
+    await openQuestionnaire(tester, PreviewRepository(), draft: answers);
+    expect(tester.widget<TextField>(firstName).controller!.text, 'Avery');
+    expect(tester.widget<TextField>(lastName).controller!.text, 'Chen');
+  });
+
   test(
     'guest plan survives email confirmation and saves selected wallet once',
     () async {
@@ -268,6 +398,21 @@ void main() {
       }
     },
   );
+  test('a draft from an older build drops the prefilled demo name', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final drafts = OnboardingDraftStore(preferences);
+    await drafts.save(answers);
+    expect(drafts.answers!.displayName, 'Avery Chen');
+    final key = preferences.getKeys().single;
+    await preferences.setString(
+      key,
+      preferences.getString(key)!.replaceAll('Avery Chen', 'Alex Morgan'),
+    );
+    expect(drafts.answers!.displayName, isEmpty);
+    expect(drafts.answers!.existingCardIds, ['owned']);
+    expect(jsonEncode(drafts.handoff), isNot(contains('Alex Morgan')));
+  });
   test('failed import retains the draft for a safe retry', () async {
     final drafts = OnboardingDraftStore();
     await drafts.save(answers, email: 'member@example.test');

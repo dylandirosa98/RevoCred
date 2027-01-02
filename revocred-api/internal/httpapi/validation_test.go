@@ -8,6 +8,7 @@ import (
 
 func TestValidateRecommendation(t *testing.T) {
 	valid := domain.RecommendationInput{
+		DisplayName:          "Dana",
 		MonthlyCategorySpend: map[string]int64{"dining": 25000},
 		FeeToleranceCents:    9500,
 		TravelScope:          "both",

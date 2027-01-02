@@ -468,7 +468,7 @@ class UserProfile {
   });
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
-    name: _nonEmpty(json['name'] ?? json['display_name'], 'Member'),
+    name: (json['name'] ?? json['display_name'])?.toString().trim() ?? '',
     strategy: _nonEmpty(
       json['strategy'] ?? json['credit_card_strategy'],
       'Not assigned yet',

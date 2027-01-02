@@ -697,10 +697,7 @@ String strategyReportFileName(AppData data) {
             .first
             .toLowerCase()
             .replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
-  // 'Member' and the guest preview's 'Your preview' are placeholders.
-  final label = first.isEmpty || first == 'member' || first == 'your'
-      ? 'personal'
-      : first;
+  final label = first.isEmpty ? 'personal' : first;
   return 'revocred-$label-strategy-report.pdf';
 }
 

@@ -39,10 +39,9 @@ void main() {
           .value,
       isFalse,
     );
-    await tester.enterText(
-      find.byKey(const ValueKey('auth-name')),
-      'Test Member',
-    );
+    final nameField = find.byKey(const ValueKey('auth-name'));
+    expect(tester.widget<TextField>(nameField).controller!.text, isEmpty);
+    await tester.enterText(nameField, 'Dana');
     await tester.enterText(
       find.byKey(const ValueKey('auth-email')),
       'member@example.test',
@@ -59,6 +58,7 @@ void main() {
       findsOneWidget,
     );
     expect(repository.recordedNotificationsOptIn, isFalse);
+    expect(repository.recordedDisplayName, 'Dana');
     appRouter.go('/home');
     await tester.pumpAndSettle();
     expect(appRouter.routeInformationProvider.value.uri.path, '/welcome');
@@ -266,6 +266,7 @@ void main() {
               monthlySpend: {'other': 200},
               rewardsGoal: 'cash_back',
               idealCardCount: '2-3',
+              displayName: 'Dana',
             ),
           );
       appRouter.go('/strategy-report');
@@ -285,6 +286,13 @@ void main() {
         '/welcome?save=true&from=report',
       );
       expect(find.byKey(const ValueKey('auth-submit')), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('auth-name')))
+            .controller!
+            .text,
+        'Dana',
+      );
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(
@@ -319,6 +327,7 @@ class _RestoringRepository extends _AuthenticatingRepository {
 
 class _ConfirmationRepository extends _GuestRepository {
   bool? recordedNotificationsOptIn;
+  String? recordedDisplayName;
   @override
   Future<AuthResult> signUp(
     String email,
@@ -328,6 +337,7 @@ class _ConfirmationRepository extends _GuestRepository {
     Map<String, dynamic>? pendingPlan,
   }) async {
     recordedNotificationsOptIn = notificationsOptIn;
+    recordedDisplayName = displayName;
     return const AuthResult(
       success: true,
       message: 'Check your email to confirm the account, then sign in.',

@@ -493,7 +493,7 @@ String _normalizeCard(String value) =>
 
 String _strategyTitle(String name) {
   final trimmed = name.trim();
-  if (trimmed.isEmpty || trimmed.toLowerCase() == 'member') {
+  if (trimmed.isEmpty) {
     return 'Your Personalized Credit Card Strategy';
   }
   final firstName = trimmed.split(RegExp(r'\s+')).first;

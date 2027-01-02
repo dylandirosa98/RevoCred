@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"strings"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/revocred/revocred-api/internal/domain"
@@ -50,7 +52,7 @@ func (p *Postgres) PreviewPlan(ctx context.Context, input domain.RecommendationI
 	result := recommendation.New().Recommend(input, catalog)
 	result.StrategyCode = onboardingStrategy(input)
 	categories, goal := questionnaireProfile(input)
-	profile := domain.Profile{DisplayName: "Your preview", CreditCardStrategy: result.StrategyCode, Goal: goal, TopSpendCategories: categories, RewardsGoal: input.RewardsGoal, TravelScope: input.TravelScope}
+	profile := domain.Profile{DisplayName: strings.TrimSpace(input.DisplayName), CreditCardStrategy: result.StrategyCode, Goal: goal, TopSpendCategories: categories, RewardsGoal: input.RewardsGoal, TravelScope: input.TravelScope}
 	playbook := strategy.Build(result.StrategyCode, walletNames(wallet), playbookPrefs(&input))
 	substitutions, err := p.Substitutions(ctx)
 	if err != nil {

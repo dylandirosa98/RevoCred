@@ -112,7 +112,7 @@ class AppController extends Notifier<AppState> {
           state = AppState(
             isAuthenticated: false,
             isLoading: false,
-            data: createDemoAppData(),
+            data: createGuestAppData(),
           );
         } else if (state.passwordRecovery != session.passwordRecovery) {
           state = state.copyWith(passwordRecovery: session.passwordRecovery);
@@ -130,7 +130,9 @@ class AppController extends Notifier<AppState> {
     return AppState(
       isAuthenticated: authenticated,
       isLoading: !_config.useMocks && authenticated,
-      data: authenticated && !_config.useMocks ? null : createDemoAppData(),
+      data: authenticated
+          ? (_config.useMocks ? createDemoAppData() : null)
+          : createGuestAppData(),
       passwordRecovery: _repository.isPasswordRecovery,
     );
   }
@@ -140,7 +142,7 @@ class AppController extends Notifier<AppState> {
       state = AppState(
         isAuthenticated: false,
         isLoading: false,
-        data: createDemoAppData(),
+        data: createGuestAppData(),
       );
       if (!_config.useMocks && draftStore.answers != null) {
         try {
@@ -212,7 +214,7 @@ class AppController extends Notifier<AppState> {
         state = AppState(
           isAuthenticated: false,
           isLoading: false,
-          data: createDemoAppData(),
+          data: createGuestAppData(),
           error: error.toString(),
         );
         return;
@@ -301,7 +303,7 @@ class AppController extends Notifier<AppState> {
       state = AppState(
         isAuthenticated: false,
         isLoading: false,
-        data: createDemoAppData(),
+        data: createGuestAppData(),
         actionMessage: 'Signed out.',
       );
     }
@@ -521,7 +523,7 @@ class AppController extends Notifier<AppState> {
     state = AppState(
       isAuthenticated: false,
       isLoading: false,
-      data: createDemoAppData(),
+      data: createGuestAppData(),
     );
   }
 

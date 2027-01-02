@@ -25,6 +25,13 @@ class OnboardingDraftStore {
         unawaited(clear());
         return null;
       }
+      // Builds before 2027-01-02 prefilled guests with the demo profile's name,
+      // so a draft that still carries it never came from the member.
+      for (final map in [data, data['answers']]) {
+        if (map is Map && map['display_name'] == 'Alex Morgan') {
+          map.remove('display_name');
+        }
+      }
       return data;
     } catch (_) {
       return null;
@@ -69,7 +76,6 @@ class OnboardingDraftStore {
   }
 
   String? get email => _value?['email'] as String?;
-  String? get displayName => _value?['display_name'] as String?;
 
   Future<void> saveName(String name) async {
     final value = _value;

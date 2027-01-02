@@ -175,14 +175,16 @@ const demoCatalog = <CreditCard>[
   ),
 ];
 
-AppData createDemoAppData() => AppData(
-  profile: const UserProfile(
-    name: 'Alex Morgan',
+AppData createGuestAppData() => createDemoAppData(includeDemoIdentity: false);
+
+AppData createDemoAppData({bool includeDemoIdentity = true}) => AppData(
+  profile: UserProfile(
+    name: includeDemoIdentity ? 'Alex Morgan' : '',
     strategy: 'Flexible travel plus everyday value',
     goal: 'Earn useful rewards without unused perks',
     topSpendCategories: 'Dining, groceries, travel',
     nextTarget: 'Freedom Flex',
-    email: 'demo@revocred.local',
+    email: includeDemoIdentity ? 'demo@revocred.local' : '',
   ),
   wallet: demoCatalog.where((card) => card.isActive).toList(),
   catalog: demoCatalog,

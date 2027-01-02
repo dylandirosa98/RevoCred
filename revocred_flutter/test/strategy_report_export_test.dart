@@ -34,7 +34,7 @@ void main() {
       strategyReportFileName(
         data.copyWith(
           profile: const UserProfile(
-            name: 'Alex Rivera',
+            name: 'Alex',
             strategy: 'S16',
             goal: 'Travel',
             topSpendCategories: 'dining',
@@ -49,7 +49,7 @@ void main() {
       strategyReportFileName(
         data.copyWith(
           profile: const UserProfile(
-            name: 'Member',
+            name: '',
             strategy: 'S16',
             goal: 'Travel',
             topSpendCategories: 'dining',

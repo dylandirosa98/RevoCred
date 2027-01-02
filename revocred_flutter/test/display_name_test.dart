@@ -143,7 +143,7 @@ void greetingTest() {
   testWidgets('home greets the signed-in member by name', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
-    final repository = _NamedRepository('Dana Okafor');
+    final repository = _NamedRepository('Dana');
     appRouter.go('/home');
 
     await tester.pumpWidget(
@@ -156,6 +156,7 @@ void greetingTest() {
     await tester.pumpAndSettle();
 
     expect(find.text('Hello, Dana'), findsOneWidget);
+    expect(find.text('D'), findsOneWidget);
     expect(find.textContaining('Alex'), findsNothing);
   });
 }

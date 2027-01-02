@@ -283,6 +283,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // A user must be able to say which cards they own without typing a search.
+    final firstName = find.byKey(const ValueKey('onboarding-first-name'));
+    expect(tester.widget<TextField>(firstName).controller!.text, isEmpty);
+    await tester.enterText(firstName, 'Dana');
     await tester.tap(find.text('Adult and building a foundation'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('questionnaire-next')));

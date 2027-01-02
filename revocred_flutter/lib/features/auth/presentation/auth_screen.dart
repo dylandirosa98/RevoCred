@@ -39,21 +39,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   void initState() {
     super.initState();
     showForm = widget.savePlan;
-    // Strategy creation already asks for first and last name. Carry that into
-    // account creation so saving a guest plan never asks for the same detail
-    // twice, while still leaving the field editable before submission.
+    // Carry the guest's own strategy name into the editable sign-up field.
     // AuthScreen can also be embedded by previews/tests before the repository
     // provider is installed. Prefill opportunistically without making the
     // account form depend on that optional context.
     try {
       final controller = ref.read(appControllerProvider.notifier);
+      final state = ref.read(appControllerProvider);
       final savedName =
-          ref
-              .read(appControllerProvider)
-              .data
-              ?.questionnaireAnswers
+          (state.isAuthenticated ? null : controller.draftStore.answers)
               ?.displayName ??
-          controller.draftStore.displayName ??
+          state.data?.questionnaireAnswers?.displayName ??
           '';
       if (savedName.trim().isNotEmpty) name.text = savedName.trim();
     } catch (_) {
