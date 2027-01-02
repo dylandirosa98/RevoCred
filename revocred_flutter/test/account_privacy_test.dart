@@ -25,6 +25,12 @@ class _SessionRepository extends MockAppRepository {
   @override
   Future<AppData> loadAppData() =>
       delayLoad ? loaded.future : super.loadAppData();
+
+  @override
+  Future<void> signOut() async {
+    authenticated = false;
+    sessions.add(const AccountSession(authenticated: false));
+  }
 }
 
 void main() {
@@ -110,6 +116,27 @@ void main() {
       expect(state.isAuthenticated, isFalse);
       expect(state.data, isNot(same(privateData)));
       expect(state.actionMessage, isNot('Name updated.'));
+    },
+  );
+
+  test(
+    'says why when a session ends by itself, not after logging out',
+    () async {
+      final controller = container.read(appControllerProvider.notifier);
+      await controller.initialize();
+      final messages = <String?>[];
+      container.listen(
+        appControllerProvider.select((state) => state.actionMessage),
+        (_, message) => messages.add(message),
+      );
+      await controller.signOut();
+      expect(messages, ['Signed out.']);
+      repository.authenticated = true;
+      repository.sessions.add(const AccountSession(authenticated: true));
+      await Future<void>.delayed(Duration.zero);
+      messages.clear();
+      repository.sessions.add(const AccountSession(authenticated: false));
+      expect(messages, ['You were signed out. Please sign in again.']);
     },
   );
 }

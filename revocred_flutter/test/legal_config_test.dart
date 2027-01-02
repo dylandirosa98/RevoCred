@@ -95,6 +95,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(opened, [defaultPrivacyUrl, defaultTermsUrl, defaultSupportUrl]);
+    await tester.scrollUntilVisible(find.text('support@revocred.com'), 300);
     expect(find.text('support@revocred.com'), findsOneWidget);
   });
   testWidgets('signed-out legal screen labels demo operator', (tester) async {

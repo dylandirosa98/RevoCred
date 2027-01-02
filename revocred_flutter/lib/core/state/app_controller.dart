@@ -86,6 +86,7 @@ class AppController extends Notifier<AppState> {
   int? _refreshGeneration;
   OnboardingDraftStore get draftStore => ref.read(onboardingDraftStoreProvider);
   int _sessionGeneration = 0;
+  bool _signingOut = false;
   int get sessionGeneration => _sessionGeneration;
   AppRepository get _repository => ref.read(appRepositoryProvider);
   AppConfig get _config => ref.read(appConfigProvider);
@@ -127,6 +128,10 @@ class AppController extends Notifier<AppState> {
             isAuthenticated: false,
             isLoading: false,
             data: createGuestAppData(),
+            // The person did not ask for this, so say what happened.
+            actionMessage: _signingOut
+                ? null
+                : 'You were signed out. Please sign in again.',
           );
         } else if (state.passwordRecovery != session.passwordRecovery) {
           state = state.copyWith(passwordRecovery: session.passwordRecovery);
@@ -330,7 +335,12 @@ class AppController extends Notifier<AppState> {
 
   Future<void> signOut({String message = 'Signed out.'}) async {
     final generation = ++_sessionGeneration;
-    await _repository.signOut();
+    _signingOut = true;
+    try {
+      await _repository.signOut();
+    } finally {
+      _signingOut = false;
+    }
     if (generation != _sessionGeneration && state.isAuthenticated) return;
     await draftStore.clear();
     if (generation != _sessionGeneration && state.isAuthenticated) return;

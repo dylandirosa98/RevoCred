@@ -179,7 +179,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       child: const FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Forgot password / confirm email',
+                          'Trouble signing in?',
                           maxLines: 1,
                           softWrap: false,
                         ),

@@ -160,7 +160,7 @@ void main() {
     expect(appRouter.routeInformationProvider.value.uri.path, '/legal');
     await tester.scrollUntilVisible(find.textContaining('OpenCard DB'), 400);
     expect(find.textContaining('CC BY 4.0'), findsWidgets);
-    expect(find.textContaining('adapted for display'), findsOneWidget);
+    expect(find.textContaining('We changed how it is shown'), findsOneWidget);
     for (final label in ['Original card data', 'CC BY 4.0 license']) {
       await tester.ensureVisible(find.text(label));
       await tester.pumpAndSettle();

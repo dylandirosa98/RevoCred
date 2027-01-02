@@ -48,29 +48,51 @@ class LegalScreen extends ConsumerWidget {
               children: [
                 Text(
                   value(config.legalEntity, 'RevoCred demonstration operator'),
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
+                const SizedBox(height: 4),
                 Text(
                   'Effective date: ${value(config.legalEffectiveDate, "demonstration only")}',
                 ),
                 Text(
                   'Governing jurisdiction: ${value(config.legalJurisdiction, "no production jurisdiction")}',
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Data and your choices',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                const SizedBox(height: 12),
+                _LegalLink(
+                  icon: Icons.privacy_tip_outlined,
+                  label: config.useMocks
+                      ? 'Full privacy policy (demo)'
+                      : 'Full privacy policy',
+                  onTap: config.useMocks
+                      ? null
+                      : () => _openLegalLink(context, config.privacyUrl),
                 ),
-                const Text(
-                  'We use your account email and name, questionnaire answers (life stage, credit band and spending), wallet cards, saved recommendations and REVO chat messages to provide and personalize the service. Supabase manages authentication. We do not pull your credit or collect card numbers. Do not enter card numbers, security codes or bank credentials in chat. Update emails are optional; turn them off any time in Profile. This version sells nothing and takes no payments.',
+                _LegalLink(
+                  icon: Icons.description_outlined,
+                  label: config.useMocks ? 'Full terms (demo)' : 'Full terms',
+                  onTap: config.useMocks
+                      ? null
+                      : () => _openLegalLink(context, config.termsUrl),
                 ),
-                const Text(
-                  'The server keeps the latest 1,000 chat messages and up to 100 recommendation runs per account. Account settings provide data export and account deletion. Sessions and appearance preferences are stored on your device. Deleted data may remain in backups for up to 7 days. Error reports contain the type of error and where in our code it happened, never what you typed.',
+                _LegalLink(
+                  icon: Icons.help_outline,
+                  label: config.useMocks
+                      ? 'Support page (demo)'
+                      : 'Support page',
+                  onTap: config.useMocks
+                      ? null
+                      : () => _openLegalLink(context, config.supportUrl),
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  'REVO and external services',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
+                const _LegalSection('Data and your choices', [
+                  'We use your email, name, answers, cards, saved plans and REVO messages to run the service and personalize it.',
+                  'We do not pull your credit, and we do not ask for card numbers.',
+                  'Update emails are optional. Turn them off any time in Profile.',
+                  'You can export your data or delete your account in Account settings. Deleted data may remain in backups for up to 7 days.',
+                  'We keep your latest 1,000 chat messages and up to 100 saved plans.',
+                  'Error reports contain the type of error and where in our code it happened, never what you typed.',
+                  'This version sells nothing and takes no payments.',
+                ]),
+                const _LegalHeading('REVO and external services'),
                 ref
                     .watch(legalChatDisclosureProvider)
                     .when(
@@ -80,7 +102,7 @@ class LegalScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'The current AI sharing notice is unavailable. Review the notice in REVO before enabling external AI. Opening this page does not enable AI sharing.',
+                            'The current AI sharing notice is unavailable. REVO shows it before any AI is used. Opening this page does not turn on AI.',
                           ),
                           TextButton(
                             onPressed: () =>
@@ -89,69 +111,42 @@ class LegalScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      data: (notice) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            notice.external
-                                ? 'Current AI service: ${notice.recipient}. Model: ${notice.model}.'
-                                : 'REVO currently uses basic replies from our server without external AI.',
-                          ),
-                          if (notice.external) ...[
-                            Text(notice.dataUse),
-                            if (notice.searchProvider.isNotEmpty)
-                              Text('Search service: ${notice.searchProvider}.'),
-                            const Text(
-                              'External AI is used only after your explicit permission. Permission lasts until you turn it off in Profile or the sharing notice changes. REVO needs a free account. Provider retention follows its service agreement; zero retention is not promised.',
+                      data: (notice) => notice.external
+                          ? _LegalPoints([
+                              'Current AI service: ${notice.recipient}. Model: ${notice.model}.',
+                              if (notice.dataUsePoints.isEmpty)
+                                notice.dataUse
+                              else
+                                ...notice.dataUsePoints,
+                              if (notice.searchProvider.isNotEmpty)
+                                'Search service: ${notice.searchProvider}.',
+                              'AI is used only after you agree, and needs a free account.',
+                              'The AI service keeps data under its own agreement. We do not promise zero retention.',
+                            ])
+                          : const Text(
+                              'REVO currently uses basic replies from our server without external AI.',
                             ),
-                          ],
-                        ],
-                      ),
                     ),
-                const Text(
-                  'Do not enter card numbers, security codes or bank credentials in chat. Public sources may be incomplete or outdated. Recommendations and scores follow fixed rules on our server and are never chosen by AI.',
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Using RevoCred',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const Text(
-                  'RevoCred is for adults 18 or older in the United States. It provides educational estimates, not financial, tax or legal advice. Approval, rewards and savings are not guaranteed. Verify current issuer terms and never spend or borrow solely for rewards. Use only your own account and information you are authorized to provide. Protect your credentials and do not access other accounts or disrupt the service.',
-                ),
-                const Text(
-                  'Ongoing wallet value includes spending rewards, reviewed relevant credits at a conditional 70% usage assumption and anniversary rewards after eligible renewal, minus annual fees. Eligible merchants, portals, enrollment and limits apply. Points are valued at one cent. Housing rewards, welcome bonuses and conditional earning-rate uplift are excluded. Application rankings use a separate conservative rewards-minus-fees model excluding conditional credits and anniversary rewards. See the yearly-value breakdown for assumptions and sources.',
-                ),
-                const Text(affiliateDisclosure),
-                const Text(
-                  'Apply links open external issuer or partner websites with their own privacy policies. Official issuer links are identified separately. Redirect counts are aggregated by offer, day and screen without account IDs, cookies, IP addresses or device identifiers. Wallet, spending and chat data are not sent with application links. Partner availability does not determine recommendations.',
-                ),
-                TextButton(
-                  onPressed: config.useMocks
-                      ? null
-                      : () => _openLegalLink(context, config.privacyUrl),
-                  child: Text(
-                    config.useMocks
-                        ? 'Full privacy policy (demo)'
-                        : 'Full privacy policy',
-                  ),
-                ),
-                TextButton(
-                  onPressed: config.useMocks
-                      ? null
-                      : () => _openLegalLink(context, config.termsUrl),
-                  child: Text(
-                    config.useMocks ? 'Full terms (demo)' : 'Full terms',
-                  ),
-                ),
-                TextButton(
-                  onPressed: config.useMocks
-                      ? null
-                      : () => _openLegalLink(context, config.supportUrl),
-                  child: Text(
-                    config.useMocks ? 'Support page (demo)' : 'Support page',
-                  ),
-                ),
+                const _LegalSection('Using RevoCred', [
+                  'RevoCred is for adults 18 or older in the United States.',
+                  'It gives educational estimates, not financial, tax or legal advice.',
+                  'Approval, rewards and savings are not guaranteed. Check the card issuer’s current terms.',
+                  'Never spend or borrow only to earn rewards.',
+                  'Scores and recommendations follow fixed rules on our server. AI never chooses them.',
+                  'Use only your own account, and keep your password private.',
+                ]),
+                const _LegalSection('How values are estimated', [
+                  'Yearly wallet value is the rewards on your spending, plus 70% of the credits you are likely to use and anniversary rewards after a renewal, minus annual fees.',
+                  'Points count as 1 cent each. Rent rewards, welcome bonuses and higher rates with conditions are left out.',
+                  'Application rankings use a more careful model: rewards minus fees, without credits.',
+                  'Merchant, portal, enrollment and spending limits can apply.',
+                ]),
+                const _LegalSection('Apply links', [
+                  affiliateDisclosure,
+                  'Links open the issuer’s or a partner’s website, which has its own privacy policy.',
+                  'We count how often a link is opened by card, day and screen. We do not store who opened it, and we do not send your cards, spending or chats with it.',
+                ]),
+                const _LegalHeading('Contact'),
                 Text(value(config.supportEmail, 'support@example.invalid')),
                 TextButton(
                   onPressed: config.useMocks
@@ -166,6 +161,7 @@ class LegalScreen extends ConsumerWidget {
                         ),
                   child: const Text('Contact support'),
                 ),
+                const SizedBox(height: 16),
                 const _CardDataCredit(),
               ],
             ),
@@ -176,6 +172,77 @@ class LegalScreen extends ConsumerWidget {
   }
 }
 
+class _LegalHeading extends StatelessWidget {
+  const _LegalHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 24, bottom: 8),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    ),
+  );
+}
+
+class _LegalSection extends StatelessWidget {
+  const _LegalSection(this.title, this.points);
+
+  final String title;
+  final List<String> points;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [_LegalHeading(title), _LegalPoints(points)],
+  );
+}
+
+class _LegalPoints extends StatelessWidget {
+  const _LegalPoints(this.points);
+
+  final List<String> points;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final point in points)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const ExcludeSemantics(child: Text('•')),
+              const SizedBox(width: 10),
+              Expanded(child: Text(point)),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+class _LegalLink extends StatelessWidget {
+  const _LegalLink({required this.icon, required this.label, this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: Icon(icon),
+    title: Text(label),
+    trailing: const Icon(Icons.open_in_new, size: 18),
+    enabled: onTap != null,
+    onTap: onTap,
+  );
+}
+
 class _CardDataCredit extends StatelessWidget {
   const _CardDataCredit();
 
@@ -183,10 +250,9 @@ class _CardDataCredit extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Text('Data credits', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
+      const _LegalHeading('Data credits'),
       const Text(
-        'Some card information is provided by OpenCard DB under the Creative Commons Attribution 4.0 International license (CC BY 4.0). RevoCred has adapted for display the original data, including formatting terms and combining them with separately reviewed issuer information. This credit does not imply endorsement. Card terms may be incomplete or outdated; verify current terms with the issuer.',
+        'Some card information comes from OpenCard DB under the Creative Commons Attribution 4.0 International license (CC BY 4.0). We changed how it is shown and combined it with issuer information we checked ourselves. OpenCard DB does not endorse RevoCred. Card terms can be incomplete or out of date, so check with the issuer.',
       ),
       const SizedBox(height: 8),
       Wrap(
