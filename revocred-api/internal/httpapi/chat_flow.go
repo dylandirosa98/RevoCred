@@ -19,6 +19,7 @@ import (
 const (
 	defaultChatDailyAILimit     = 60
 	defaultChatFreeDailyAILimit = 3
+	aiRequestsPerMinute         = 10
 	chatKeepAlive               = 10 * time.Second
 	chatDailyLimitMessage       = "You've reached today's REVO AI limit. Basic answers are still available."
 	chatFreeLimitMessage        = "You've used today's free REVO AI answers. Basic answers are still available, and AI answers reset within 24 hours."
@@ -96,6 +97,11 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	var reservation store.AIUse
 	if provider.Mode() != "deterministic" {
+		// Uses given back below never cost the member an answer, so this keeps
+		// repeated failures from reaching the provider without bound.
+		if !a.checkRateLimit(w, r, "ai:"+userID, aiRequestsPerMinute) {
+			return
+		}
 		use, err := a.repository.ReserveAIUse(r.Context(), userID, a.chatFreeDailyAILimit, a.chatDailyAILimit)
 		if err != nil {
 			a.internalError(w, r, err)
@@ -113,13 +119,16 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 		}
 		reservation = use
 	}
-	// The reserved use is given back unless an AI answer is actually saved:
-	// failed loads, provider errors, basic fallbacks, failed saves and
-	// cancelled streams must not cost the member one of their AI answers.
-	aiSaved := false
+	// The reserved use is given back only when the AI produced no answer:
+	// failed loads, provider errors and basic fallbacks must not cost the
+	// member. An answer that was generated, or that the member stopped while it
+	// was being generated, counts even if it was never saved; otherwise one
+	// account could call the paid provider all day without using its allowance.
+	aiUsed := false
 	if reservation.Allowed {
+		provider = meteredProvider{Provider: provider, used: &aiUsed}
 		defer func() {
-			if aiSaved {
+			if aiUsed {
 				return
 			}
 			ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
@@ -155,11 +164,21 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 		Playbook:        bootstrap.Playbook,
 	}
 	a.runChat(w, r, provider, input.Content, grounded, func(ctx context.Context, reply chat.Reply, mode string) ([]domain.ChatMessage, error) {
-		messages, err := a.repository.AppendChatExchange(ctx, userID, input.Content, reply.Text, replyBlocks(reply), mode)
-		// A basic fallback is not an AI answer, so its use is given back.
-		aiSaved = err == nil && mode == "ai"
-		return messages, err
+		return a.repository.AppendChatExchange(ctx, userID, input.Content, reply.Text, replyBlocks(reply), mode)
 	})
+}
+
+// meteredProvider records whether a call to the paid provider has to count
+// against the member's allowance.
+type meteredProvider struct {
+	chat.Provider
+	used *bool
+}
+
+func (p meteredProvider) Reply(ctx context.Context, prompt string, grounded chat.Context) (chat.Reply, error) {
+	reply, err := p.Provider.Reply(ctx, prompt, grounded)
+	*p.used = (err == nil && !reply.Basic) || errors.Is(ctx.Err(), context.Canceled)
+	return reply, err
 }
 
 type saveChatFunc func(context.Context, chat.Reply, string) ([]domain.ChatMessage, error)

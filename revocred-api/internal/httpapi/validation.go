@@ -79,6 +79,12 @@ func validateCustomCard(input domain.CreateCustomCard) map[string]string {
 	if len(input.Benefits) > 20 {
 		errors["benefits"] = "must contain at most 20 items"
 	}
+	for _, benefit := range input.Benefits {
+		if utf8.RuneCountInString(benefit) > 200 {
+			errors["benefits"] = "each item must contain at most 200 characters"
+			break
+		}
+	}
 	if !oneOf(input.TravelScope, "none", "domestic", "international", "both") {
 		errors["travel_scope"] = "must be none, domestic, international, or both"
 	}

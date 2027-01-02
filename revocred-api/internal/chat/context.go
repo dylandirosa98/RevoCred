@@ -179,6 +179,7 @@ func Snapshot(input Context) snapshot {
 	}
 
 	owned := map[string]bool{}
+	benefitBudget := walletBenefitCharacters
 	for _, item := range input.Wallet {
 		if item.Status != "active" || item.Card == nil {
 			continue
@@ -196,7 +197,7 @@ func Snapshot(input Context) snapshot {
 			"annual_fee_usd":      dollars(int64(card.AnnualFeeCents)),
 			"best_use":            card.BestUse,
 			"summary":             card.Summary,
-			"benefits":            card.Benefits,
+			"benefits":            boundedBenefits(card.Benefits, &benefitBudget),
 			"transferable_points": card.TransferablePoints,
 		}
 		if card.CommunityData != nil {
@@ -354,6 +355,28 @@ func Snapshot(input Context) snapshot {
 	}
 	sort.Strings(facts.AvailableCharts)
 	return facts
+}
+
+// walletBenefitCharacters bounds the benefit text of all owned cards together.
+// Members can type benefits on their own cards, and every answer pays for the
+// whole prompt, so the text a wallet can add must have a limit. It is several
+// times what a large wallet of catalog cards uses.
+const walletBenefitCharacters = 24_000
+
+// boundedBenefits keeps benefits in order until the budget is spent.
+func boundedBenefits(benefits []string, budget *int) []string {
+	kept := make([]string, 0, len(benefits))
+	for _, benefit := range benefits {
+		if runes := []rune(benefit); len(runes) > 600 {
+			benefit = string(runes[:600]) + "…"
+		}
+		if len(benefit) > *budget {
+			break
+		}
+		*budget -= len(benefit)
+		kept = append(kept, benefit)
+	}
+	return kept
 }
 
 // purchaseRankings gives REVO a deterministic winner and runner-up for common

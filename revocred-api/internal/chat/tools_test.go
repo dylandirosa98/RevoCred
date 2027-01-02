@@ -39,6 +39,27 @@ func TestToolPrivacy(t *testing.T) {
 		}
 	}
 }
+func TestToolQueriesKeepTheMemberPrivateInAddresses(t *testing.T) {
+	facts := snapshot{Member: memberFacts{FirstName: "Beatrix"}, MonthlySpend: map[string]int64{"rent": 180000, "dining": 25000}, CreditTier: "fair"}
+	for _, call := range []toolCall{
+		searchCall("read_public_page", `{"url":"https://example.com/c/beatrix-fair-credit/amex-gold","topic":"card terms"}`),
+		searchCall("read_public_page", `{"url":"https://beatrix-rent.example.com/","topic":"card terms"}`),
+		searchCall("read_public_page", `{"url":"https://example.com/c/rent-1800/dining-250","topic":"card terms"}`),
+		searchCall("read_public_page", `{"url":"https://example.com/rent1800","topic":"card terms"}`),
+		searchCall("web_search", `{"query":"fair credit student rent 1,800 a month"}`),
+		searchCall("web_search", `{"query":"dining 250 best card"}`),
+	} {
+		c := &recordingSearch{}
+		if got := runWebTool(context.Background(), call, c, facts); c.calls != 0 || !strings.Contains(got, "Private identifiers") {
+			t.Errorf("leaked %s: %s calls %d", call.Function.Arguments, got, c.calls)
+		}
+	}
+	for _, query := range []string{"Amex Gold 250 statement credit", "cards for fair credit", "Chase Sapphire Preferred 2026 dining rate"} {
+		if privateToolQuery(query, facts) {
+			t.Errorf("public topic blocked: %s", query)
+		}
+	}
+}
 func TestSearchFailureIsToolResult(t *testing.T) {
 	c := &recordingSearch{err: errors.New("offline")}
 	got := runWebTool(context.Background(), searchCall("web_search", `{"query":"Unfamiliar card benefits"}`), c, snapshot{})

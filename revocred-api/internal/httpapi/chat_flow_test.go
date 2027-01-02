@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -260,6 +261,54 @@ func TestChatStreamDisconnectSavesNothing(t *testing.T) {
 	server.Close()
 	if provider.calls != 1 || len(repo.savedModes) != 0 {
 		t.Fatalf("cancelled exchange was saved: %v", repo.savedModes)
+	}
+	// The provider was already working on it, so it counts; otherwise stopping
+	// every answer would give unlimited paid calls.
+	if repo.aiUsed != 1 || len(repo.released) != 0 {
+		t.Fatalf("stopped AI answer not counted: used=%d released=%v", repo.aiUsed, repo.released)
+	}
+}
+
+func TestAIAnswerThatCannotBeSavedStillCounts(t *testing.T) {
+	provider := &consentSpy{version: strings.Repeat("a", 64)}
+	repo := &fakeRepository{chatConsent: provider.version, appendErr: errors.New("database unavailable")}
+	handler := chatFlowHandlerWithFree(repo, provider, 60, 3)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, chatRequest(http.MethodPost, "/v1/chat/messages", `{"content":"Explain"}`))
+	if response.Code != http.StatusInternalServerError || provider.calls != 1 || repo.aiUsed != 1 || len(repo.released) != 0 {
+		t.Fatalf("unsaved AI answer not counted: %d calls=%d used=%d released=%v", response.Code, provider.calls, repo.aiUsed, repo.released)
+	}
+}
+
+func TestChatRefusesNULBeforeCallingTheAI(t *testing.T) {
+	provider := &consentSpy{version: strings.Repeat("a", 64)}
+	repo := &fakeRepository{chatConsent: provider.version}
+	handler := chatFlowHandlerWithFree(repo, provider, 60, 3)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, chatRequest(http.MethodPost, "/v1/chat/messages", `{"content":"x\u0000"}`))
+	if response.Code != http.StatusUnprocessableEntity || provider.calls != 0 {
+		t.Fatalf("NUL reached the AI: %d calls=%d", response.Code, provider.calls)
+	}
+	// A typed backslash followed by "u0000" is ordinary text.
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, chatRequest(http.MethodPost, "/v1/chat/messages", `{"content":"what is \\u0000?"}`))
+	if response.Code != http.StatusCreated || provider.calls != 1 {
+		t.Fatalf("ordinary text refused: %d calls=%d", response.Code, provider.calls)
+	}
+}
+
+func TestRepeatedAIFailuresAreRateLimited(t *testing.T) {
+	provider := &consentSpy{version: strings.Repeat("a", 64), fail: true}
+	repo := &fakeRepository{chatConsent: provider.version}
+	handler := chatFlowHandlerWithFree(repo, provider, 60, 3)
+	code := 0
+	for range aiRequestsPerMinute + 1 {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, chatRequest(http.MethodPost, "/v1/chat/messages", `{"content":"Explain"}`))
+		code = response.Code
+	}
+	if code != http.StatusTooManyRequests || provider.calls != aiRequestsPerMinute {
+		t.Fatalf("failures not limited: %d calls=%d", code, provider.calls)
 	}
 }
 

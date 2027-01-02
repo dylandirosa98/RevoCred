@@ -38,6 +38,7 @@ type fakeRepository struct {
 	savedResult domain.RecommendationResult
 	chatConsent string
 	aiUsed      int
+	appendErr   error
 	subscriber  bool
 	released    []string
 	chatCleared bool
@@ -169,6 +170,9 @@ func (f *fakeRepository) ListMessages(context.Context, string, int) ([]domain.Ch
 	return []domain.ChatMessage{}, nil
 }
 func (f *fakeRepository) AppendChatExchange(_ context.Context, _ string, prompt, reply string, blocks json.RawMessage, mode string) ([]domain.ChatMessage, error) {
+	if f.appendErr != nil {
+		return nil, f.appendErr
+	}
 	f.savedModes = append(f.savedModes, mode)
 	return []domain.ChatMessage{
 		{ID: "u1", Role: "user", Content: prompt},

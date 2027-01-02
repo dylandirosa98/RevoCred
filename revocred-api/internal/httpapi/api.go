@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,18 +30,18 @@ type Recommender interface {
 }
 
 type API struct {
-	repository     store.Repository
-	authenticator  auth.Authenticator
-	recommender    Recommender
-	chatProvider   chat.Provider
-	logger         *slog.Logger
+	repository        store.Repository
+	authenticator     auth.Authenticator
+	recommender       Recommender
+	chatProvider      chat.Provider
+	logger            *slog.Logger
 	allowedOrigins    map[string]struct{}
 	requestTimeout    time.Duration
 	limits            RateLimiter
 	rateLimitFailOpen bool
 	stats             counters
-	metricsToken   string
-	clientIPHeader string
+	metricsToken      string
+	clientIPHeader    string
 	// chatDailyAILimit caps external-AI replies per subscriber per rolling
 	// day; chatFreeDailyAILimit is the allowance without a subscription.
 	chatDailyAILimit     int
@@ -459,10 +460,8 @@ func (a *API) getMessages(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBodyBytes))
+	if err != nil {
 		var maxBytesError *http.MaxBytesError
 		if errors.As(err, &maxBytesError) {
 			writeError(w, r, http.StatusRequestEntityTooLarge, "request_too_large", "request body exceeds 1 MiB", nil)
@@ -471,11 +470,38 @@ func (a *API) decodeJSON(w http.ResponseWriter, r *http.Request, target any) boo
 		writeError(w, r, http.StatusBadRequest, "invalid_json", "request body must be one valid JSON object with known fields", nil)
 		return false
 	}
+	// PostgreSQL text cannot hold a NUL character, so refuse it here instead of
+	// failing after the work (and any paid AI call) is done.
+	if hasEscapedNUL(body) {
+		writeError(w, r, http.StatusUnprocessableEntity, "validation_error", "text contains an unsupported character", nil)
+		return false
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		writeError(w, r, http.StatusBadRequest, "invalid_json", "request body must be one valid JSON object with known fields", nil)
+		return false
+	}
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		writeError(w, r, http.StatusBadRequest, "invalid_json", "request body must contain one JSON object", nil)
 		return false
 	}
 	return true
+}
+
+// hasEscapedNUL finds a \u0000 escape in JSON text. An escaped backslash
+// followed by "u0000" is ordinary text and stays allowed.
+func hasEscapedNUL(body []byte) bool {
+	for i := 0; i+5 < len(body); i++ {
+		if body[i] != '\\' {
+			continue
+		}
+		if string(body[i+1:i+6]) == "u0000" {
+			return true
+		}
+		i++
+	}
+	return false
 }
 
 func (a *API) internalError(w http.ResponseWriter, r *http.Request, err error) {

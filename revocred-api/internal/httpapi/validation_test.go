@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/revocred/revocred-api/internal/domain"
@@ -74,5 +75,14 @@ func TestValidateCustomCardAllowsExplicitlyUnknownTerms(t *testing.T) {
 	card.TermsUnknown = false
 	if errors := validateCustomCard(card); errors["reward_rates"] == "" {
 		t.Fatalf("known terms without rates accepted: %#v", errors)
+	}
+	card.TermsUnknown = true
+	card.Benefits = []string{strings.Repeat("é", 200)}
+	if errors := validateCustomCard(card); len(errors) != 0 {
+		t.Fatalf("200-character benefit rejected: %#v", errors)
+	}
+	card.Benefits = append(card.Benefits, strings.Repeat("é", 201))
+	if errors := validateCustomCard(card); errors["benefits"] == "" {
+		t.Fatalf("oversized benefit accepted: %#v", errors)
 	}
 }

@@ -172,15 +172,42 @@ func targetedWebExcerpt(page, topic string) string {
 
 var sensitiveToolPattern = regexp.MustCompile(`(?i)@|https?://|\b[0-9a-f]{8}-[0-9a-f]{4}-|\b\d{3}-\d{2}-\d{4}\b|(?:\d[ -]?){7,}|\$\s*\d|\b(?:password|passcode|cvv|cvc|social security|ssn|access.token|api.key|account.number)\b`)
 
+var (
+	toolWordPattern   = regexp.MustCompile(`[\p{L}]+|\d+`)
+	digitCommaPattern = regexp.MustCompile(`(\d),(\d)`)
+	// Words that turn a bare number into a statement about someone's budget.
+	spendingWords = map[string]bool{
+		"rent": true, "housing": true, "mortgage": true, "dining": true, "food": true, "groceries": true, "grocery": true,
+		"gas": true, "travel": true, "flights": true, "hotels": true, "transit": true, "streaming": true, "entertainment": true,
+		"everyday": true, "other": true, "spend": true, "spending": true, "spends": true, "monthly": true, "month": true, "budget": true,
+	}
+)
+
+// privateToolQuery blocks a search or page address that carries something
+// personal: contact or account details, the member's first name however it is
+// joined to other words, or one of their own budget amounts next to a spending
+// word ("rent 1800", "dining-2500"). Plain product numbers stay allowed.
 func privateToolQuery(query string, facts snapshot) bool {
 	if sensitiveToolPattern.MatchString(query) {
 		return true
 	}
+	words := toolWordPattern.FindAllString(digitCommaPattern.ReplaceAllString(strings.ToLower(query), "$1$2"), -1)
 	if name := strings.ToLower(strings.TrimSpace(facts.Member.FirstName)); len(name) >= 2 {
-		for _, word := range strings.Fields(strings.ToLower(query)) {
-			if strings.Trim(word, ".,:;!?\"'") == name {
+		for _, word := range words {
+			if word == name || (len(name) >= 6 && strings.Contains(word, name)) {
 				return true
 			}
+		}
+	}
+	amounts := map[string]bool{}
+	for _, cents := range facts.MonthlySpend {
+		if cents >= 100 {
+			amounts[fmt.Sprint(cents/100)] = true
+		}
+	}
+	for i, word := range words {
+		if amounts[word] && ((i > 0 && spendingWords[words[i-1]]) || (i+1 < len(words) && spendingWords[words[i+1]])) {
+			return true
 		}
 	}
 	return false
