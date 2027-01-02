@@ -248,7 +248,8 @@ kept as an artifact except the dSYMs (90 days) for crash symbolication.
 
 ### Each upload
 
-The build number defaults to the workflow's run number; enter a larger one if
+The build number defaults to the workflow's run number plus 100 (the earlier
+app reached build 62); enter a larger one if
 an earlier upload used a higher number (App Store Connect rejects reuse). The
 marketing version comes from `pubspec.yaml` (`1.0.0`); TestFlight files builds
 under that exact string, so if the App Store version in App Store Connect reads

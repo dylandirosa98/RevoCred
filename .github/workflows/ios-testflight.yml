@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       build_number:
-        description: Build number (blank = this workflow's run number); must beat every earlier upload
+        description: Build number (blank = this workflow's run number + 100); must beat every earlier upload
         type: string
         default: ''
 permissions:
@@ -106,7 +106,8 @@ jobs:
         env:
           REQUESTED: ${{ inputs.build_number }}
         run: |
-          number="${REQUESTED:-$GITHUB_RUN_NUMBER}"
+          # The earlier app reached build 62 of 1.0.0, so start above it.
+          number="${REQUESTED:-$((GITHUB_RUN_NUMBER + 100))}"
           [[ "$number" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Build number must be a positive integer."; exit 1; }
           echo "number=$number" >> "$GITHUB_OUTPUT"
           echo "Build $(grep -E '^version:' revocred_flutter/pubspec.yaml | sed -E 's/version: *([^+]*).*/\1/') ($number)"
