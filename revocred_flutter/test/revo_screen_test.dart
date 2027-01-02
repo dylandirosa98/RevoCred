@@ -24,6 +24,8 @@ class _ChatRepository extends MockAppRepository {
   final ratings = <String>[];
   final _pending = <Completer<void>>[];
 
+  void finish() => _pending.removeLast().complete();
+
   @override
   Stream<ChatStreamEvent> streamMessage(
     String prompt, {
@@ -146,7 +148,13 @@ void main() {
     final repository = _ChatRepository()
       ..answer = [for (var i = 1; i <= 80; i++) 'Line $i.'].join('\n');
     await _launch(tester, repository);
+    // The answer arrives after "thinking" was on screen for a while.
+    repository.hang = true;
     await _send(tester, 'Explain everything');
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    repository.finish();
     await tester.pumpAndSettle();
     final list = tester.getRect(find.byKey(const ValueKey('chat-history')));
     final answer = tester.getRect(find.textContaining('Line 1.'));

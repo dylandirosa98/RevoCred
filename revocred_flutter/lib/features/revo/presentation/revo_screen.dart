@@ -65,10 +65,12 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
     final config = ref.watch(appConfigProvider);
     final product = context.product;
     final visibleItemCount = data.messages.length + (sending ? 1 : 0);
-    if (visibleItemCount != lastVisibleItemCount) {
+    // The answer usually takes the place of the "thinking" row, so the count
+    // alone does not tell that it arrived.
+    final showAnswer = answered && !sending;
+    if (showAnswer || visibleItemCount != lastVisibleItemCount) {
       lastVisibleItemCount = visibleItemCount;
       final shouldScroll = nearBottom || forceNextScroll;
-      final showAnswer = answered && !sending;
       forceNextScroll = false;
       if (!sending) answered = false;
       // Someone who scrolled up to read meanwhile is left where they are.
