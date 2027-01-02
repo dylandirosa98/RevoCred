@@ -72,7 +72,8 @@ def find_app(client, bundle_id):
 def status(client, app):
     for build in client.get("builds", **{"filter[app]": app, "sort": "-uploadedDate", "limit": 5}):
         detail = client.get(f"builds/{build['id']}/buildBetaDetail")["attributes"]
-        print(f"build {build['attributes']['version']}: {build['attributes']['processingState']}, "
+        release = client.get(f"builds/{build['id']}/preReleaseVersion")["attributes"]["version"]
+        print(f"build {release} ({build['attributes']['version']}): {build['attributes']['processingState']}, "
               f"internal={detail['internalBuildState']}, external={detail['externalBuildState']}")
     for number, group in enumerate(client.get(f"apps/{app}/betaGroups"), 1):
         a = group["attributes"]
@@ -105,8 +106,17 @@ def internal(client, app):
             "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]
         print("created the internal group")
     members = client.get(f"betaGroups/{group['id']}/betaTesters", limit=200)
-    if any((t["attributes"].get("email") or "").lower() == email.lower() for t in members):
-        print("tester is already in the group")
+    member = next((t for t in members
+                   if (t["attributes"].get("email") or "").lower() == email.lower()), None)
+    if member:
+        state = member["attributes"].get("state")
+        print("tester is already in the group:", state)
+        if state != "INSTALLED":
+            client.call("POST", "betaTesterInvitations", {"data": {
+                "type": "betaTesterInvitations", "relationships": {
+                    "app": {"data": {"type": "apps", "id": app}},
+                    "betaTester": {"data": {"type": "betaTesters", "id": member["id"]}}}}})
+            print("invite sent again")
         return
     client.call("POST", "betaTesters", {"data": {
         "type": "betaTesters", "attributes": {"email": email},
