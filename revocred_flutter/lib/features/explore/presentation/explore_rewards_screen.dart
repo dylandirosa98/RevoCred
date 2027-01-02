@@ -9,6 +9,7 @@ import '../../../core/logic/friendly_error.dart';
 import '../../../core/models/explore_rewards.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_slider.dart';
 import '../../../shared/widgets/mockup_theme.dart';
 import 'explore_rewards_entry.dart';
 
@@ -455,23 +456,19 @@ class _ExploreBodyState extends State<_ExploreBody> {
             label: 'Monthly card spending',
             value: Text(_money(shownSpend), style: valueStyle),
           ),
-          MergeSemantics(
-            child: Semantics(
-              label: 'Monthly card spending',
-              child: Slider(
-                key: const ValueKey('explore-spend-slider'),
-                min: _minSpend.toDouble(),
-                max: maxSpend.toDouble(),
-                divisions: (maxSpend - _minSpend) ~/ _spendStep,
-                value: spend.toDouble(),
-                label: _money(shownSpend),
-                // At the starting position the screen shows the exact wallet
-                // spend; announce that same number.
-                semanticFormatterCallback: (value) =>
-                    '${_money(value.round() == _startSpend ? wallet.monthlySpend : value.round())} a month',
-                onChanged: (value) => setState(() => spend = value.round()),
-              ),
-            ),
+          // Not inside MergeSemantics: see AppSlider.
+          AppSlider(
+            key: const ValueKey('explore-spend-slider'),
+            min: _minSpend.toDouble(),
+            max: maxSpend.toDouble(),
+            divisions: (maxSpend - _minSpend) ~/ _spendStep,
+            value: spend.toDouble(),
+            label: _money(shownSpend),
+            // At the starting position the screen shows the exact wallet
+            // spend; announce that same number.
+            semanticFormatterCallback: (value) =>
+                'Monthly card spending, ${_money(value.round() == _startSpend ? wallet.monthlySpend : value.round())} a month',
+            onChanged: (value) => setState(() => spend = value.round()),
           ),
           _LabelledValue(
             label: cash

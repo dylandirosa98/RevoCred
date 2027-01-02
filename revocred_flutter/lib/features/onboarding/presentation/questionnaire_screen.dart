@@ -14,6 +14,7 @@ import '../../../core/logic/strategy_digest.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_slider.dart';
 import '../../../shared/widgets/card_terms_sheet.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/custom_card_form.dart';
@@ -411,50 +412,58 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
                 ),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
-              decoration: BoxDecoration(
-                color: context.product.surface,
-                border: Border(top: BorderSide(color: context.product.border)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!canContinue && !saving)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Text(
-                        _missing,
-                        key: const ValueKey('questionnaire-missing'),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: context.product.muted),
-                      ),
-                    ),
-                  // Above the button, which a message bar would cover.
-                  if (saveError != null && !saving)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Semantics(
-                        liveRegion: true,
+            // While typing with nothing to press yet, the answers get the room;
+            // on a small phone the keyboard leaves very little.
+            if (canContinue ||
+                saving ||
+                saveError != null ||
+                MediaQuery.viewInsetsOf(context).bottom == 0)
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+                decoration: BoxDecoration(
+                  color: context.product.surface,
+                  border: Border(
+                    top: BorderSide(color: context.product.border),
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!canContinue && !saving)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
                         child: Text(
-                          saveError!,
-                          key: const ValueKey('questionnaire-save-error'),
+                          _missing,
+                          key: const ValueKey('questionnaire-missing'),
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: context.product.danger),
+                          style: TextStyle(color: context.product.muted),
                         ),
                       ),
+                    // Above the button, which a message bar would cover.
+                    if (saveError != null && !saving)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            saveError!,
+                            key: const ValueKey('questionnaire-save-error'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: context.product.danger),
+                          ),
+                        ),
+                      ),
+                    // As wide as the questions above it on a large screen.
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: _navigation(),
+                      ),
                     ),
-                  // As wide as the questions above it on a large screen.
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: _navigation(),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -1225,9 +1234,8 @@ class _SpendSlider extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              child: Slider(
+              child: AppSlider(
                 value: SpendScale.positionOf(value).toDouble(),
-                min: 0,
                 max: SpendScale.divisions.toDouble(),
                 divisions: SpendScale.divisions,
                 label: value == max ? r'$5,000+' : '\$${_money(value)}',
