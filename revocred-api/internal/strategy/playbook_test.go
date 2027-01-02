@@ -185,6 +185,15 @@ func TestScheduleCountsWaitFromTheCardYouAlreadyHold(t *testing.T) {
 	}
 }
 
+func TestCardOneWaitsAfterALaterCardAlreadyHeld(t *testing.T) {
+	// S14: Double Cash, Freedom Flex, ... Only card 2 is held.
+	got := Build(string(S14), []string{"Freedom Flex"}, nil)
+	next := got.Steps[0]
+	if next.Status != "next" || next.AfterCard != "Freedom Flex" || next.Timing != "Apply 4+ months after opening Freedom Flex" {
+		t.Fatalf("card 1 ignores the card already opened: %+v", next)
+	}
+}
+
 func TestScheduleDoesNotTurnCoveredOrUnavailableRolesIntoApplications(t *testing.T) {
 	p := Playbook{Steps: []PlaybookStep{
 		{Name: "Owned substitute", Status: "have", Position: 1},

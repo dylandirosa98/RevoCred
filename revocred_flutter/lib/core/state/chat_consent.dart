@@ -162,11 +162,14 @@ Future<bool?> showChatConsentSheet(
                       ],
                     ),
                   ),
-                const SizedBox(height: 8),
-                Text(
-                  'You can turn this off anytime in Profile.',
-                  style: TextStyle(color: product.muted, fontSize: 13),
-                ),
+                // Said once: the notice from the server usually has it.
+                if (!points.any((point) => point.contains('Profile'))) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'You can turn this off anytime in Profile.',
+                    style: TextStyle(color: product.muted, fontSize: 13),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 FilledButton(
                   key: const ValueKey('ai-consent-agree'),

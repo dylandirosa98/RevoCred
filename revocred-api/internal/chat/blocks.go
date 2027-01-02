@@ -163,7 +163,9 @@ var (
 )
 
 func tableCells(line string) []string {
-	cells := strings.Split(strings.Trim(line, "| "), "|")
+	// Only the outer bars go: the first cell of a comparison's header is empty.
+	line = strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(line), "|"), "|")
+	cells := strings.Split(line, "|")
 	for i := range cells {
 		cells[i] = strings.TrimSpace(cells[i])
 	}
@@ -182,8 +184,8 @@ func tableRow(header, cells []string) string {
 		}
 		rest = append(rest, cell)
 	}
-	if len(rest) == 0 {
-		return cells[0]
+	if len(rest) == 0 || cells[0] == "" {
+		return cells[0] + strings.Join(rest, ", ")
 	}
 	return cells[0] + ": " + strings.Join(rest, ", ")
 }

@@ -12,9 +12,13 @@ class AuthResult {
     required this.success,
     this.message,
     this.needsVerification = false,
+    this.startedBefore = false,
   });
   final bool success;
   final String? message;
+
+  /// This email already started signing up, so its first password counts.
+  final bool startedBefore;
 
   /// The password was right, but the email still has to be verified.
   final bool needsVerification;

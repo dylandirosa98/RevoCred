@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logic/strategy_digest.dart';
@@ -320,6 +321,12 @@ class _GotItButton extends ConsumerStatefulWidget {
 class _GotItButtonState extends ConsumerState<_GotItButton> {
   var saving = false;
 
+  /// When a card was last added here. The next card of the plan then takes the
+  /// place of this one, and the second tap of a double tap must not add it too.
+  static Duration? _addedAt;
+  static Duration get _now =>
+      SchedulerBinding.instance.currentSystemFrameTimeStamp;
+
   @override
   Widget build(BuildContext context) {
     final card = strategySlotCard(widget.data, widget.slot);
@@ -350,10 +357,17 @@ class _GotItButtonState extends ConsumerState<_GotItButton> {
   }
 
   Future<void> _markOwned(CreditCard card) async {
+    final since = _addedAt == null ? null : _now - _addedAt!;
+    if (since != null &&
+        !since.isNegative &&
+        since < const Duration(milliseconds: 1500)) {
+      return;
+    }
     setState(() => saving = true);
     final added = await ref
         .read(appControllerProvider.notifier)
         .addCard(card.id);
+    if (added) _addedAt = _now;
     if (!mounted) return;
     setState(() => saving = false);
     if (added) return;

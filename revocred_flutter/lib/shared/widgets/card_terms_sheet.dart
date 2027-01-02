@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/logic/card_line.dart';
+import '../../core/logic/money.dart';
 import '../../core/models/app_models.dart';
 import '../../core/theme/app_theme.dart';
 import 'prefilled_field.dart';
@@ -72,14 +75,25 @@ class _CardTermsFormState extends State<_CardTermsForm> {
     rates = {
       for (final category in categories)
         category: TextEditingController(
-          text: _formatRate(widget.card.rewardRates[category] ?? 1),
+          text: _formatRate(_prefilledRate(category)),
         ),
     };
   }
 
-  String get prefilledFee => widget.card.annualFeeCents > 0
-      ? (widget.card.annualFeeCents / 100).toStringAsFixed(0)
-      : '0';
+  /// Issuer-published values where there are any, else public data.
+  PublicCardTerms? get _public =>
+      widget.card.hasTerms ? null : widget.card.publicTerms;
+
+  String get prefilledFee {
+    final cents = _public?.annualFeeCents ?? widget.card.annualFeeCents;
+    return cents > 0 ? (cents / 100).toStringAsFixed(0) : '0';
+  }
+
+  double _prefilledRate(String category) {
+    final known = _public?.rewardRates ?? widget.card.rewardRates;
+    final other = math.max(1.0, known['other'] ?? 1);
+    return category == 'other' ? other : known[category] ?? other;
+  }
 
   /// Whole-number rates read better as "3" than "3.0" in a form field.
   static String _formatRate(double value) =>
@@ -137,13 +151,15 @@ class _CardTermsFormState extends State<_CardTermsForm> {
                 Text(
                   sourced
                       ? "We pre-filled the issuer's published earn rates. Check them against your own card, or skip."
+                      : _public != null
+                      ? 'We filled in public data that we have not checked with the bank. Compare it with your own card, or skip.'
                       : "We don't have verified rates for this card. Enter what your card actually earns, or skip.",
                   style: TextStyle(color: product.muted),
                 ),
-                if (widget.card.sourceUrl.isNotEmpty) ...[
+                if (sourced && widget.card.sourceCapturedOn.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Text(
-                    'Issuer list checked ${widget.card.sourceCapturedOn}. Fees and rewards change, so verify with the issuer.',
+                    'Checked ${formatIsoDate(widget.card.sourceCapturedOn)}. Fees and rewards change, so confirm with the issuer.',
                     style: TextStyle(color: product.muted, fontSize: 11),
                   ),
                 ],
@@ -175,7 +191,7 @@ class _CardTermsFormState extends State<_CardTermsForm> {
                       controller: rates[category],
                       onTap: () => selectPrefilled(
                         rates[category]!,
-                        _formatRate(widget.card.rewardRates[category] ?? 1),
+                        _formatRate(_prefilledRate(category)),
                       ),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
@@ -208,7 +224,9 @@ class _CardTermsFormState extends State<_CardTermsForm> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'If you skip, RevoCred uses public card data when it has some. Otherwise the card is left out of your score and yearly value.',
+                  _public != null
+                      ? 'If you skip, RevoCred uses this public data as it is.'
+                      : 'If you skip, the card is left out of your score and yearly value.',
                   style: TextStyle(color: product.muted, fontSize: 12),
                 ),
               ],

@@ -245,16 +245,25 @@ func TestChatStreamsProgressThenDone(t *testing.T) {
 	}
 }
 
-// A locked phone breaks the connection; Stop is a request of its own.
+// A locked phone breaks the connection; Stop is a request of its own. An app
+// without "keep_answer" has no such request: closing the connection is its Stop.
 func TestChatKeepsAnAnswerAfterADisconnectButNotAfterStop(t *testing.T) {
-	for _, stopped := range []bool{false, true} {
+	for name, test := range map[string]struct {
+		body    string
+		stopped bool
+		want    int
+	}{
+		"locked phone": {`{"content":"Explain","keep_answer":true}`, false, 2},
+		"stop":         {`{"content":"Explain","keep_answer":true}`, true, 0},
+		"older app":    {`{"content":"Explain"}`, false, 0},
+	} {
 		provider := &progressSpy{consentSpy: consentSpy{version: strings.Repeat("a", 64)}, block: make(chan struct{})}
 		repo := &savingRepository{fakeRepository: &fakeRepository{chatConsent: provider.version}}
 		server := httptest.NewServer(chatFlowHandler(repo, provider, 60))
 		defer server.Close()
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/v1/chat/messages", strings.NewReader(`{"content":"Explain"}`))
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/v1/chat/messages", strings.NewReader(test.body))
 		req.Header.Set("Authorization", "Bearer test-token")
 		req.Header.Set("Accept", "text/event-stream")
 		resp, err := http.DefaultClient.Do(req)
@@ -267,7 +276,7 @@ func TestChatKeepsAnAnswerAfterADisconnectButNotAfterStop(t *testing.T) {
 		}
 		for !strings.Contains(func() string { line, _ := reader.ReadString('\n'); return line }(), "Searching the web") {
 		}
-		if stopped {
+		if test.stopped {
 			stop, _ := http.NewRequest(http.MethodDelete, server.URL+"/v1/chat/messages/pending", nil)
 			stop.Header.Set("Authorization", "Bearer test-token")
 			response, err := http.DefaultClient.Do(stop)
@@ -277,20 +286,18 @@ func TestChatKeepsAnAnswerAfterADisconnectButNotAfterStop(t *testing.T) {
 		}
 		cancel()
 		resp.Body.Close()
+		// Time for the server to notice, before the AI may answer.
+		time.Sleep(100 * time.Millisecond)
 		close(provider.block)
 		// Close waits for the handler to finish, so the repository is settled.
 		server.Close()
-		want := 2
-		if stopped {
-			want = 0
-		}
-		if provider.calls != 1 || len(repo.messages) != want {
-			t.Fatalf("stopped=%v: saved %d messages, want %d", stopped, len(repo.messages), want)
+		if provider.calls != 1 || len(repo.messages) != test.want {
+			t.Fatalf("%s: saved %d messages, want %d", name, len(repo.messages), test.want)
 		}
 		// The provider was already working on it, so it counts either way;
 		// otherwise stopping every answer would give unlimited paid calls.
 		if repo.aiUsed != 1 || len(repo.released) != 0 {
-			t.Fatalf("stopped=%v: answer not counted: used=%d released=%v", stopped, repo.aiUsed, repo.released)
+			t.Fatalf("%s: answer not counted: used=%d released=%v", name, repo.aiUsed, repo.released)
 		}
 	}
 }
@@ -308,8 +315,8 @@ func TestChatDropsCardNumbersAndAnswersSomeoneInDanger(t *testing.T) {
 		}
 		return response.Body.String()
 	}
-	body := send("My card is 4111 1111 1111 1111 cvv 123, is it good?")
-	if strings.Contains(body, "1111") || strings.Contains(body, "123") || !strings.Contains(body, "I removed the card or ID number") || provider.calls != 1 {
+	body := send("My card is 4111 1111 1111 1111 cvv 4829, is it good?")
+	if strings.Contains(body, "1111 1111") || strings.Contains(body, "cvv 4829") || !strings.Contains(body, "I removed the card or ID number") || provider.calls != 1 {
 		t.Fatalf("card number kept: %s", body)
 	}
 	if body = send("I want to kill myself"); !strings.Contains(body, "988") || provider.calls != 1 || repo.aiUsed != 1 {

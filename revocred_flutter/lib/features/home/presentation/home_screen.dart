@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../explore/presentation/explore_rewards_entry.dart';
 import '../../../core/logic/wallet_score.dart';
-import '../../../core/logic/card_art.dart';
+import '../../../core/logic/card_credits.dart';
 import '../../../core/logic/money.dart';
 import '../../../core/logic/ongoing_value.dart';
 import '../../../core/logic/playbook.dart';
@@ -20,6 +20,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/category_icon.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/pwa_install_banner.dart';
+import '../../../shared/widgets/credit_card_view.dart';
 import '../../../shared/widgets/send_revo_message.dart';
 import '../../cards/presentation/card_details_sheet.dart';
 import '../logic/category_top_cards.dart';
@@ -211,282 +212,295 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
       catalog: widget.catalog,
     );
     final safeTop = MediaQuery.paddingOf(context).top;
-    return SingleChildScrollView(
-      key: const ValueKey('decision-flow-home'),
-      padding: EdgeInsets.fromLTRB(18, 14 + safeTop, 18, 32),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _WalletGreeting(
-                name: widget.name,
-                initials: widget.initials,
-                showReminders: widget.showReminders,
-                activeReminderCount: widget.reminders?.activeCount ?? 0,
-                onProfile: () => context.go('/profile'),
-                onSearch: () => context.go('/cards?search=1'),
-                onAlerts: widget.onOpenReminders,
-              ),
-              const SizedBox(height: 27),
-              Semantics(
-                header: true,
-                child: Text(
-                  'Make the next swipe count.',
-                  style: TextStyle(
-                    color: product.ink,
-                    fontSize: 29,
-                    height: 1.05,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -1.1,
+    // Outside the list, so nothing scrolls under the phone's clock and battery.
+    return Padding(
+      padding: EdgeInsets.only(top: safeTop),
+      child: SingleChildScrollView(
+        key: const ValueKey('decision-flow-home'),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _WalletGreeting(
+                  name: widget.name,
+                  initials: widget.initials,
+                  showReminders: widget.showReminders,
+                  activeReminderCount: widget.reminders?.activeCount ?? 0,
+                  onProfile: () => context.go('/profile'),
+                  onSearch: () => context.go('/cards?search=1'),
+                  onAlerts: widget.onOpenReminders,
+                ),
+                const SizedBox(height: 27),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Make the next swipe count.',
+                    style: TextStyle(
+                      color: product.ink,
+                      fontSize: 29,
+                      height: 1.05,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -1.1,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 7),
-              Text(
-                'Tell RevoCred what you are buying.',
-                style: TextStyle(color: product.muted, fontSize: 13),
-              ),
-              const SizedBox(height: 18),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  const gap = 8.0;
-                  final columns = constraints.maxWidth >= 660 ? 6 : 3;
-                  final width =
-                      (constraints.maxWidth - gap * (columns - 1)) / columns;
-                  final moreSelected = !primaryCategories.any(
-                    (item) => item.$1 == category,
-                  );
-                  return Column(
-                    children: [
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: gap,
-                        runSpacing: gap,
-                        children: [
-                          for (final item in primaryCategories)
-                            SizedBox(
-                              width: width,
-                              child: _DecisionCategory(
-                                key: ValueKey(
-                                  'decision-category-${_categorySlug(item.$1)}',
+                const SizedBox(height: 7),
+                Text(
+                  'Tell RevoCred what you are buying.',
+                  style: TextStyle(color: product.muted, fontSize: 13),
+                ),
+                const SizedBox(height: 18),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    const gap = 8.0;
+                    final columns = constraints.maxWidth >= 660 ? 6 : 3;
+                    final width =
+                        (constraints.maxWidth - gap * (columns - 1)) / columns;
+                    final moreSelected = !primaryCategories.any(
+                      (item) => item.$1 == category,
+                    );
+                    return Column(
+                      children: [
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: gap,
+                          runSpacing: gap,
+                          children: [
+                            for (final item in primaryCategories)
+                              SizedBox(
+                                width: width,
+                                child: _DecisionCategory(
+                                  key: ValueKey(
+                                    'decision-category-${_categorySlug(item.$1)}',
+                                  ),
+                                  label: item.$1,
+                                  emoji: item.$2,
+                                  selected: category == item.$1,
+                                  onTap: () => _selectCategory(item.$1),
                                 ),
-                                label: item.$1,
-                                emoji: item.$2,
-                                selected: category == item.$1,
-                                onTap: () => _selectCategory(item.$1),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            key: const ValueKey('decision-more-categories'),
+                            onPressed: _showMoreCategories,
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: moreSelected
+                                  ? product.subtle
+                                  : product.surface,
+                              foregroundColor: moreSelected
+                                  ? product.action
+                                  : product.ink,
+                              minimumSize: const Size.fromHeight(50),
+                              side: BorderSide(
+                                color: moreSelected
+                                    ? product.action
+                                    : product.border,
                               ),
                             ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('decision-more-categories'),
-                          onPressed: _showMoreCategories,
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: moreSelected
-                                ? product.subtle
-                                : product.surface,
-                            foregroundColor: moreSelected
-                                ? product.action
-                                : product.ink,
-                            minimumSize: const Size.fromHeight(50),
-                            side: BorderSide(
-                              color: moreSelected
-                                  ? product.action
-                                  : product.border,
+                            icon: const Icon(Icons.grid_view_rounded, size: 17),
+                            label: Text(
+                              moreSelected
+                                  ? 'More: $category'
+                                  : 'More categories',
+                              textAlign: TextAlign.center,
                             ),
                           ),
-                          icon: const Icon(Icons.grid_view_rounded, size: 17),
-                          label: Text(
-                            moreSelected
-                                ? 'More: $category'
-                                : 'More categories',
-                            textAlign: TextAlign.center,
-                          ),
                         ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 25),
-              Row(
-                children: [
-                  const Expanded(child: _WalletSectionHeader(label: 'Use now')),
-                  Expanded(
-                    flex: 2,
-                    child: Text(
-                      useNowLabel(
-                        category: category,
-                        fallback: fallback,
-                        tied: _categoryGuide?.tied == true,
-                        baseRate: _pick?.isBaseRate == true,
-                      ),
-                      key: const ValueKey('decision-category-result'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        color: product.action,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 11),
-              if (category == 'Travel') _travelBooking(context),
-              if (widget.cards.isEmpty)
-                AppPanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Add the cards you have and RevoCred shows which one to use.',
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        key: const ValueKey('home-add-first-card'),
-                        onPressed: () => context.go('/cards?search=1'),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add a card'),
-                      ),
-                    ],
-                  ),
-                )
-              else if (card == null)
-                const AppPanel(
-                  child: Text(
-                    'None of your cards has a known rate for this purchase. Tap Compare & options to see why.',
-                  ),
-                )
-              else ...[
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  switchInCurve: Curves.easeOutCubic,
-                  child: _DecisionCard(
-                    key: ValueKey('decision-card-${card.id}'),
-                    card: card,
-                  ),
+                      ],
+                    );
+                  },
                 ),
-                const SizedBox(height: 12),
-                _DecisionReason(
-                  card: card,
-                  category: category,
-                  option: _pick!,
-                  isFallback: fallback,
-                  isBaseRate: _pick!.isBaseRate,
-                  onWhy: () => _showWhy(context, card),
-                  onAsk: () => widget.onAskRevo(
-                    'Why should I use ${card.name} for $category?',
-                  ),
-                ),
-              ],
-              if (widget.cards.isNotEmpty)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    key: const ValueKey('decision-comparison-options'),
-                    onPressed: _showComparison,
-                    icon: const Icon(Icons.tune, size: 16),
-                    label: const Text('Compare & options'),
-                  ),
-                ),
-              if (topCards.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                CategoryTopCardsSection(
-                  key: ValueKey('home-category-top-cards-$category'),
-                  category: category,
-                  cards: topCards,
-                  onDetails: widget.onCardDetails ?? (_) {},
-                ),
-              ],
-              // What to get next follows what to use now. Top cards above
-              // ends on "your strategy decides what to apply for next".
-              const SizedBox(height: 25),
-              HomeStrategyPanel(
-                summary: widget.strategy,
-                onViewStrategy: () => context.go('/strategy'),
-                onBuildStrategy: () => context.push('/questionnaire'),
-              ),
-              const SizedBox(height: 22),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                const SizedBox(height: 25),
+                Row(
                   children: [
-                    Expanded(
-                      child: _DecisionMetric(
-                        label: 'Estimated yearly value',
-                        value: formatDollars(widget.estimatedValue),
-                        detail: 'after annual fees',
-                      ),
+                    const Expanded(
+                      child: _WalletSectionHeader(label: 'Use now'),
                     ),
-                    const SizedBox(width: 10),
                     Expanded(
-                      child: _DecisionMetric(
-                        label: 'Wallet score',
-                        key: const ValueKey('home-wallet-score'),
-                        value: widget.onScore == null ? '–' : '${widget.score}',
-                        detail: widget.onScore == null
-                            ? 'add your cards'
-                            : 'out of 100 · see why',
-                        onTap: widget.onScore,
+                      flex: 2,
+                      child: Text(
+                        widget.cards.isEmpty
+                            ? 'Add your cards to see your best one'
+                            : useNowLabel(
+                                category: category,
+                                fallback: fallback,
+                                tied: _categoryGuide?.tied == true,
+                                baseRate: _pick?.isBaseRate == true,
+                              ),
+                        key: const ValueKey('decision-category-result'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          color: product.action,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const _HomeValueBreakdown(),
-              const SizedBox(height: 14),
-              const ExploreRewardsEntry(),
-              const PwaInstallBanner(),
-              if (widget.cards.isNotEmpty) ...[
-                const SizedBox(height: 27),
-                _WalletSectionHeader(
-                  label: 'Your wallet',
-                  action: 'Manage  +',
-                  onAction: () => context.go('/cards'),
-                ),
                 const SizedBox(height: 11),
-                SizedBox(
-                  height: _StudioCard.heightFor(context),
-                  child: ListView.separated(
-                    key: const ValueKey('decision-wallet-cards'),
-                    scrollDirection: Axis.horizontal,
-                    // On a phone the cards slide off the screen, not into a
-                    // margin.
-                    clipBehavior: MediaQuery.sizeOf(context).width < 600
-                        ? Clip.none
-                        : Clip.hardEdge,
-                    itemCount: widget.cards.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 11),
-                    itemBuilder: (context, index) => _StudioCard(
-                      card: widget.cards[index],
-                      preferred: widget.cards[index].id == card?.id,
-                      onTap: () => context.go('/cards'),
+                if (category == 'Travel') _travelBooking(context),
+                if (widget.cards.isEmpty)
+                  AppPanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Add the cards you have and RevoCred shows which one to use.',
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          key: const ValueKey('home-add-first-card'),
+                          onPressed: () => context.go('/cards?search=1'),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add a card'),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (card == null)
+                  const AppPanel(
+                    child: Text(
+                      'None of your cards has a known rate for this purchase. Tap Compare & options to see why.',
+                    ),
+                  )
+                else ...[
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    switchInCurve: Curves.easeOutCubic,
+                    child: _DecisionCard(
+                      key: ValueKey('decision-card-${card.id}'),
+                      card: card,
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  _DecisionReason(
+                    card: card,
+                    category: category,
+                    option: _pick!,
+                    isFallback: fallback,
+                    isBaseRate: _pick!.isBaseRate,
+                    onWhy: () => _showWhy(context, card),
+                    onAsk: () => widget.onAskRevo(
+                      'Why should I use ${card.name} for $category?',
+                    ),
+                  ),
+                ],
+                if (widget.cards.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const ValueKey('decision-comparison-options'),
+                      onPressed: _showComparison,
+                      icon: const Icon(Icons.tune, size: 16),
+                      label: const Text('Compare & options'),
+                    ),
+                  ),
+                if (topCards.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  CategoryTopCardsSection(
+                    key: ValueKey('home-category-top-cards-$category'),
+                    category: category,
+                    cards: topCards,
+                    onDetails: widget.onCardDetails ?? (_) {},
+                  ),
+                ],
+                // What to get next follows what to use now. Top cards above
+                // ends on "your strategy decides what to apply for next".
+                const SizedBox(height: 25),
+                HomeStrategyPanel(
+                  summary: widget.strategy,
+                  onViewStrategy: () => context.go('/strategy'),
+                  onBuildStrategy: () => context.push('/questionnaire'),
                 ),
+                const SizedBox(height: 22),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _DecisionMetric(
+                          label: 'Estimated yearly value',
+                          value: formatDollars(widget.estimatedValue),
+                          detail: 'after annual fees',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _DecisionMetric(
+                          label: 'Wallet score',
+                          key: const ValueKey('home-wallet-score'),
+                          value: widget.onScore == null
+                              ? '–'
+                              : '${widget.score}',
+                          detail: widget.onScore == null
+                              ? 'add your cards'
+                              : 'out of 100 · see why',
+                          onTap: widget.onScore,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const _HomeValueBreakdown(),
+                const SizedBox(height: 14),
+                const ExploreRewardsEntry(),
+                const PwaInstallBanner(),
+                if (widget.cards.isNotEmpty) ...[
+                  const SizedBox(height: 27),
+                  _WalletSectionHeader(
+                    label: 'Your wallet',
+                    action: 'Manage  +',
+                    onAction: () => context.go('/cards'),
+                  ),
+                  const SizedBox(height: 11),
+                  SizedBox(
+                    height: _StudioCard.heightFor(context),
+                    child: ListView.separated(
+                      key: const ValueKey('decision-wallet-cards'),
+                      scrollDirection: Axis.horizontal,
+                      // On a phone the cards slide off the screen, not into a
+                      // margin.
+                      clipBehavior: MediaQuery.sizeOf(context).width < 600
+                          ? Clip.none
+                          : Clip.hardEdge,
+                      itemCount: widget.cards.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 11),
+                      itemBuilder: (context, index) => _StudioCard(
+                        card: widget.cards[index],
+                        preferred: widget.cards[index].id == card?.id,
+                        onTap: () =>
+                            context.go('/cards?card=${widget.cards[index].id}'),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 25),
+                Text(
+                  'Educational information, not financial advice. Verify current issuer terms before applying.',
+                  style: TextStyle(color: product.muted, fontSize: 12),
+                ),
+                const SizedBox(height: 8),
+                const ApplyOfferButton(
+                  placement: ApplyPlacement.recommendation,
+                ),
+                const SizedBox(height: 14),
+                if (widget.showReminders)
+                  _DecisionUpcoming(
+                    reminders: widget.reminders,
+                    onOpenReminders: widget.onOpenReminders,
+                  ),
               ],
-              const SizedBox(height: 25),
-              Text(
-                'Educational information, not financial advice. Verify current issuer terms before applying.',
-                style: TextStyle(color: product.muted, fontSize: 12),
-              ),
-              const SizedBox(height: 8),
-              const ApplyOfferButton(placement: ApplyPlacement.recommendation),
-              const SizedBox(height: 14),
-              if (widget.showReminders)
-                _DecisionUpcoming(
-                  reminders: widget.reminders,
-                  onOpenReminders: widget.onOpenReminders,
-                ),
-            ],
+            ),
           ),
         ),
       ),
@@ -838,12 +852,7 @@ class _DecisionCard extends StatelessWidget {
                 ),
               ],
             ),
-            child: Image.asset(
-              cardArtAsset(card),
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              semanticLabel: '${card.name}, stylized card illustration',
-            ),
+            child: CreditCardArt(card: card, width: width, height: height),
           ),
         ),
       );
@@ -962,7 +971,7 @@ class _DecisionMetric extends StatelessWidget {
               Text(
                 label,
                 maxLines: 2,
-                style: TextStyle(color: context.product.muted, fontSize: 10),
+                style: TextStyle(color: context.product.muted, fontSize: 11),
               ),
               const SizedBox(height: 7),
               Text(
@@ -977,7 +986,7 @@ class _DecisionMetric extends StatelessWidget {
               const SizedBox(height: 5),
               Text(
                 detail,
-                style: TextStyle(color: context.product.muted, fontSize: 10),
+                style: TextStyle(color: context.product.muted, fontSize: 11),
               ),
             ],
           ),
@@ -1071,7 +1080,9 @@ class _StudioCard extends StatelessWidget {
     return ((width - 22) / _walletArtAspectRatio +
                 38 +
                 lineHeight *
-                    (scaler.scale(8) + 2 * scaler.scale(13) + scaler.scale(9)))
+                    (scaler.scale(10) +
+                        2 * scaler.scale(13) +
+                        scaler.scale(10.5)))
             .ceilToDouble() +
         2; // Border plus whole-pixel text line rounding.
   }
@@ -1118,11 +1129,12 @@ class _StudioCard extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
                     child: AspectRatio(
                       aspectRatio: _walletArtAspectRatio,
-                      child: Image.asset(
-                        cardArtAsset(card),
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
-                        excludeFromSemantics: true,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => CreditCardArt(
+                          card: card,
+                          width: constraints.maxWidth,
+                          height: constraints.maxHeight,
+                        ),
                       ),
                     ),
                   ),
@@ -1141,7 +1153,7 @@ class _StudioCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: product.muted,
-                                  fontSize: 8,
+                                  fontSize: 10,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -1157,9 +1169,9 @@ class _StudioCard extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: product.action,
-                                      fontSize: 7,
+                                      fontSize: 10,
                                       fontWeight: FontWeight.w700,
-                                      letterSpacing: .6,
+                                      letterSpacing: .3,
                                     ),
                                   ),
                                 ),
@@ -1182,26 +1194,27 @@ class _StudioCard extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                card.multiplier,
+                                // The best rate the card has, which may not be
+                                // the one for the purchase chosen above.
+                                'Up to ${highestRate(card)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: product.muted,
-                                  fontSize: 9,
+                                  fontSize: 10.5,
                                 ),
                               ),
                             ),
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(
-                                'FEE ${card.annualFee}',
+                                'Fee ${card.annualFee}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.right,
                                 style: TextStyle(
                                   color: product.muted,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 10.5,
                                 ),
                               ),
                             ),
@@ -1251,9 +1264,7 @@ String useNowLabel({
         : 'Best everyday rate for $category';
   }
   if (baseRate) {
-    return tied
-        ? 'No $category bonus: your cards tie'
-        : 'Your best everyday rate';
+    return tied ? 'Your cards tie for $category' : 'Your best everyday rate';
   }
   return tied
       ? 'Tied best in your wallet for $category'

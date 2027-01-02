@@ -32,8 +32,10 @@ class ProfileScreen extends ConsumerWidget {
       'Goal': profile.goal,
       'Setup':
           '${data.wallet.length} active ${data.wallet.length == 1 ? 'card' : 'cards'}',
-      'Top spend categories': profile.topSpendCategories,
-      'Next application target':
+      'Top spending': profile.topSpendCategories.isEmpty
+          ? ''
+          : '${profile.topSpendCategories[0].toUpperCase()}${profile.topSpendCategories.substring(1).replaceAll('_', ' ')}',
+      'Next card in your plan':
           strategyNextCardName(data) ?? 'No application recommended',
     };
     return ContentLayout(
@@ -280,11 +282,13 @@ class ProfileScreen extends ConsumerWidget {
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 5),
-              SelectableText(
-                config.supportEmail.isEmpty
-                    ? defaultSupportEmail
-                    : config.supportEmail,
-                style: TextStyle(color: product.action),
+              SelectionArea(
+                child: Text(
+                  config.supportEmail.isEmpty
+                      ? defaultSupportEmail
+                      : config.supportEmail,
+                  style: TextStyle(color: product.action),
+                ),
               ),
             ],
           ),
@@ -346,7 +350,11 @@ class _NameDialogState extends ConsumerState<_NameDialog> {
   Future<void> _save() async {
     final value = name.text.trim();
     if (saving) return;
-    if (value.isEmpty || value == widget.current.trim()) {
+    if (value.isEmpty) {
+      setState(() => error = 'Enter a name.');
+      return;
+    }
+    if (value == widget.current.trim()) {
       Navigator.pop(context);
       return;
     }

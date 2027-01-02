@@ -41,9 +41,13 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
   /// the end of a double tap and not a wish to stop.
   Timer? sendGrace;
 
+  /// The sign-in the text in the box was typed under.
+  late int session;
+
   @override
   void initState() {
     super.initState();
+    session = ref.read(appControllerProvider.notifier).sessionGeneration;
     scrollController.addListener(_trackScrollPosition);
   }
 
@@ -63,6 +67,13 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
     final progress = ref.watch(chatProgressProvider);
     final sending = progress.waiting;
     final error = progress.error;
+    ref.listen(appControllerProvider, (_, _) {
+      final now = ref.read(appControllerProvider.notifier).sessionGeneration;
+      if (now == session) return;
+      // What one person typed is not for the next one on this phone.
+      session = now;
+      controller.clear();
+    });
     ref.listen(chatProgressProvider, (before, now) {
       if (now.waiting && before?.waiting != true) {
         sendGrace?.cancel();
@@ -386,18 +397,30 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
       return;
     }
     final draft = controller.text.trim();
+    final askedIn = session;
     setState(() {
       submitting = true;
       // A suggestion never replaces something already being typed.
       if (draft.isEmpty || draft == prompt) controller.text = prompt;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
-    try {
-      final sent = await sendRevoMessage(context, ref, prompt);
-      if (mounted && sent && controller.text.trim() == prompt) {
+    // The question moves into the chat once it is on its way, and comes back
+    // to be changed when it was not answered.
+    final onItsWay = ref.listenManual(chatProgressProvider, (_, progress) {
+      if (progress.waiting && controller.text.trim() == prompt) {
         controller.clear();
       }
+    });
+    try {
+      final sent = await sendRevoMessage(context, ref, prompt);
+      if (mounted &&
+          !sent &&
+          askedIn == session &&
+          controller.text.trim().isEmpty) {
+        controller.text = prompt;
+      }
     } finally {
+      onItsWay.close();
       if (mounted) setState(() => submitting = false);
     }
   }
@@ -536,10 +559,12 @@ class _MessageDocument extends StatelessWidget {
                   ),
                 ),
               Expanded(
-                child: SelectableText(
-                  message.content,
-                  semanticsLabel: 'You asked: ${message.content}',
-                  style: TextStyle(color: product.ink, height: 1.5),
+                child: SelectionArea(
+                  child: Text(
+                    message.content,
+                    semanticsLabel: 'You asked: ${message.content}',
+                    style: TextStyle(color: product.ink, height: 1.5),
+                  ),
                 ),
               ),
             ],

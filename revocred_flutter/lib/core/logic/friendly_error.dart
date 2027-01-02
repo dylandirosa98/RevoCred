@@ -8,7 +8,9 @@ String friendlyError(Object? error) {
   if (value.contains('account_limit')) {
     return 'Your wallet is full (100 cards). Remove a card first.';
   }
-  if (value.contains('401') || value.contains('sessionexpired')) {
+  if (value.contains('401') ||
+      value.contains('sessionexpired') ||
+      value.contains('session has expired')) {
     return 'Your session has expired. Please sign in again.';
   }
   if (value.contains('429') || value.contains('rate limit')) {

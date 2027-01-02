@@ -181,9 +181,10 @@ class ReferenceCardDetailsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final product = context.product;
-    final cashBack = card.rewardsType == 'cash_back';
+    final public = card.hasTerms ? null : card.publicTerms;
+    final cashBack = (public?.rewardsType ?? card.rewardsType) == 'cash_back';
     final rates = [
-      for (final entry in card.rewardRates.entries)
+      for (final entry in (public?.rewardRates ?? card.rewardRates).entries)
         '${_rate(entry.value)}${cashBack ? '%' : 'x'} ${rewardRateLabel(entry.key).toLowerCase()}',
     ];
     return _SheetFrame(
@@ -203,7 +204,7 @@ class ReferenceCardDetailsSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    [card.issuer, ?_networkName(card.network)].join(' · '),
+                    {card.issuer, ?_networkName(card.network)}.join(' · '),
                     style: TextStyle(color: product.muted),
                   ),
                 ],
@@ -233,28 +234,37 @@ class ReferenceCardDetailsSheet extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 18),
-        if (card.hasTerms) ...[
-          _FeeRow(annualFee: formatDollars(card.annualFeeCents / 100)),
+        if (card.hasTerms || public != null) ...[
+          _FeeRow(
+            annualFee: formatDollars(
+              (public?.annualFeeCents ?? card.annualFeeCents) / 100,
+            ),
+          ),
           const SizedBox(height: 18),
           const SectionLabel('Rewards'),
           const SizedBox(height: 8),
           for (final rate in rates)
             _DetailRow(icon: Icons.bolt_outlined, text: rate),
+          if (public != null)
+            Text(
+              'From public data. We have not checked it with the bank, and you can correct it when you add the card.',
+              style: TextStyle(color: product.muted),
+            ),
         ] else
           Text(
             'RevoCred does not have this card’s fee and rewards yet. You can still add it and enter what it earns.',
             style: TextStyle(color: product.muted),
           ),
-        if (card.sourceUrl.isNotEmpty) ...[
+        if (card.issuerUrl.isNotEmpty) ...[
           const SizedBox(height: 14),
-          if (card.sourceCapturedOn.isNotEmpty)
+          if (card.hasTerms && card.sourceCapturedOn.isNotEmpty)
             Text(
               'Checked ${formatIsoDate(card.sourceCapturedOn)}.',
               style: TextStyle(color: product.muted, fontSize: 12),
             ),
           IssuerTermsLink(
             key: ValueKey('card-issuer-terms-${card.id}'),
-            url: card.sourceUrl,
+            url: card.issuerUrl,
           ),
         ],
         const SizedBox(height: 18),

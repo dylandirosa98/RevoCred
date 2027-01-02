@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'chat_link_text.dart';
 
+import '../../../core/logic/money.dart';
 import '../../../core/models/app_models.dart';
 
 /// Renders a REVO reply as structured blocks: heading, paragraph, bullet list,
@@ -262,10 +263,13 @@ class _Bar extends StatelessWidget {
     if (value >= 10000) {
       return '${(value / 1000).toStringAsFixed(1)}k';
     }
-    if (value == value.roundToDouble()) {
-      return value.toStringAsFixed(0);
-    }
-    return value.toStringAsFixed(2);
+    final digits = value.toStringAsFixed(
+      value == value.roundToDouble() ? 0 : 2,
+    );
+    final dot = digits.indexOf('.');
+    return dot < 0
+        ? groupThousands(digits)
+        : groupThousands(digits.substring(0, dot)) + digits.substring(dot);
   }
 
   @override

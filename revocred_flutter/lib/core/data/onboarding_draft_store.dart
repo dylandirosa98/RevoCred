@@ -187,6 +187,41 @@ class OnboardingDraftStore {
     await _remove(_progressKey);
   }
 
+  // The address that still has to be verified. Reading the email can make the
+  // phone close the app, and the place to type the code must still be there.
+  static const _verifyKey = 'awaiting_verification_v1';
+  String? _verifyMemory;
+
+  String? get awaitingEmail {
+    try {
+      final raw = preferences?.getString(_verifyKey) ?? _verifyMemory;
+      if (raw == null) return null;
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      final saved = DateTime.parse(data['saved_at'] as String);
+      if (DateTime.now().difference(saved) > const Duration(days: 1)) {
+        unawaited(saveAwaiting(null));
+        return null;
+      }
+      return data['email'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveAwaiting(String? email) async {
+    if (email == null) {
+      if (_verifyMemory == null && preferences == null) return;
+      _verifyMemory = null;
+      await _remove(_verifyKey);
+      return;
+    }
+    _verifyMemory = jsonEncode({
+      'saved_at': DateTime.now().toUtc().toIso8601String(),
+      'email': email,
+    });
+    await _write(_verifyKey, _verifyMemory!);
+  }
+
   static Map<String, dynamic> _cardLabels(QuestionnaireAnswers answers) => {
     for (final card in answers.addedCards)
       card.referenceId: {'name': card.cardName, 'issuer': card.issuer},

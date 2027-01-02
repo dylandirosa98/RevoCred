@@ -19,22 +19,27 @@ class ContentLayout extends StatelessWidget {
     final product = context.product;
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final safeTop = wide ? 0.0 : MediaQuery.paddingOf(context).top;
-    final scroll = SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding:
-          padding ??
-          EdgeInsets.fromLTRB(
-            wide ? product.pagePadding * 1.5 : product.pagePadding,
-            product.pagePadding + safeTop,
-            wide ? product.pagePadding * 1.5 : product.pagePadding,
-            product.pagePadding * 2,
-          ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
+    // The padding is outside the list, so nothing scrolls under the phone's
+    // clock and battery.
+    final scroll = Padding(
+      padding: EdgeInsets.only(top: padding == null ? safeTop : 0),
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding:
+            padding ??
+            EdgeInsets.fromLTRB(
+              wide ? product.pagePadding * 1.5 : product.pagePadding,
+              product.pagePadding,
+              wide ? product.pagePadding * 1.5 : product.pagePadding,
+              product.pagePadding * 2,
+            ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
           ),
         ),
       ),

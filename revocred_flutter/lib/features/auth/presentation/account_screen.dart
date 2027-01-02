@@ -250,7 +250,18 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                       onPressed: busy
                           ? null
                           : () => run(
-                              () => repository.updateEmail(validatedEmail()),
+                              () {
+                                final address = validatedEmail();
+                                if (address.toLowerCase() ==
+                                    repository.accountEmail?.toLowerCase()) {
+                                  setState(
+                                    () => emailError =
+                                        'That is already your email.',
+                                  );
+                                  throw const _ShownAtField();
+                                }
+                                return repository.updateEmail(address);
+                              },
                               'Check both inboxes to confirm your email change.',
                             ),
                       child: const Text('Change email'),
@@ -412,7 +423,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'Deleting your account permanently removes your profile, wallet, questionnaire answers, recommendations and chat from the live service. Backup copies expire within 7 days.',
+                      'Deleting your account permanently removes your profile, wallet, questionnaire answers, recommendations and chat. Backup copies expire within 7 days.',
                     ),
                     // Apple keeps billing an App Store subscription until
                     // the member cancels it there.

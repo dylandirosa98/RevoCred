@@ -23,6 +23,7 @@ class AppLogo extends StatelessWidget {
     return Semantics(
       label: 'RevoCred',
       image: true,
+      excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

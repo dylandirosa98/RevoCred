@@ -52,14 +52,43 @@ void main() {
       find.textContaining("We don't have verified rates for this card"),
       findsOneWidget,
     );
-    expect(
-      find.textContaining('Issuer list checked 2026-09-26'),
-      findsOneWidget,
-    );
+    // That date is about the list of cards, not about these terms.
+    expect(find.textContaining('Checked'), findsNothing);
     // The reason skipping is offered must be stated on the sheet itself.
     expect(find.textContaining('left out of your score'), findsOneWidget);
     expect(find.byKey(const ValueKey('index-card-skip-terms')), findsOneWidget);
     expect(find.byKey(const ValueKey('index-card-save-terms')), findsOneWidget);
+  });
+
+  testWidgets('public data is filled in and called unchecked', (tester) async {
+    final card = ReferenceCard.fromJson({
+      'id': '33333333-3333-4333-8333-333333333333',
+      'issuer': 'American Express',
+      'name': 'Hilton Honors Surpass',
+      'network': 'Amex',
+      'terms_status': 'partial',
+      'source_url': 'https://github.com/thedavidweng/opencard-db',
+      'source_captured_on': '2026-10-13',
+      'community_terms': {
+        'annual_fee_cents': 15000,
+        'rewards_type': 'travel',
+        'reward_rates': {'other': 3, 'dining': 6},
+        'issuer_url': 'https://www.americanexpress.com/surpass',
+      },
+    });
+    // The data project is not the issuer.
+    expect(card.issuerUrl, 'https://www.americanexpress.com/surpass');
+    expect(_reference().issuerUrl, contains('creditcards.chase.com'));
+    await tester.pumpWidget(_sheet(card));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('not checked with the bank'), findsOneWidget);
+    String text(String key) =>
+        tester.widget<TextField>(find.byKey(ValueKey(key))).controller!.text;
+    expect(text('index-card-fee'), '150');
+    expect(text('index-card-rate-dining'), '6');
+    // A category without its own rate earns the base rate.
+    expect(text('index-card-rate-groceries'), '3');
   });
 
   testWidgets('pre-fills published rates and returns the entered terms', (

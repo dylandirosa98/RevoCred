@@ -454,7 +454,7 @@ func buildCreditReminder(now time.Time, item domain.WalletCard, rule valuation.C
 			periodLabel = fmt.Sprintf("Jan–Jun %d", now.Year())
 			end := endOfMonth(now.Year(), time.June)
 			dueAt = &end
-			cadenceNote = "Semi-annual credit · Resets Jul 1"
+			cadenceNote = "Twice-a-year credit · Resets Jul 1"
 			if daysBetween(now, end) <= 21 {
 				priority = PriorityHigh
 			}
@@ -463,7 +463,7 @@ func buildCreditReminder(now time.Time, item domain.WalletCard, rule valuation.C
 			periodLabel = fmt.Sprintf("Jul–Dec %d", now.Year())
 			end := endOfMonth(now.Year(), time.December)
 			dueAt = &end
-			cadenceNote = "Semi-annual credit · Resets Jan 1"
+			cadenceNote = "Twice-a-year credit · Resets Jan 1"
 			if daysBetween(now, end) <= 21 {
 				priority = PriorityHigh
 			}
@@ -482,7 +482,7 @@ func buildCreditReminder(now time.Time, item domain.WalletCard, rule valuation.C
 			dueAt = &end
 			periodKey = fmt.Sprintf("anniv-%04d-%02d", endYear, renewalMonth)
 			periodLabel = fmt.Sprintf("Through %s %d", end.Month().String()[:3], end.Year())
-			cadenceNote = fmt.Sprintf("Anniversary-year credit · Resets %s %d", resetDate.Month().String()[:3], resetDate.Year())
+			cadenceNote = fmt.Sprintf("Yearly credit · Resets %s %d", resetDate.Month().String()[:3], resetDate.Year())
 			daysLeft := daysBetween(now, end)
 			if daysLeft <= 30 {
 				priority = PriorityHigh
@@ -494,7 +494,7 @@ func buildCreditReminder(now time.Time, item domain.WalletCard, rule valuation.C
 		} else {
 			periodKey = fmt.Sprintf("%04d", now.Year())
 			periodLabel = "Cardmember year"
-			cadenceNote = "Anniversary-year credit · Set renewal month for exact reset date"
+			cadenceNote = "Yearly credit · Add your fee month to see when it resets"
 			priority = PriorityLow
 		}
 
@@ -609,7 +609,7 @@ func buildAnnualFeeReminder(now time.Time, item domain.WalletCard, renewalMonth 
 		Kind:         KindAnnualFee,
 		Priority:     PriorityHigh,
 		Status:       StatusActive,
-		Title:        fmt.Sprintf("%s annual fee check-in", card.Name),
+		Title:        fmt.Sprintf("%s annual fee coming up", card.Name),
 		Detail:       fmt.Sprintf("%s/yr fee renews in %s (about %d %s away). Review whether your ongoing rewards and credits outweigh the fee.", feeText, m.String(), daysUntil, pluralDays(daysUntil)),
 		CardID:       card.ID,
 		WalletCardID: item.ID,
@@ -676,6 +676,9 @@ func applyState(rem *Reminder, now time.Time, states map[string]domain.ReminderS
 
 func creditTitle(rawTitle string, periodAmountCents int64) string {
 	clean := strings.TrimSpace(rawTitle)
+	if rest, found := strings.CutPrefix(clean, "Up to "); found {
+		clean = "up to " + rest
+	}
 	if periodAmountCents <= 0 {
 		return fmt.Sprintf("Use %s", clean)
 	}

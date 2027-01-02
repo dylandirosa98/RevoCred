@@ -55,6 +55,16 @@ void main() {
     ]);
   });
 
+  test('card 1 waits after a later card that is already held', () {
+    final got = buildPlaybook(
+      code: 'S14',
+      walletNames: const ['Freedom Flex'],
+    )!;
+    expect(got.nextStep!.name, 'Double Cash');
+    expect(got.nextStep!.afterCard, 'Freedom Flex');
+    expect(got.nextStep!.timing, 'Apply 4+ months after opening Freedom Flex');
+  });
+
   test('beginner ladders open a Chase checking account first', () {
     final fresh = buildPlaybook(code: 'S10', walletNames: const [])!;
     expect(fresh.preStep?.action, 'Open a Chase checking account first');
@@ -69,6 +79,23 @@ void main() {
     )!;
     expect(started.preStep?.status, 'past');
     expect(started.nextCard, 'Freedom Flex');
+  });
+
+  test('another bank\'s Strata or Savor covers nothing', () {
+    for (final code in ['S10', 'S12', 'S14', 'S17']) {
+      for (final name in ['Union Bank Strata', 'Union Bank Savor']) {
+        final plan = buildPlaybook(
+          code: code,
+          walletNames: [name],
+          monthlySpend: const {'other': 100},
+        );
+        expect(
+          plan!.steps.where((step) => step.status == 'have'),
+          isEmpty,
+          reason: '$code $name',
+        );
+      }
+    }
   });
 
   test('Strata and Strata Premier never cover each other', () {

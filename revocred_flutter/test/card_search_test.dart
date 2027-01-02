@@ -15,6 +15,14 @@ void main() {
     );
   });
 
+  test('a typing mistake gets the closest spelling', () {
+    expect(suggestedSearch(demoCatalog, 'saphire'), 'sapphire');
+    expect(suggestedSearch(demoCatalog, 'chase freedm'), 'chase freedom');
+    expect(suggestedSearch(demoCatalog, 'sapphire'), isNull);
+    expect(suggestedSearch(demoCatalog, 'zzzzzz'), isNull);
+    expect(searchCards(demoCatalog, 'amx gold'), isNotEmpty);
+  });
+
   test('empty and unrelated searches return no results', () {
     expect(searchCards(demoCatalog, '  '), isEmpty);
     expect(searchCards(demoCatalog, 'not-a-real-card'), isEmpty);

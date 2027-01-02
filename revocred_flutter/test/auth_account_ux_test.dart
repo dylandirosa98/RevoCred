@@ -175,22 +175,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('unreachable authentication is distinct from invalid credentials', (
-    tester,
-  ) async {
-    final repository = RecordingRepository()..failure = Exception('offline');
-    await mount(tester, repository);
-    await credentials(tester);
-    await tester.tap(find.byKey(const ValueKey('auth-submit')));
-    await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'Unable to reach the authentication service. Check your connection and try again.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Invalid login credentials'), findsNothing);
-  });
+  testWidgets(
+    'unreachable authentication is distinct from invalid credentials',
+    (tester) async {
+      final repository = RecordingRepository()..failure = Exception('offline');
+      await mount(tester, repository);
+      await credentials(tester);
+      await tester.tap(find.byKey(const ValueKey('auth-submit')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not connect. Check your internet and try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('Invalid login credentials'), findsNothing);
+    },
+  );
 
   testWidgets('signup password rules do not apply to login; name is optional', (
     tester,

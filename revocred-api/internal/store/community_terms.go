@@ -40,11 +40,28 @@ func applyCommunityTerms(card *domain.CatalogCard, terms *carddata.Terms) {
 	card.TransferablePoints = terms.TransferablePoints
 	card.DatasetVersion = terms.DatasetVersion()
 	card.SourceName = terms.SourceName
-	card.SourceURL = terms.SourceURL
+	// People open this as "the issuer's terms". The data project itself is
+	// credited by name here and with its link and licence under Privacy and terms.
+	card.SourceURL = ""
+	if strings.HasPrefix(terms.IssuerURL, "https://") {
+		card.SourceURL = terms.IssuerURL
+	}
 	card.SourceDisclaimer = communityDisclaimer(terms)
 	card.Summary = "Added from search. Scored with community earning rates because no terms were entered."
 	card.BestUse = communityBestUse(terms)
 	card.Benefits = []string{"Confirm current rates and the annual fee with the issuer. Ours come from public data, not from the issuer."}
+}
+
+// useReferenceCurrency gives a card with typed terms the currency of its exact
+// product: "6x" on a Hilton card is Hilton points, not 6% cash back. The rates
+// and the fee stay the ones the cardholder entered.
+func useReferenceCurrency(card *domain.CatalogCard, terms *carddata.Terms) {
+	if card == nil || terms == nil || card.TermsUnknown || card.TermsSource == domain.TermsSourceCommunity {
+		return
+	}
+	card.PointValueCents = terms.PointValueCents
+	card.RewardsType = terms.RewardsType
+	card.TransferablePoints = terms.TransferablePoints
 }
 
 func communityDisclaimer(terms *carddata.Terms) string {

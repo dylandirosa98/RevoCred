@@ -136,7 +136,9 @@ func Ongoing(spend map[string]int64, cards []domain.CatalogCard, travelScope str
 				out.AnniversaryCents += b.EstimatedCents
 			} else if r.Kind == "credit" {
 				b.Status = "conditional_70_percent"
-				if r.Category == "travel" && (travelScope == "none" || travelScope == "no_travel") {
+				// The cash back path never asks about travel, so spending on it
+				// says more than the scope.
+				if r.Category == "travel" && (travelScope == "none" || travelScope == "no_travel") && spend["travel"]+spend["flights"]+spend["hotels"] <= 0 {
 					b.Status = "incompatible_profile"
 				} else {
 					b.EstimatedCents = min(r.FaceCents*70/100, budgets[r.Category])

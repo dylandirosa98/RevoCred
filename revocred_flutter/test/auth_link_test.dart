@@ -97,6 +97,17 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('link-problem-action')));
     await tester.pumpAndSettle();
     expect(find.text('Welcome back'), findsOneWidget);
+
+    // A used confirmation link: the account is fine, so offer to sign in.
+    appRouter.go('/account-recovery');
+    await tester.pumpAndSettle();
+    inbox.accepts(
+      Uri.parse('$_app?error=access_denied&error_code=otp_expired'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('link-problem-sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
   });
 
   testWidgets('a reset link for someone else is explained while signed in', (

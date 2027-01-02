@@ -73,6 +73,59 @@ List<CreditCard> searchCards(List<CreditCard> cards, String query) {
   return scored.map((entry) => entry.card).toList();
 }
 
+/// What someone with a typing mistake probably meant: "saphire" becomes
+/// "sapphire". Null when nothing close exists, or nothing was misspelled.
+String? suggestedSearch(Iterable<CreditCard> cards, String query) {
+  final vocabulary = {
+    ..._fillerWords,
+    for (final card in cards)
+      for (final field in [card.issuer, card.name])
+        ..._normalize(field).split(' ').where((word) => word.length > 3),
+  };
+  var changed = false;
+  final words = <String>[];
+  for (final token in _normalize(query).split(' ')) {
+    if (token.length < 4 || vocabulary.any((word) => word.startsWith(token))) {
+      words.add(token);
+      continue;
+    }
+    final allowed = token.length < 7 ? 1 : 2;
+    String? closest;
+    var distance = allowed + 1;
+    for (final word in vocabulary) {
+      if ((word.length - token.length).abs() > allowed) continue;
+      final found = _editDistance(token, word);
+      if (found < distance) {
+        distance = found;
+        closest = word;
+      }
+    }
+    if (closest == null) return null;
+    words.add(closest);
+    changed = true;
+  }
+  return changed ? words.join(' ') : null;
+}
+
+/// Letters to add, drop or change to turn [a] into [b].
+int _editDistance(String a, String b) {
+  var previous = [for (var i = 0; i <= b.length; i++) i];
+  for (var i = 1; i <= a.length; i++) {
+    final current = [i];
+    for (var j = 1; j <= b.length; j++) {
+      current.add(
+        [
+          previous[j] + 1,
+          current[j - 1] + 1,
+          previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1),
+        ].reduce((x, y) => x < y ? x : y),
+      );
+    }
+    previous = current;
+  }
+  return previous.last;
+}
+
 /// Words from marketing names that do not identify a product on their own.
 const _fillerWords = {'the', 'card', 'cards', 'credit', 'from', 'rewards'};
 
@@ -111,6 +164,7 @@ String _normalize(String value) {
   normalized = ' ${normalized.trim()} ';
   const aliases = <String, String>{
     ' amex ': ' american express ',
+    ' amx ': ' american express ',
     ' capone ': ' capital one ',
     ' cap one ': ' capital one ',
     ' c1 ': ' capital one ',

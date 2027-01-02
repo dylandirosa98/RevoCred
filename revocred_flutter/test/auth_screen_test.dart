@@ -72,6 +72,19 @@ void main() {
     expect(repository.resentTo, ['member@example.test']);
     expect(find.text('Sent again. Use the newest email.'), findsOneWidget);
     expect(tester.widget<OutlinedButton>(resend).onPressed, isNull);
+    // The phone closed the app while the email was being read: the place to
+    // type the code is still there.
+    appRouter.go('/welcome');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      RevoCredBootstrap(
+        config: const AppConfig(useMocks: false),
+        repository: repository,
+        preferences: await SharedPreferences.getInstance(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Verify your email'), findsOneWidget);
     final signIn = find.byKey(const ValueKey('check-email-sign-in'));
     await tester.ensureVisible(signIn);
     await tester.tap(signIn);

@@ -96,3 +96,28 @@ func TestGuestPreviewIsRateLimited(t *testing.T) {
 		t.Fatalf("status %d after %d previews", status, repo.previews)
 	}
 }
+
+// The app sends the search text together with a limit, and older builds send
+// the text alone. Both have to work.
+func TestCardIndexAcceptsTheAppsSearch(t *testing.T) {
+	for target, want := range map[string]struct {
+		status int
+		search string
+	}{
+		"/v1/public/card-index?q=navy+federal&limit=50": {http.StatusOK, "navy federal/50"},
+		"/v1/public/card-index?q=chase":                 {http.StatusOK, "chase/20"},
+		"/v1/public/card-index?limit=50":                {http.StatusOK, "/50"},
+		"/v1/public/card-index?q=chase&limit=51":        {http.StatusUnprocessableEntity, ""},
+		"/v1/public/card-index?q=chase&user_id=1":       {http.StatusUnprocessableEntity, ""},
+	} {
+		repo := &onboardingRepository{}
+		response := httptest.NewRecorder()
+		onboardingHandler(repo).ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+		if response.Code != want.status {
+			t.Errorf("%s: status %d, want %d: %s", target, response.Code, want.status, response.Body.String())
+		}
+		if got := strings.Join(repo.searches, ","); got != want.search {
+			t.Errorf("%s: searched %q, want %q", target, got, want.search)
+		}
+	}
+}

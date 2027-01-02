@@ -77,7 +77,7 @@ Card information may come from OpenCard DB and issuer websites. Downloading that
 - When you delete your account, we delete your sign-in account and your profile, questionnaire, wallet, recommendations, chat, feedback and AI consent records from our live database right away.
 - Copies in our database backups are deleted when those backups expire, within 7 days.
 - AI and search providers keep data under their own terms, as described above.
-- On your device, the app stores your sign-in session and appearance setting. A guest questionnaire draft expires after 24 hours.
+- On your device, the app stores your sign-in session and appearance setting. The email address of a new account you have not confirmed yet, and a guest questionnaire draft, are kept for up to 24 hours.
 
 ## Your choices and rights
 

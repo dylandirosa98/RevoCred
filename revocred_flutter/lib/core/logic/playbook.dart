@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../models/app_models.dart';
 
 /// A strategy ladder as the API returns it (or as [buildPlaybook] mirrors it
@@ -418,6 +420,13 @@ List<PlaybookStep> scheduleLadder(
   var lastHeld = '';
   var lastPlanned = '';
   var month = 0;
+  String heldName(PlaybookStep step) =>
+      step.coveredBy.trim().isNotEmpty ? step.coveredBy : step.name;
+  // A card from later in the plan also counts as an application to wait after.
+  final laterHeld = steps
+      .where((step) => step.status == 'have' && step.position > 0)
+      .map(heldName)
+      .lastOrNull;
   final out = <PlaybookStep>[];
   for (final step in steps) {
     final gap = step.position > 0
@@ -425,11 +434,7 @@ List<PlaybookStep> scheduleLadder(
         : step.minMonthsAfterPrevious;
     switch (step.status) {
       case 'have':
-        if (step.position > 0) {
-          lastHeld = step.coveredBy.trim().isNotEmpty
-              ? step.coveredBy
-              : step.name;
-        }
+        if (step.position > 0) lastHeld = heldName(step);
         out.add(
           step.copyWith(
             timing: step.completedRecommendation ? 'Done' : 'Already covered',
@@ -441,14 +446,19 @@ List<PlaybookStep> scheduleLadder(
         );
       case 'next':
         month = 0;
-        final waitFromHeld = gap > 0 && lastHeld.isNotEmpty;
+        var wait = gap;
+        if (step.position > 0 && lastHeld.isEmpty && laterHeld != null) {
+          lastHeld = laterHeld;
+          wait = math.max(gap, StrategyPlan.firstGapMonths);
+        }
+        final waitFromHeld = wait > 0 && lastHeld.isNotEmpty;
         out.add(
           step.copyWith(
             timing: waitFromHeld
-                ? 'Apply $gap+ months after opening $lastHeld'
+                ? 'Apply $wait+ months after opening $lastHeld'
                 : 'Apply first',
             timingNote: waitFromHeld
-                ? 'Your plan spaces cards at least ${StrategyPlan.firstGapMonths} months apart between card 1 and card 2, and at least ${StrategyPlan.laterGapMonths} months apart after that. If you opened $lastHeld $gap or more months ago, you can apply now. RevoCred does not know when you opened it, so check the date yourself.'
+                ? 'Your plan spaces cards at least ${StrategyPlan.firstGapMonths} months apart between card 1 and card 2, and at least ${StrategyPlan.laterGapMonths} months apart after that. If you opened $lastHeld $wait or more months ago, you can apply now. RevoCred does not know when you opened it, so check the date yourself.'
                 : preStep?.isFirst == true
                 ? 'Open your Chase checking account first, then apply. RevoCred does not see your past applications, so check those, the issuer’s rules and your budget before you apply.'
                 : 'Card 1 of your plan. RevoCred does not see your past applications, so check those, the issuer’s rules and your budget before you apply.',
@@ -561,8 +571,8 @@ String? _matchWallet(String target, List<String> held) {
 
 String _family(String name) {
   final key = _normalize(name);
-  if (key.contains('savor')) return 'savor';
-  if (key.contains('quicksilver')) return 'quicksilver';
+  if (_ownBrand(key, 'savor', 'capitalone')) return 'savor';
+  if (_ownBrand(key, 'quicksilver', 'capitalone')) return 'quicksilver';
   if (key.contains('freedomrise') || key == 'rise') return 'freedomrise';
   if (key.contains('freedomflex') || key == 'flex') return 'freedomflex';
   if (key.contains('freedomunlimited') || key == 'unlimited') {
@@ -580,10 +590,18 @@ String _family(String name) {
   // Strata Premier (\$95 travel card) and Strata (\$0) are different products;
   // one must never cover the other's ladder role.
   if (key.contains('stratapremier')) return 'stratapremier';
-  if (key.contains('strata')) return 'strata';
+  if (_ownBrand(key, 'strata', 'citi')) return 'strata';
   // Any current Bilt card already routes rent or mortgage through Bilt.
   if (key.contains('bilt')) return 'bilt';
   return key;
+}
+
+// Mirrors ownBrand in the API: the product word comes first, with or without
+// its own bank in front. "Union Bank Strata" is not Citi's Strata.
+bool _ownBrand(String key, String product, String bank) {
+  final rest = key.startsWith('the') ? key.substring(3) : key;
+  return (rest.startsWith(bank) ? rest.substring(bank.length) : rest)
+      .startsWith(product);
 }
 
 // Mirrors amexMetal in the API: other banks' "Gold" and "Platinum" cards, and

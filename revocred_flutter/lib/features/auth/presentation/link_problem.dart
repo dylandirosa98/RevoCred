@@ -10,7 +10,7 @@ import '../../../core/data/app_repository.dart';
   AuthLinkProblem.expired => (
     title: 'This link no longer works',
     body:
-        'It has expired or was already used. You can send yourself a new email.',
+        'It has expired or was already used. If you already confirmed your email, just sign in. Otherwise send yourself a new one.',
     action: 'Send a new email',
     path: '/account-recovery',
   ),
@@ -69,24 +69,29 @@ Future<String?> showLinkProblem(
       : linkProblemCopy(problem);
   // A signed-in member changes their password in Account settings instead.
   final path = signedIn ? null : copy.path;
-  final accepted = await showDialog<bool>(
+  return showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(copy.title),
       content: Text(copy.body),
       actions: [
-        if (path != null)
+        if (path != null && problem == AuthLinkProblem.expired)
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            key: const ValueKey('link-problem-sign-in'),
+            onPressed: () => Navigator.pop(context, '/welcome?signin=true'),
+            child: const Text('Sign in'),
+          )
+        else if (path != null)
+          TextButton(
+            onPressed: () => Navigator.pop(context),
             child: const Text('Close'),
           ),
         FilledButton(
           key: const ValueKey('link-problem-action'),
-          onPressed: () => Navigator.pop(context, true),
+          onPressed: () => Navigator.pop(context, path),
           child: Text(path == null ? 'OK' : copy.action),
         ),
       ],
     ),
   );
-  return accepted == true ? path : null;
 }

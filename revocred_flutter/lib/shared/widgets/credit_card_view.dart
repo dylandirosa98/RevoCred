@@ -89,9 +89,14 @@ class WalletCardStack extends StatefulWidget {
     this.onFeeMonth,
     this.removing = false,
     this.showDetails = true,
+    this.show,
   });
 
   final List<CreditCard> cards;
+
+  /// The card to bring to the front. A new value, even for the same card,
+  /// brings it there again.
+  final ({String cardId, int request})? show;
   final ValueChanged<String>? onAskRevo;
   final ValueChanged<CreditCard>? onRemove;
 
@@ -108,6 +113,25 @@ class WalletCardStack extends StatefulWidget {
 
 class _WalletCardStackState extends State<WalletCardStack> {
   int selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _bringToFront();
+  }
+
+  @override
+  void didUpdateWidget(WalletCardStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.show != widget.show) _bringToFront();
+  }
+
+  void _bringToFront() {
+    final index = widget.cards.indexWhere(
+      (card) => card.id == widget.show?.cardId,
+    );
+    if (index >= 0) selectedIndex = index;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -321,6 +345,13 @@ class _FocusFrameState extends State<_FocusFrame> {
     onShowFocusHighlight: (value) => setState(() => focused = value),
     actions: {
       ActivateIntent: CallbackAction<ActivateIntent>(
+        onInvoke: (_) {
+          widget.onTap();
+          return null;
+        },
+      ),
+      // Enter on the web.
+      ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
         onInvoke: (_) {
           widget.onTap();
           return null;

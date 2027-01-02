@@ -53,6 +53,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final hero = find.byKey(const ValueKey('decision-recommended-card'));
+    // Cards without their own drawing get their name written on it.
     expect(hero, findsOneWidget);
     expect(
       find.descendant(of: hero, matching: find.byType(Text)),

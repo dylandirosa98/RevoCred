@@ -31,7 +31,7 @@ type rule struct {
 var reviewed = map[string]map[string]rule{
 	"us-amex-gold": {
 		"Restaurants worldwide": {Categories: []string{"dining"}, Capped: true, Note: "Up to $50,000 per calendar year, then 1x."},
-		"U.S. supermarkets":     {Categories: []string{"groceries"}, Capped: true, Note: "U.S. supermarkets only, up to $25,000 per calendar year, then 1x."},
+		"U.S. supermarkets":     {Categories: []string{"groceries"}, Capped: true, Note: "Up to $25,000 per calendar year, then 1x."},
 	},
 }
 var storedCategories = map[string]string{

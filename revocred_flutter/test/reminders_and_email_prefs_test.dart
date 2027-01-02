@@ -160,6 +160,10 @@ void main() {
             )
             .last,
       );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('reminders-handled-toggle')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('reminders-handled-toggle')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('reminder-restore-${credit.key}')));

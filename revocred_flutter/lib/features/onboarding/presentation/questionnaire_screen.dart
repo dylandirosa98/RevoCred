@@ -14,9 +14,11 @@ import '../../../core/logic/strategy_digest.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_slider.dart';
 import '../../../shared/widgets/card_terms_sheet.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/custom_card_form.dart';
+import '../../../shared/widgets/did_you_mean.dart';
 import '../../../shared/widgets/issuer_mark.dart';
 import '../../../core/logic/friendly_error.dart';
 
@@ -58,6 +60,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     'other': 0,
   };
   bool saving = false;
+  String? saveError;
   Timer? _progressTimer;
 
   /// Runs for a moment after a step changes, so a double tap on Next does not
@@ -409,36 +412,58 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
                 ),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
-              decoration: BoxDecoration(
-                color: context.product.surface,
-                border: Border(top: BorderSide(color: context.product.border)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!canContinue && !saving)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Text(
-                        _missing,
-                        key: const ValueKey('questionnaire-missing'),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: context.product.muted),
+            // While typing with nothing to press yet, the answers get the room;
+            // on a small phone the keyboard leaves very little.
+            if (canContinue ||
+                saving ||
+                saveError != null ||
+                MediaQuery.viewInsetsOf(context).bottom == 0)
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+                decoration: BoxDecoration(
+                  color: context.product.surface,
+                  border: Border(
+                    top: BorderSide(color: context.product.border),
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!canContinue && !saving)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Text(
+                          _missing,
+                          key: const ValueKey('questionnaire-missing'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: context.product.muted),
+                        ),
+                      ),
+                    // Above the button, which a message bar would cover.
+                    if (saveError != null && !saving)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            saveError!,
+                            key: const ValueKey('questionnaire-save-error'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: context.product.danger),
+                          ),
+                        ),
+                      ),
+                    // As wide as the questions above it on a large screen.
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: _navigation(),
                       ),
                     ),
-                  // As wide as the questions above it on a large screen.
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: _navigation(),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -878,7 +903,9 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
             title: Text(card.label),
             subtitle: Text(
               card.hasTerms
-                  ? 'Earn rates on file (checked ${card.sourceCapturedOn})'
+                  ? 'Earn rates on file'
+                  : card.publicTerms != null
+                  ? 'Earn rates from public data'
                   : 'Earn rates not on file. You can enter them.',
             ),
             trailing: addedFromIndex.any((item) => item.referenceId == card.id)
@@ -904,7 +931,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         else if (query.length >= 2 &&
             !indexSearching &&
             catalogRows.isEmpty &&
-            indexOnly.isEmpty)
+            indexOnly.isEmpty) ...[
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
@@ -912,6 +939,16 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
               style: TextStyle(fontSize: 13, color: product.muted),
             ),
           ),
+          DidYouMean(
+            cards: catalog,
+            query: query,
+            onPick: (suggestion) {
+              cardSearch.text = suggestion;
+              setState(() => cardQuery = suggestion);
+              _searchIndex();
+            },
+          ),
+        ],
         const SizedBox(height: 10),
         if (ref.read(appControllerProvider).isAuthenticated)
           OutlinedButton.icon(
@@ -1029,7 +1066,10 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
       _goToStep(step + 1);
       return;
     }
-    setState(() => saving = true);
+    setState(() {
+      saving = true;
+      saveError = null;
+    });
     final answers = _answers();
     try {
       final controller = ref.read(appControllerProvider.notifier);
@@ -1040,14 +1080,10 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              error is PlanNotLoadedException
-                  ? 'Your answers are saved, but your plan did not load. ${friendlyError(error.cause)}'
-                  : 'Could not save your answers. ${friendlyError(error)}',
-            ),
-          ),
+        setState(
+          () => saveError = error is PlanNotLoadedException
+              ? 'Your answers are saved, but your plan did not load. ${friendlyError(error.cause)}'
+              : 'Could not save your answers. ${friendlyError(error)}',
         );
       }
     } finally {
@@ -1198,9 +1234,8 @@ class _SpendSlider extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              child: Slider(
+              child: AppSlider(
                 value: SpendScale.positionOf(value).toDouble(),
-                min: 0,
                 max: SpendScale.divisions.toDouble(),
                 divisions: SpendScale.divisions,
                 label: value == max ? r'$5,000+' : '\$${_money(value)}',

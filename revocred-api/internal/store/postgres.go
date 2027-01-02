@@ -316,7 +316,9 @@ ORDER BY w.created_at DESC`, userID)
 		}
 		// A search pick saved without terms is scored with community terms
 		// when its product maps conservatively; otherwise it stays unscored.
-		applyCommunityTerms(&card, p.communityTermsFor(referenceSlug))
+		terms := p.communityTermsFor(referenceSlug)
+		useReferenceCurrency(&card, terms)
+		applyCommunityTerms(&card, terms)
 		item.Card = &card
 		wallet = append(wallet, item)
 	}
@@ -454,7 +456,9 @@ RETURNING id::text, user_id::text, catalog_card_id::text, nickname, status, open
 		SourceDisclaimer: "Entered by the user. Not verified against issuer documents. Educational use only.",
 		TermsUnknown:     input.TermsUnknown,
 	}
-	applyCommunityTerms(item.Card, p.communityTermsFor(referenceSlug))
+	terms := p.communityTermsFor(referenceSlug)
+	useReferenceCurrency(item.Card, terms)
+	applyCommunityTerms(item.Card, terms)
 	return item, nil
 }
 
