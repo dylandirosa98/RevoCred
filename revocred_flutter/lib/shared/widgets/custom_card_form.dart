@@ -5,18 +5,26 @@ import '../../core/models/app_models.dart';
 import '../../core/theme/app_theme.dart';
 import 'content_layout.dart';
 
-Future<CustomCardDraft?> showCustomCardSheet(BuildContext context) {
+/// Opens the form. With [onSave] the card is saved while the form is still
+/// open, so a rejected card or a lost connection never throws the answers away;
+/// it returns what went wrong, or null.
+Future<CustomCardDraft?> showCustomCardSheet(
+  BuildContext context, {
+  Future<String?> Function(CustomCardDraft card)? onSave,
+}) {
   return showModalBottomSheet<CustomCardDraft>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: context.product.canvas,
-    builder: (context) => const _CustomCardForm(),
+    builder: (context) => _CustomCardForm(onSave: onSave),
   );
 }
 
 class _CustomCardForm extends StatefulWidget {
-  const _CustomCardForm();
+  const _CustomCardForm({this.onSave});
+
+  final Future<String?> Function(CustomCardDraft card)? onSave;
 
   @override
   State<_CustomCardForm> createState() => _CustomCardFormState();
@@ -40,9 +48,18 @@ class _CustomCardFormState extends State<_CustomCardForm> {
   bool transferable = false;
   // Errors appear after the first save attempt, not while typing.
   bool showErrors = false;
+  bool saving = false;
+  String? saveError;
 
   String? _required(TextEditingController field, String label) =>
       showErrors && field.text.trim().isEmpty ? 'Enter the $label.' : null;
+
+  /// Matches the API's limit for a yearly fee.
+  String? get _feeError =>
+      showErrors && (int.tryParse(fee.text) ?? 0) > maxAnnualFee
+      ? r'Enter a yearly fee up to $10,000.'
+      : null;
+  static const maxAnnualFee = 10000;
 
   /// Matches the API: each rate is 0–20x and the catch-all is at least 1x.
   String? _rateError(String key) {
@@ -106,6 +123,7 @@ class _CustomCardFormState extends State<_CustomCardForm> {
                 TextField(
                   key: const ValueKey('custom-card-name'),
                   controller: name,
+                  inputFormatters: [LengthLimitingTextInputFormatter(100)],
                   textCapitalization: TextCapitalization.words,
                   onChanged: (_) => showErrors ? setState(() {}) : null,
                   decoration: InputDecoration(
@@ -116,6 +134,7 @@ class _CustomCardFormState extends State<_CustomCardForm> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: issuer,
+                  inputFormatters: [LengthLimitingTextInputFormatter(80)],
                   textCapitalization: TextCapitalization.words,
                   onChanged: (_) => showErrors ? setState(() {}) : null,
                   decoration: InputDecoration(
@@ -147,14 +166,20 @@ class _CustomCardFormState extends State<_CustomCardForm> {
                 TextField(
                   controller: fee,
                   keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(9),
+                  ],
+                  onChanged: (_) => showErrors ? setState(() {}) : null,
+                  decoration: InputDecoration(
                     labelText: 'Annual fee (dollars)',
+                    errorText: _feeError,
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: bestUse,
+                  inputFormatters: [LengthLimitingTextInputFormatter(120)],
                   decoration: const InputDecoration(labelText: 'Best use'),
                 ),
                 const SizedBox(height: 16),
@@ -184,10 +209,22 @@ class _CustomCardFormState extends State<_CustomCardForm> {
                     onChanged: (value) => setState(() => transferable = value),
                   ),
                 ),
+                if (_hasErrors || saveError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        saveError ?? 'Check the fields marked in red above.',
+                        key: const ValueKey('custom-card-error'),
+                        style: TextStyle(color: context.product.danger),
+                      ),
+                    ),
+                  ),
                 FilledButton(
                   key: const ValueKey('custom-card-save'),
-                  onPressed: _submit,
-                  child: const Text('Add to wallet'),
+                  onPressed: saving ? null : _submit,
+                  child: Text(saving ? 'Adding…' : 'Add to wallet'),
                 ),
               ],
             ),
@@ -197,29 +234,43 @@ class _CustomCardFormState extends State<_CustomCardForm> {
     );
   }
 
-  void _submit() {
-    final cardName = name.text.trim();
-    final cardIssuer = issuer.text.trim();
-    setState(() => showErrors = true);
-    if (cardName.isEmpty ||
-        cardIssuer.isEmpty ||
-        rates.keys.any((key) => _rateError(key) != null)) {
-      return;
-    }
-    Navigator.pop(
-      context,
-      CustomCardDraft(
-        name: cardName,
-        issuer: cardIssuer,
-        network: network,
-        annualFeeDollars: int.tryParse(fee.text) ?? 0,
-        rates: rates.map(
-          (key, value) => MapEntry(key, double.parse(value.text.trim())),
-        ),
-        transferablePoints: transferable,
-        bestUse: bestUse.text.trim(),
+  bool get _hasErrors =>
+      showErrors &&
+      (name.text.trim().isEmpty ||
+          issuer.text.trim().isEmpty ||
+          _feeError != null ||
+          rates.keys.any((key) => _rateError(key) != null));
+
+  Future<void> _submit() async {
+    setState(() {
+      showErrors = true;
+      saveError = null;
+    });
+    if (_hasErrors) return;
+    final card = CustomCardDraft(
+      name: name.text.trim(),
+      issuer: issuer.text.trim(),
+      network: network,
+      annualFeeDollars: int.tryParse(fee.text) ?? 0,
+      rates: rates.map(
+        (key, value) => MapEntry(key, double.parse(value.text.trim())),
       ),
+      transferablePoints: transferable,
+      bestUse: bestUse.text.trim(),
     );
+    if (widget.onSave case final save?) {
+      setState(() => saving = true);
+      final error = await save(card);
+      if (!mounted) return;
+      if (error != null) {
+        setState(() {
+          saving = false;
+          saveError = error;
+        });
+        return;
+      }
+    }
+    Navigator.pop(context, card);
   }
 
   String _rateLabel(String key) => switch (key) {

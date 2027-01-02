@@ -84,6 +84,12 @@ func (a *API) cardIndex(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusUnprocessableEntity, "validation_error", "unexpected query parameters", nil)
 		return
 	}
+	// A search with no letters or digits (an emoji, punctuation) names no card;
+	// without words to match, the query would return the whole index.
+	if query != "" && len(store.SearchTokens(query)) == 0 {
+		writeData(w, http.StatusOK, []domain.ReferenceCard{})
+		return
+	}
 	limit := 20
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		parsed, convErr := strconv.Atoi(raw)

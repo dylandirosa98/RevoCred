@@ -379,6 +379,12 @@ class AppController extends Notifier<AppState> {
     }
   }
 
+  /// Saves a card typed in by hand. Returns what to fix, or null when saved.
+  Future<String?> saveCustomCard(CustomCardDraft card) async {
+    if (await addCustomCard(card)) return null;
+    return state.error ?? 'Could not add this card.';
+  }
+
   /// Called once a confirmation has been shown, so the same message can show
   /// again for a later action.
   void clearActionMessage() {

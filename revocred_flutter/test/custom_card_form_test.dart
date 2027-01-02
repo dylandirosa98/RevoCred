@@ -59,4 +59,60 @@ void main() {
     expect(saved?.name, 'Store card');
     expect(saved?.rates['dining'], 3);
   });
+
+  testWidgets('a card the server refuses keeps everything that was typed', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final sent = <CustomCardDraft>[];
+    String? refusal = 'You already have a card with this name.';
+    CustomCardDraft? saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.decisionFlow,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async => saved = await showCustomCardSheet(
+                context,
+                onSave: (card) async {
+                  sent.add(card);
+                  return refusal;
+                },
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final name = find.byKey(const ValueKey('custom-card-name'));
+    final fee = find.widgetWithText(TextField, 'Annual fee (dollars)');
+    final save = find.byKey(const ValueKey('custom-card-save'));
+    await tester.enterText(name, 'N' * 200);
+    await tester.enterText(find.widgetWithText(TextField, 'Issuer'), 'Bank');
+    await tester.enterText(fee, '999999');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(find.textContaining(r'up to $10,000'), findsOneWidget);
+
+    await tester.enterText(fee, '95');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(sent.single.name.length, 100);
+    expect(saved, isNull);
+    expect(find.text(refusal), findsOneWidget);
+    expect(tester.widget<TextField>(name).controller!.text, 'N' * 100);
+
+    refusal = null;
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(saved?.annualFeeDollars, 95);
+    expect(save, findsNothing);
+  });
 }

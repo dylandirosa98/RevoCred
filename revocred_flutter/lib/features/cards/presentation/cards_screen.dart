@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -174,6 +175,7 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                     key: const ValueKey('wallet-card-search'),
                     controller: _searchController,
                     focusNode: _searchFocus,
+                    inputFormatters: [LengthLimitingTextInputFormatter(60)],
                     textInputAction: TextInputAction.search,
                     onChanged: _searchChanged,
                     decoration: InputDecoration(
@@ -348,23 +350,14 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                     child: TextButton.icon(
                       key: const ValueKey('add-custom-card-button'),
                       onPressed: () async {
-                        final draft = await showCustomCardSheet(context);
-                        if (draft == null || !context.mounted) return;
-                        final added = await ref
-                            .read(appControllerProvider.notifier)
-                            .addCustomCard(draft);
-                        if (!context.mounted) return;
-                        if (added) {
+                        final saved = await showCustomCardSheet(
+                          context,
+                          onSave: ref
+                              .read(appControllerProvider.notifier)
+                              .saveCustomCard,
+                        );
+                        if (saved != null && context.mounted) {
                           _closeCardPicker();
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                ref.read(appControllerProvider).error ??
-                                    'Could not add this card.',
-                              ),
-                            ),
-                          );
                         }
                       },
                       icon: const Icon(Icons.edit_outlined),

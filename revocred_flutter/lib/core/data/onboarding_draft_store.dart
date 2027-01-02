@@ -89,10 +89,7 @@ class OnboardingDraftStore {
     _memory = jsonEncode({
       'saved_at': DateTime.now().toUtc().toIso8601String(),
       'answers': answers.toRecommendationJson(),
-      'card_labels': {
-        for (final card in answers.addedCards)
-          card.referenceId: {'name': card.cardName, 'issuer': card.issuer},
-      },
+      'card_labels': _cardLabels(answers),
       'email': email?.trim().toLowerCase(),
     });
     await preferences?.setString(_key, _memory!);
@@ -113,5 +110,59 @@ class OnboardingDraftStore {
   Future<void> clear() async {
     _memory = null;
     await preferences?.remove(_key);
+    await clearProgress();
   }
+
+  // Answers of a questionnaire that is not finished yet, so closing the app or
+  // the page halfway does not lose them. Kept apart from the draft above, which
+  // is only ever a complete set of answers ready to become a plan.
+  static const _progressKey = 'onboarding_progress_v1';
+  String? _progressMemory;
+
+  ({int step, bool noCards, QuestionnaireAnswers answers})? get progress {
+    try {
+      final raw = preferences?.getString(_progressKey) ?? _progressMemory;
+      if (raw == null) return null;
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      final saved = DateTime.parse(data['saved_at'] as String);
+      final answers = parseHandoff(data);
+      if (answers == null ||
+          DateTime.now().difference(saved) > const Duration(days: 1)) {
+        unawaited(clearProgress());
+        return null;
+      }
+      return (
+        step: (data['step'] as num).toInt(),
+        noCards: data['no_cards'] == true,
+        answers: answers,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveProgress(
+    QuestionnaireAnswers answers, {
+    required int step,
+    required bool noCards,
+  }) async {
+    _progressMemory = jsonEncode({
+      'saved_at': DateTime.now().toUtc().toIso8601String(),
+      'step': step,
+      'no_cards': noCards,
+      'answers': answers.toRecommendationJson(),
+      'card_labels': _cardLabels(answers),
+    });
+    await preferences?.setString(_progressKey, _progressMemory!);
+  }
+
+  Future<void> clearProgress() async {
+    _progressMemory = null;
+    await preferences?.remove(_progressKey);
+  }
+
+  static Map<String, dynamic> _cardLabels(QuestionnaireAnswers answers) => {
+    for (final card in answers.addedCards)
+      card.referenceId: {'name': card.cardName, 'issuer': card.issuer},
+  };
 }

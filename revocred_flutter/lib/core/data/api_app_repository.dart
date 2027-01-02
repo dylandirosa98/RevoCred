@@ -14,6 +14,17 @@ import 'app_repository.dart';
 import 'auth_link.dart';
 import 'explore_rewards_asset.dart';
 
+/// A request the API refused. The status and code let the app say something
+/// useful; the server's own text is never shown as is.
+class ApiRequestException extends StateError {
+  ApiRequestException(super.message, this.status, this.code);
+  final int status;
+  final String code;
+
+  @override
+  String toString() => 'ApiRequestException($status, $code): $message';
+}
+
 class ApiAppRepository implements AppRepository, AIPlanSource {
   ApiAppRepository({
     required this.baseUrl,
@@ -835,13 +846,15 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
       // request's 401 is settled by _sendAuthorized.
       if (response.statusCode == 401) throw const SessionExpiredException();
       String message = 'The request could not be completed. Please try again.';
+      String code = '';
       try {
         final error = (jsonDecode(response.body) as Map)['error'] as Map?;
         message = error?['message']?.toString() ?? message;
+        code = error?['code']?.toString() ?? code;
       } on FormatException {
         /* Proxy errors need not be JSON. */
       }
-      throw StateError(message);
+      throw ApiRequestException(message, response.statusCode, code);
     }
     if (response.body.isEmpty) return const {};
     return (jsonDecode(response.body) as Map).cast<String, dynamic>();

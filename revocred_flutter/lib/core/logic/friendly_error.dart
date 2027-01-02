@@ -2,6 +2,12 @@
 /// Never returns server-provided text.
 String friendlyError(Object? error) {
   final value = error.toString().toLowerCase();
+  if (value.contains('wallet_card_exists')) {
+    return 'You already have a card with this name.';
+  }
+  if (value.contains('account_limit')) {
+    return 'Your wallet is full (100 cards). Remove a card first.';
+  }
   if (value.contains('401') || value.contains('sessionexpired')) {
     return 'Your session has expired. Please sign in again.';
   }
@@ -22,6 +28,9 @@ String friendlyError(Object? error) {
   }
   if (RegExp(r'\b5\d{2}\b').hasMatch(value)) {
     return 'The service is temporarily unavailable. Please try again later.';
+  }
+  if (value.contains('(422')) {
+    return 'Some of these details could not be accepted. Check them and try again.';
   }
   return 'Something went wrong. Please try again.';
 }

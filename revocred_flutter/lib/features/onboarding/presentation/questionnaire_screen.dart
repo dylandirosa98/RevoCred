@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/data/onboarding_draft_store.dart';
 import '../../../core/logic/card_search.dart';
 import '../../../core/logic/spend_scale.dart';
 import '../../../core/models/app_models.dart';
@@ -51,6 +53,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     'other': 0,
   };
   bool saving = false;
+  Timer? _progressTimer;
 
   // The client's factoring questions: credit stage, spending, and travel vs
   // cash back (with flights / hotels / both for travel). Name, life stage and
@@ -73,6 +76,28 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) _scroll.jumpTo(0);
     });
+  }
+
+  /// Keeps a visitor's unfinished answers on this device, so closing the app or
+  /// reloading the page does not start them over. Members already have saved
+  /// answers, and a retake only counts once it is finished.
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    if (!catalogReady || saving) return;
+    _progressTimer?.cancel();
+    _progressTimer = Timer(const Duration(milliseconds: 400), _saveProgress);
+  }
+
+  void _saveProgress() {
+    _progressTimer?.cancel();
+    _progressTimer = null;
+    if (!mounted || ref.read(appControllerProvider).isAuthenticated) return;
+    unawaited(
+      ref
+          .read(onboardingDraftStoreProvider)
+          .saveProgress(_answers(), step: step, noCards: cardsConfirmed),
+    );
   }
 
   // A signed-out visitor's wallet is demo data, not cards they own. Only a real
@@ -109,9 +134,12 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         if (!mounted) return;
       }
       final state = ref.read(appControllerProvider);
+      final progress = state.isAuthenticated
+          ? null
+          : controller.draftStore.progress;
       final saved = state.isAuthenticated
           ? state.data?.questionnaireAnswers
-          : controller.draftStore.answers;
+          : progress?.answers ?? controller.draftStore.answers;
       setState(() {
         catalogReady = true;
         loadError = null;
@@ -135,7 +163,11 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
           if (spendValues['housing'] == 0) {
             spendValues['housing'] = saved.monthlySpend['rent'] ?? 0;
           }
-          cardsConfirmed = true;
+          cardsConfirmed = progress?.noCards ?? true;
+        }
+        if (progress != null) {
+          step = progress.step.clamp(0, totalSteps - 1);
+          addedFromIndex.addAll(progress.answers.addedCards);
         }
         final displayName = saved?.displayName.trim().isNotEmpty == true
             ? saved!.displayName.trim()
@@ -149,7 +181,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         }
         if (hasOwnWallet(state) || saved != null) {
           existingCardIds.addAll(
-            hasOwnWallet(state)
+            progress == null && hasOwnWallet(state)
                 ? state.data!.wallet.map((card) => card.id)
                 : saved!.existingCardIds,
           );
@@ -177,6 +209,20 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
           (rewardsGoal == 'travel' && travelFocus.isNotEmpty),
   };
 
+  /// What is still missing, so a greyed-out button is never a puzzle.
+  String get _missing => switch (step) {
+    0 =>
+      firstName.text.trim().isEmpty
+          ? 'Add your first name to continue.'
+          : 'Choose the closest fit to continue.',
+    1 => 'Choose your cards, or check that you have none.',
+    2 => 'Choose your credit stage to continue.',
+    _ =>
+      rewardsGoal == 'travel'
+          ? 'Choose flights, hotels or both.'
+          : 'Choose your goal to continue.',
+  };
+
   void _onNameChanged() {
     if (mounted && step == 0) setState(() {});
   }
@@ -184,6 +230,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _progressTimer?.cancel();
     _scroll.dispose();
     firstName.dispose();
     lastName.dispose();
@@ -201,6 +248,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
       onPressed: saving
           ? null
           : () {
+              if (catalogReady) _saveProgress();
               final signedIn = ref.read(appControllerProvider).isAuthenticated;
               final from = GoRouterState.of(
                 context,
@@ -334,36 +382,21 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
                 color: context.product.surface,
                 border: Border(top: BorderSide(color: context.product.border)),
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (step > 0)
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: saving ? null : () => _goToStep(step - 1),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(50),
-                        ),
-                        child: const Text('Back'),
-                      ),
-                    ),
-                  if (step > 0) const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton(
-                      key: const ValueKey('questionnaire-next'),
-                      onPressed: saving || !canContinue ? null : _next,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(50),
-                      ),
+                  if (!canContinue && !saving)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: Text(
-                        saving
-                            ? 'Calculating...'
-                            : step == totalSteps - 1
-                            ? 'Build my strategy'
-                            : 'Next',
+                        _missing,
+                        key: const ValueKey('questionnaire-missing'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: context.product.muted),
                       ),
                     ),
-                  ),
+                  _navigation(),
                 ],
               ),
             ),
@@ -372,6 +405,37 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
       ),
     );
   }
+
+  Widget _navigation() => Row(
+    children: [
+      if (step > 0)
+        Expanded(
+          child: OutlinedButton(
+            onPressed: saving ? null : () => _goToStep(step - 1),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+            ),
+            child: const Text('Back'),
+          ),
+        ),
+      if (step > 0) const SizedBox(width: 10),
+      Expanded(
+        flex: 2,
+        child: FilledButton(
+          key: const ValueKey('questionnaire-next'),
+          onPressed: saving || !canContinue ? null : _next,
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          child: Text(
+            saving
+                ? 'Calculating...'
+                : step == totalSteps - 1
+                ? 'Build my strategy'
+                : 'Next',
+          ),
+        ),
+      ),
+    ],
+  );
 
   Widget _stepContent(List<CreditCard> catalog) {
     return switch (step) {
@@ -502,7 +566,12 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
               button: true,
               selected: value == option.key,
               inMutuallyExclusiveGroup: true,
-              label: option.value,
+              label: recommended.contains(option.key)
+                  ? '${option.value}, recommended'
+                  : option.value,
+              // The row's own text would be read a second time.
+              excludeSemantics: true,
+              onTap: () => onChanged(option.key),
               child: InkWell(
                 onTap: () => onChanged(option.key),
                 borderRadius: BorderRadius.circular(choiceRadius),
@@ -685,6 +754,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         ],
         TextField(
           key: const ValueKey('questionnaire-card-search'),
+          inputFormatters: [LengthLimitingTextInputFormatter(60)],
           onChanged: (value) {
             setState(() => cardQuery = value);
             _searchDebounce?.cancel();
@@ -785,12 +855,11 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
           OutlinedButton.icon(
             key: const ValueKey('questionnaire-add-custom-card'),
             onPressed: () async {
-              final draft = await showCustomCardSheet(context);
+              final draft = await showCustomCardSheet(
+                context,
+                onSave: ref.read(appControllerProvider.notifier).saveCustomCard,
+              );
               if (draft == null || !mounted) return;
-              final added = await ref
-                  .read(appControllerProvider.notifier)
-                  .addCustomCard(draft);
-              if (!added || !mounted) return;
               final data = ref.read(appControllerProvider).data;
               final created = data?.wallet
                   .where((card) => card.name == draft.name)
@@ -914,28 +983,11 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
       return;
     }
     setState(() => saving = true);
-    final answers = QuestionnaireAnswers(
-      lifeStage: lifeStage,
-      existingCardIds: existingCardIds,
-      // The current recommendation engine still requires a fee threshold. Use
-      // a conservative default until fee preference is inferred from card
-      // details instead of asking an extra onboarding question.
-      feeTolerance: feeTolerance.isEmpty ? 'none' : feeTolerance,
-      idealCardCount: idealCardCount,
-      // The ranking engine still reads travel scope for modeled values; the
-      // ladder uses the goal and travel focus.
-      travelScope: rewardsGoal == 'travel' ? 'both' : 'none',
-      travelFocus: rewardsGoal == 'travel' ? travelFocus : '',
-      creditTier: creditTier,
-      monthlySpend: Map.unmodifiable(spendValues),
-      rewardsGoal: rewardsGoal,
-      addedCards: addedFromIndex,
-      displayName: '${firstName.text.trim()} ${lastName.text.trim()}'.trim(),
-    );
+    final answers = _answers();
     try {
-      await ref
-          .read(appControllerProvider.notifier)
-          .completeQuestionnaire(answers);
+      final controller = ref.read(appControllerProvider.notifier);
+      await controller.completeQuestionnaire(answers);
+      await controller.draftStore.clearProgress();
       if (mounted) {
         context.go('/strategy-report');
       }
@@ -955,6 +1007,25 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
       }
     }
   }
+
+  QuestionnaireAnswers _answers() => QuestionnaireAnswers(
+    lifeStage: lifeStage,
+    existingCardIds: existingCardIds,
+    // The current recommendation engine still requires a fee threshold. Use
+    // a conservative default until fee preference is inferred from card
+    // details instead of asking an extra onboarding question.
+    feeTolerance: feeTolerance.isEmpty ? 'none' : feeTolerance,
+    idealCardCount: idealCardCount,
+    // The ranking engine still reads travel scope for modeled values; the
+    // ladder uses the goal and travel focus.
+    travelScope: rewardsGoal == 'travel' ? 'both' : 'none',
+    travelFocus: rewardsGoal == 'travel' ? travelFocus : '',
+    creditTier: creditTier,
+    monthlySpend: Map.unmodifiable(spendValues),
+    rewardsGoal: rewardsGoal,
+    addedCards: addedFromIndex,
+    displayName: '${firstName.text.trim()} ${lastName.text.trim()}'.trim(),
+  );
 
   String _label(String value) => switch (value) {
     'housing' => 'Rent or mortgage',

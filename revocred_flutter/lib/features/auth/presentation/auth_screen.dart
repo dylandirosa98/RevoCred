@@ -793,6 +793,8 @@ class _AuthFormPage extends StatelessWidget {
           decoration: const InputDecoration(
             labelText: 'Name (optional)',
             helperText: 'Used for your greeting. Never shown publicly.',
+            helperMaxLines: 2,
+            counterText: '',
           ),
         ),
         const SizedBox(height: 12),
@@ -887,11 +889,11 @@ class _AuthFormPage extends StatelessWidget {
       if (signingUp) ...[
         const SizedBox(height: 14),
         Text(
-          'By continuing, you agree to RevoCred’s terms and acknowledge that recommendations are educational estimates.',
+          'By creating an account, you confirm that you are 18 or older and agree to RevoCred’s Terms and Privacy Policy, linked below. Recommendations are educational estimates.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: context.product.muted,
-            fontSize: 11,
+            fontSize: 12,
             height: 1.45,
           ),
         ),
