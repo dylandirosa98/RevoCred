@@ -6,7 +6,8 @@ import '../../../shared/widgets/mockup_theme.dart';
 import 'cheat_sheet_entry.dart';
 
 /// The client's "Credit Card Cheat Sheet" (PDF, 2027-01-01): general credit
-/// card habits. His copy, word for word; nothing here depends on the member.
+/// card habits. His copy, except that application spacing says four to six
+/// months to agree with the strategy ladder. Nothing depends on the member.
 class CheatSheetScreen extends StatelessWidget {
   const CheatSheetScreen({super.key});
 
@@ -109,7 +110,7 @@ class _CheatSheet extends StatelessWidget {
                 ),
                 _Tip(
                   'Don’t apply for too many cards at once.',
-                  'Aim to space out credit card applications by approximately six months. Build your wallet strategically, not impulsively.',
+                  'Aim to space out credit card applications by four to six months. Build your wallet strategically, not impulsively.',
                   mistake: true,
                 ),
                 _Tip(
