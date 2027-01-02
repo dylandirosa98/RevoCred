@@ -3,6 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
 
+/// Ratings given since the app opened, by message, so a thumb stays filled when
+/// its answer scrolls away or a new one arrives.
+final givenRatingsProvider =
+    NotifierProvider<GivenRatings, Map<String, String>>(GivenRatings.new);
+
+class GivenRatings extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() => const {};
+  void add(String messageId, String rating) =>
+      state = {...state, messageId: rating};
+}
+
 class MessageFeedback extends ConsumerStatefulWidget {
   const MessageFeedback({required this.messageId, super.key});
   final String messageId;
@@ -11,7 +23,6 @@ class MessageFeedback extends ConsumerStatefulWidget {
 }
 
 class _MessageFeedbackState extends ConsumerState<MessageFeedback> {
-  String? selected;
   bool busy = false;
   Future<void> rate(String rating, {bool report = false}) async {
     String? reason;
@@ -33,7 +44,7 @@ class _MessageFeedbackState extends ConsumerState<MessageFeedback> {
           .read(appControllerProvider.notifier)
           .rateMessage(widget.messageId, rating, reason: reason);
       if (!mounted) return;
-      setState(() => selected = rating);
+      ref.read(givenRatingsProvider.notifier).add(widget.messageId, rating);
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Thanks for the feedback')));
@@ -51,31 +62,36 @@ class _MessageFeedbackState extends ConsumerState<MessageFeedback> {
   }
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      IconButton(
-        tooltip: 'Helpful',
-        isSelected: selected == 'up',
-        color: context.product.muted,
-        selectedIcon: const Icon(Icons.thumb_up),
-        icon: const Icon(Icons.thumb_up_outlined),
-        onPressed: busy ? null : () => rate('up'),
-      ),
-      IconButton(
-        tooltip: 'Not helpful',
-        isSelected: selected == 'down',
-        color: context.product.muted,
-        selectedIcon: const Icon(Icons.thumb_down),
-        icon: const Icon(Icons.thumb_down_outlined),
-        onPressed: busy ? null : () => rate('down'),
-      ),
-      TextButton(
-        onPressed: busy ? null : () => rate('down', report: true),
-        child: const Text('Report'),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final selected = ref.watch(
+      givenRatingsProvider.select((ratings) => ratings[widget.messageId]),
+    );
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        IconButton(
+          tooltip: 'Helpful',
+          isSelected: selected == 'up',
+          color: context.product.muted,
+          selectedIcon: const Icon(Icons.thumb_up),
+          icon: const Icon(Icons.thumb_up_outlined),
+          onPressed: busy ? null : () => rate('up'),
+        ),
+        IconButton(
+          tooltip: 'Not helpful',
+          isSelected: selected == 'down',
+          color: context.product.muted,
+          selectedIcon: const Icon(Icons.thumb_down),
+          icon: const Icon(Icons.thumb_down_outlined),
+          onPressed: busy ? null : () => rate('down'),
+        ),
+        TextButton(
+          onPressed: busy ? null : () => rate('down', report: true),
+          child: const Text('Report'),
+        ),
+      ],
+    );
+  }
 }
 
 /// Asks why an answer was unhelpful or should be reported.

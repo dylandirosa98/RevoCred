@@ -43,6 +43,8 @@ class AppLogo extends StatelessWidget {
             Transform.translate(
               offset: Offset(-1 * scale, 0),
               child: Text.rich(
+                // A logo is a picture; it keeps its size with larger text.
+                textScaler: TextScaler.noScaling,
                 TextSpan(
                   children: [
                     TextSpan(

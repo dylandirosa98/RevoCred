@@ -114,13 +114,16 @@ class OnboardingDraftStore {
     await _write(_key, _memory!);
   }
 
-  Future<void> bind(String email) async {
+  /// Ties the answers to the account they are meant for. A confirmation handoff
+  /// belongs to its original account, not whichever account next signs in on
+  /// this device, so an earlier [email] stays unless [replace] is set.
+  Future<void> bind(String? email, {bool replace = false}) async {
     final value = _value;
     if (value == null) return;
-    final normalized = email.trim().toLowerCase();
-    // A confirmation handoff belongs to its original account, not whichever
-    // account next signs in on this device.
-    if (value['email'] != null && value['email'] != normalized) return;
+    final normalized = email?.trim().toLowerCase();
+    if (!replace && value['email'] != null && value['email'] != normalized) {
+      return;
+    }
     value['email'] = normalized;
     _memory = jsonEncode(value);
     await _write(_key, _memory!);

@@ -453,15 +453,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                                 ),
                               );
                               if (confirmed != true || !mounted) return;
-                              await repository.deleteAccount(
-                                deletionPassword.text,
-                              );
-                              if (!mounted) return;
                               await ref
                                   .read(appControllerProvider.notifier)
-                                  .signOut(
-                                    message: 'Your account was deleted.',
-                                  );
+                                  .deleteAccount(deletionPassword.text);
                               if (context.mounted) context.go('/welcome');
                             }, null),
                       child: const Text('Delete my account'),

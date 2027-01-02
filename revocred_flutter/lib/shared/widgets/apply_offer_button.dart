@@ -5,6 +5,7 @@ import '../../core/models/affiliate_offer.dart';
 import '../../core/logic/strategy_digest.dart';
 import '../../core/state/affiliate_providers.dart';
 import '../../core/state/app_controller.dart';
+import 'notice.dart';
 
 class ApplyOfferButton extends ConsumerStatefulWidget {
   const ApplyOfferButton({required this.placement, this.cardId, super.key});
@@ -97,12 +98,9 @@ class _ApplyOfferButtonState extends ConsumerState<ApplyOfferButton> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not open the application link. Please try again.',
-            ),
-          ),
+        showNotice(
+          context,
+          'Could not open the application link. Please try again.',
         );
       }
     } finally {

@@ -87,6 +87,7 @@ class AppController extends Notifier<AppState> {
   OnboardingDraftStore get draftStore => ref.read(onboardingDraftStoreProvider);
   int _sessionGeneration = 0;
   bool _signingOut = false;
+  int _previews = 0;
   int get sessionGeneration => _sessionGeneration;
   AppRepository get _repository => ref.read(appRepositoryProvider);
   AppConfig get _config => ref.read(appConfigProvider);
@@ -259,11 +260,15 @@ class AppController extends Notifier<AppState> {
   }
 
   Future<AuthResult> signIn(String email, String password) async {
+    final boundTo = draftStore.email;
     if (!state.isAuthenticated) await draftStore.bind(email);
     final result = await _repository.signIn(email, password);
     if (result.success && _repository.isAuthenticated) {
       state = state.copyWith(isAuthenticated: true);
       await _settle();
+    } else if (!result.success && !state.isAuthenticated) {
+      // A mistyped address must not keep the answers.
+      await draftStore.bind(boundTo, replace: true);
     }
     return result;
   }
@@ -277,7 +282,14 @@ class AppController extends Notifier<AppState> {
     final trimmedName = displayName.trim();
     // The answers on this device count even when their preview could not be
     // loaded, such as after reopening the app without a connection.
-    if (!state.isAuthenticated) await draftStore.bind(email);
+    // The plan on screen is this person's, also when they signed up a moment ago
+    // with a mistyped address.
+    if (!state.isAuthenticated) {
+      await draftStore.bind(
+        email,
+        replace: state.data?.isPersonalPreview ?? false,
+      );
+    }
     // The name is saved with the plan, so it also has to survive a reload
     // between signing up and confirming the email.
     if (trimmedName.isNotEmpty) await draftStore.saveName(trimmedName);
@@ -331,6 +343,18 @@ class AppController extends Notifier<AppState> {
     ) {
       await refresh();
     }
+  }
+
+  /// Deletes the account and says so. The session also ends by itself on the
+  /// way, which must not read as an ordinary or unexpected sign-out.
+  Future<void> deleteAccount(String password) async {
+    _signingOut = true;
+    try {
+      await _repository.deleteAccount(password);
+    } finally {
+      _signingOut = false;
+    }
+    await signOut(message: 'Your account was deleted.');
   }
 
   Future<void> signOut({String message = 'Signed out.'}) async {
@@ -619,11 +643,22 @@ class AppController extends Notifier<AppState> {
   ) async {
     final generation = _sessionGeneration;
     if (!_config.useMocks && !state.isAuthenticated) {
+      final request = ++_previews;
       final preview = await _repository.previewQuestionnaire(answers);
       if (generation != _sessionGeneration) {
         throw const SessionExpiredException();
       }
-      await draftStore.save(answers, email: draftStore.email);
+      // A slow restore of the saved plan must not replace newer answers.
+      if (request != _previews) return null;
+      // Someone else answering on this device starts their own plan; it must
+      // not end up in the account the first person is still confirming.
+      String? firstName(QuestionnaireAnswers? given) =>
+          given?.displayName.trim().toLowerCase().split(' ').first;
+      final samePerson = firstName(draftStore.answers) == firstName(answers);
+      await draftStore.save(
+        answers,
+        email: samePerson ? draftStore.email : null,
+      );
       state = state.copyWith(
         data: preview,
         clearError: true,

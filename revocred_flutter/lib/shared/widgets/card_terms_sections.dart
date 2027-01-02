@@ -7,6 +7,7 @@ import '../../core/models/app_models.dart';
 import '../../core/theme/app_theme.dart';
 import 'content_layout.dart';
 import 'details_dropdown.dart';
+import 'notice.dart';
 
 const _noRewards =
     'RevoCred does not have this card’s reward details yet. Check with the issuer.';
@@ -44,11 +45,7 @@ class IssuerTermsLink extends StatelessWidget {
       /* Explained below. */
     }
     if (opened || !context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Could not open this link. Please try again.'),
-      ),
-    );
+    showNotice(context, 'Could not open this link. Please try again.');
   }
 }
 

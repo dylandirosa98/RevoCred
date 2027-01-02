@@ -14,6 +14,7 @@ import '../../../shared/widgets/card_terms_sections.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/credit_card_view.dart';
 import '../../../shared/widgets/issuer_mark.dart';
+import '../../../shared/widgets/notice.dart';
 
 /// Opens the read-only details of any catalog card, owned or not. Resolves to
 /// true when the user added the card to their wallet from the sheet.
@@ -153,17 +154,17 @@ class _CatalogCardDetailsSheetState
         .addCard(widget.card.id);
     if (!mounted) return;
     setState(() => adding = false);
-    if (added) {
-      Navigator.pop(context, true);
+    if (!added) {
+      showNotice(
+        context,
+        ref.read(appControllerProvider).error ?? 'Could not add this card.',
+      );
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ref.read(appControllerProvider).error ?? 'Could not add this card.',
-        ),
-      ),
-    );
+    // Closing the sheet meanwhile must not close the page under it as well.
+    if (ModalRoute.of(context)?.isCurrent != false) {
+      Navigator.pop(context, true);
+    }
   }
 }
 

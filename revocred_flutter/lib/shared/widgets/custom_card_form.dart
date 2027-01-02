@@ -252,7 +252,8 @@ class _CustomCardFormState extends State<_CustomCardForm> {
     if (widget.onSave case final save?) {
       setState(() => saving = true);
       final error = await save(card);
-      if (!mounted) return;
+      // Closing the form meanwhile must not close the page under it as well.
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
       if (error != null) {
         setState(() {
           saving = false;
