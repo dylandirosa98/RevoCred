@@ -211,10 +211,22 @@ class AppController extends Notifier<AppState> {
         return;
       }
       _loadedAt = DateTime.now();
-      state = state.copyWith(data: data);
+      state = state.copyWith(data: _withShownMessages(data));
     } catch (_) {
       /* See above. */
     }
+  }
+
+  /// Keeps the conversation on screen when only that part did not load.
+  AppData _withShownMessages(AppData data) {
+    final shown = state.data;
+    if (data.messagesLoaded ||
+        shown == null ||
+        !state.isAuthenticated ||
+        shown.profile.email != data.profile.email) {
+      return data;
+    }
+    return data.copyWith(messages: shown.messages);
   }
 
   Future<void> refresh() {
@@ -281,7 +293,7 @@ class AppController extends Notifier<AppState> {
       state = state.copyWith(
         isAuthenticated: true,
         isLoading: false,
-        data: data,
+        data: _withShownMessages(data),
         clearError: true,
         actionMessage: notice,
       );

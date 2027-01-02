@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -281,5 +282,15 @@ func TestBasicAnswersNameTheCardHomeNames(t *testing.T) {
 	empty, _ := NewDeterministicProvider().Reply(context.Background(), "Which card for dining?", Context{})
 	if !strings.Contains(empty.Text, "Add the cards you own") {
 		t.Errorf("empty wallet: %s", empty.Text)
+	}
+}
+
+// A comparison has an empty first heading. Losing it would put one card's
+// numbers under the other card's name.
+func TestComparisonTableKeepsEachCardsNumbers(t *testing.T) {
+	blocks := ParseReply("| | Amex Gold | Platinum |\n|---|---|---|\n| Annual fee | $325 | $895 |\n| Dining | 4x | |", snapshot{})
+	want := []string{"Annual fee: Amex Gold $325, Platinum $895", "Dining: Amex Gold 4x"}
+	if len(blocks) != 1 || !slices.Equal(blocks[0].Items, want) {
+		t.Fatalf("blocks = %+v, want items %q", blocks, want)
 	}
 }

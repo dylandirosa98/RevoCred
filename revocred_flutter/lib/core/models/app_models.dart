@@ -668,6 +668,7 @@ class StrategyPlan {
 class AppData {
   const AppData({
     required this.profile,
+    this.messagesLoaded = true,
     required this.wallet,
     required this.catalog,
     required this.roadmap,
@@ -738,6 +739,7 @@ class AppData {
     required List<dynamic> messages,
     required String email,
     String displayNameFallback = '',
+    bool messagesLoaded = true,
   }) {
     final profileJson =
         (json['profile'] as Map?)?.cast<String, dynamic>() ??
@@ -816,6 +818,7 @@ class AppData {
     final savedDisplayName =
         profileJson['display_name']?.toString().trim() ?? '';
     return AppData(
+      messagesLoaded: messagesLoaded,
       profile: UserProfile.fromJson({
         ...profileJson,
         if (savedDisplayName.isEmpty && displayNameFallback.trim().isNotEmpty)
@@ -876,6 +879,10 @@ class AppData {
   final List<CreditCard> wallet;
   final List<CreditCard> catalog;
   final List<RoadmapStep> roadmap;
+
+  /// False when the server could not give the conversation, so [messages] says
+  /// nothing about it.
+  final bool messagesLoaded;
   final List<ChatMessage> messages;
   final List<String> quickPrompts;
   final int pointsValue;

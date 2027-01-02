@@ -81,6 +81,23 @@ void main() {
     expect(started.nextCard, 'Freedom Flex');
   });
 
+  test('another bank\'s Strata or Savor covers nothing', () {
+    for (final code in ['S10', 'S12', 'S14', 'S17']) {
+      for (final name in ['Union Bank Strata', 'Union Bank Savor']) {
+        final plan = buildPlaybook(
+          code: code,
+          walletNames: [name],
+          monthlySpend: const {'other': 100},
+        );
+        expect(
+          plan!.steps.where((step) => step.status == 'have'),
+          isEmpty,
+          reason: '$code $name',
+        );
+      }
+    }
+  });
+
   test('Strata and Strata Premier never cover each other', () {
     final got = buildPlaybook(
       code: 'S17',

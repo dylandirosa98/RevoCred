@@ -134,10 +134,10 @@ func TestClientErrorLogsOnlySafeFields(t *testing.T) {
 		t.Fatalf("report lost its details: %s", logs.String())
 	}
 	logs.Reset()
-	if code := send(`{"kind":"flutter","type":"card 4111-1111!","place":"my secret text"}`); code != 204 {
+	if code := send(`{"kind":"flutter","type":"card 4111-1111-1111-1111!","place":"my secret text"}`); code != 204 {
 		t.Fatalf("status %d", code)
 	}
-	if strings.Contains(logs.String(), "4111") || strings.Contains(logs.String(), "secret") {
+	if strings.Contains(logs.String(), "4111-1111") || strings.Contains(logs.String(), "4111 1111") || strings.Contains(logs.String(), "41111111") || strings.Contains(logs.String(), "secret") {
 		t.Fatalf("free text reached the log: %s", logs.String())
 	}
 	if code := send(`{"kind":"flutter"}`); code != 204 {

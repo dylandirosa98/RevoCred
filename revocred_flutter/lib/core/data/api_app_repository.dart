@@ -422,6 +422,7 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
     return AppData.fromApiJson(
       payload.cast<String, dynamic>(),
       messages: messagesPayload is List ? messagesPayload : const [],
+      messagesLoaded: messagesPayload is List,
       email: _emailProvider() ?? '',
       // Supabase stores the name at account creation. Use it only when the API
       // profile has no name yet, such as during the first post-sign-up refresh.
@@ -620,6 +621,9 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
           'ai_consent_version': ?aiConsentVersion,
           if (basicAtLimit) 'basic_at_limit': true,
           'retry_after': ?retryAfter,
+          // This app stops an answer with stopMessage, so a broken connection
+          // alone must not end it.
+          'keep_answer': true,
         });
         // The server answers within 45 seconds; keep-alives arrive every 10.
         return _http.send(request).timeout(const Duration(seconds: 55));

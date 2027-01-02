@@ -36,6 +36,10 @@ type chatInput struct {
 	// RetryAfter is set when the same message is sent again after the
 	// connection broke. It is the newest message the app has, or empty.
 	RetryAfter *string `json:"retry_after"`
+	// KeepAnswer says the app has a Stop button that tells the server. Only
+	// then does a broken connection leave the answer running; an older app
+	// stops by closing the connection.
+	KeepAnswer bool `json:"keep_answer"`
 
 	// privateRemoved says that Content no longer has a number the member typed.
 	privateRemoved bool
@@ -88,10 +92,29 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID := authenticatedUser(r.Context()).ID
+	deadline, limited := r.Context().Deadline()
+	if !limited {
+		deadline = time.Now().Add(chatRequestTimeout)
+	}
+	// The answer is finished and saved even if the connection breaks, for
+	// example because the phone was locked. Only Stop ends it early.
+	parent := r.Context()
+	if input.KeepAnswer {
+		parent = context.WithoutCancel(parent)
+	}
+	flightContext, stop := context.WithDeadline(parent, deadline)
+	defer stop()
+	r = r.WithContext(flightContext)
+	flight := a.flights.begin(userID, input.Content, stop)
+	defer a.flights.finish(flight)
 	if input.RetryAfter != nil {
 		// The first attempt may have been answered after the connection broke.
 		// Showing that answer costs nothing and keeps the chat free of doubles.
-		messages, err := a.answeredBefore(r.Context(), userID, input.Content, *input.RetryAfter)
+		messages, err := a.answeredBefore(r.Context(), flight, *input.RetryAfter)
+		if errors.Is(r.Context().Err(), context.Canceled) {
+			writeChatStopped(w, r)
+			return
+		}
 		if err != nil {
 			a.internalError(w, r, err)
 			return
@@ -101,16 +124,6 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// From here the answer is finished and saved even if the connection breaks,
-	// for example because the phone was locked. Only Stop ends it early.
-	deadline, limited := r.Context().Deadline()
-	if !limited {
-		deadline = time.Now().Add(chatRequestTimeout)
-	}
-	flightContext, stop := context.WithDeadline(context.WithoutCancel(r.Context()), deadline)
-	defer stop()
-	r = r.WithContext(flightContext)
-	defer a.flights.begin(userID, input.Content, stop)()
 	var provider chat.Provider
 	if input.AIConsentVersion != "" {
 		// An explicit version must match exactly; a stale one never authorises
@@ -205,7 +218,9 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	history := make([]chat.Turn, 0, len(recent))
 	for _, message := range recent {
-		history = append(history, chat.Turn{Role: message.Role, Content: message.Content})
+		// Messages saved by an older version may still hold a card number.
+		content, _ := chat.WithoutCardNumbers(message.Content)
+		history = append(history, chat.Turn{Role: message.Role, Content: content})
 	}
 	grounded := chat.Context{
 		SessionID:       userID,
@@ -264,7 +279,7 @@ func (a *API) runChat(w http.ResponseWriter, r *http.Request, provider chat.Prov
 			return
 		}
 		if errors.Is(r.Context().Err(), context.Canceled) {
-			writeError(w, r, http.StatusConflict, "chat_stopped", "The answer was stopped.", nil)
+			writeChatStopped(w, r)
 			return
 		}
 		messages, err := save(r.Context(), reply, chatMode(provider, reply))
@@ -308,6 +323,10 @@ func (a *API) streamError(stream *chatStream, r *http.Request, err error) {
 	stream.send("error", map[string]any{"error": map[string]string{
 		"code": code, "message": message, "request_id": requestIDFromContext(r.Context()),
 	}})
+}
+
+func writeChatStopped(w http.ResponseWriter, r *http.Request) {
+	writeError(w, r, http.StatusConflict, "chat_stopped", "The answer was stopped.", nil)
 }
 
 // chatStream serialises event writes from the handler, the provider's

@@ -17,6 +17,8 @@ func (a *API) chatConsent(w http.ResponseWriter, r *http.Request) {
 			a.internalError(w, r, err)
 			return
 		}
+		// An answer being written was still using the permission.
+		a.flights.stop(r.Context(), user)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

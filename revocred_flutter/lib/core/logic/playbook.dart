@@ -571,8 +571,8 @@ String? _matchWallet(String target, List<String> held) {
 
 String _family(String name) {
   final key = _normalize(name);
-  if (key.contains('savor')) return 'savor';
-  if (key.contains('quicksilver')) return 'quicksilver';
+  if (_ownBrand(key, 'savor', 'capitalone')) return 'savor';
+  if (_ownBrand(key, 'quicksilver', 'capitalone')) return 'quicksilver';
   if (key.contains('freedomrise') || key == 'rise') return 'freedomrise';
   if (key.contains('freedomflex') || key == 'flex') return 'freedomflex';
   if (key.contains('freedomunlimited') || key == 'unlimited') {
@@ -590,10 +590,18 @@ String _family(String name) {
   // Strata Premier (\$95 travel card) and Strata (\$0) are different products;
   // one must never cover the other's ladder role.
   if (key.contains('stratapremier')) return 'stratapremier';
-  if (key.contains('strata')) return 'strata';
+  if (_ownBrand(key, 'strata', 'citi')) return 'strata';
   // Any current Bilt card already routes rent or mortgage through Bilt.
   if (key.contains('bilt')) return 'bilt';
   return key;
+}
+
+// Mirrors ownBrand in the API: the product word comes first, with or without
+// its own bank in front. "Union Bank Strata" is not Citi's Strata.
+bool _ownBrand(String key, String product, String bank) {
+  final rest = key.startsWith('the') ? key.substring(3) : key;
+  return (rest.startsWith(bank) ? rest.substring(bank.length) : rest)
+      .startsWith(product);
 }
 
 // Mirrors amexMetal in the API: other banks' "Gold" and "Platinum" cards, and

@@ -44,6 +44,10 @@ Future<bool> sendRevoMessage(
   final account = repository.accountEmail;
   final messenger = ScaffoldMessenger.of(context);
   final progress = ref.read(chatProgressProvider.notifier);
+  // A question belongs to the account it was asked from. What happens to it
+  // after that account is gone is not for the next person on this phone.
+  bool sameAccount() =>
+      app.sessionGeneration == session && repository.accountEmail == account;
   // Whether the chat is on screen to show what happens.
   var inChat = !openChat;
   progress.clear();
@@ -67,8 +71,7 @@ Future<bool> sendRevoMessage(
         final choice = await showChatConsentSheet(context, consent.disclosure);
         if (choice == null || !context.mounted) return false;
         if (choice) {
-          if (app.sessionGeneration != session ||
-              repository.accountEmail != account) {
+          if (!sameAccount()) {
             throw const ChatSendException(
               'account_changed',
               'Your account changed. Send again from the current account.',
@@ -79,8 +82,7 @@ Future<bool> sendRevoMessage(
         }
       }
       if (!context.mounted) return false;
-      if (app.sessionGeneration != session ||
-          repository.accountEmail != account) {
+      if (!sameAccount()) {
         throw const ChatSendException(
           'account_changed',
           'Your account changed. Send again from the current account.',
@@ -99,8 +101,11 @@ Future<bool> sendRevoMessage(
           // elsewhere the member simply gets a basic answer.
           basicAtLimit: !ref.read(subscriptionServiceProvider).available,
           expectedSessionGeneration: session,
-          onStatus: progress.waiting,
+          onStatus: (label) {
+            if (sameAccount()) progress.waiting(label);
+          },
         );
+        if (!sameAccount()) return false;
         progress.answered();
         // Profile shows how many AI answers are left today.
         ref.invalidate(aiPlanProvider);
@@ -114,9 +119,11 @@ Future<bool> sendRevoMessage(
     return false;
   } catch (error) {
     final message = chatErrorMessage(error);
-    if (inChat) {
+    if (inChat && sameAccount()) {
       progress.failed(prompt, message);
-    } else if (messenger.mounted) {
+    } else if (messenger.mounted &&
+        (sameAccount() ||
+            error is ChatSendException && error.code == 'account_changed')) {
       messenger.showSnackBar(SnackBar(content: Text(message)));
     }
     // A free member out of AI answers is offered REVO AI, but only where the
@@ -131,6 +138,8 @@ Future<bool> sendRevoMessage(
     return false;
   } finally {
     gate.busy = false;
+    // However this ended, nothing is being answered any more.
+    progress.settle();
   }
 }
 

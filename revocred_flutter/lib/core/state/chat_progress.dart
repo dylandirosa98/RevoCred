@@ -28,9 +28,24 @@ final chatProgressProvider =
 class ChatProgressNotifier extends Notifier<ChatProgress> {
   @override
   ChatProgress build() {
-    // Nothing of one account stays for the next.
-    ref.watch(appControllerProvider.select((state) => state.isAuthenticated));
+    // Nothing of one account stays for the next, also when a link signs in
+    // another account without signing out first.
+    final app = ref.read(appControllerProvider.notifier);
+    var session = app.sessionGeneration;
+    ref.listen(appControllerProvider, (before, now) {
+      if (app.sessionGeneration == session &&
+          before?.isAuthenticated == now.isAuthenticated) {
+        return;
+      }
+      session = app.sessionGeneration;
+      state = const ChatProgress();
+    });
     return const ChatProgress();
+  }
+
+  /// Ends the wait when nothing else has: an answer or a problem stays.
+  void settle() {
+    if (ref.mounted && state.waiting) clear();
   }
 
   void waiting(String status) =>
