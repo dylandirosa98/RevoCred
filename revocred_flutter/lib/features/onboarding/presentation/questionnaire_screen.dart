@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/logic/person_name.dart';
+import '../../../core/data/app_repository.dart';
 import '../../../core/data/onboarding_draft_store.dart';
 import '../../../core/logic/card_line.dart';
 import '../../../core/logic/card_search.dart';
@@ -88,9 +89,9 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
     });
   }
 
-  /// Keeps a visitor's unfinished answers on this device, so closing the app or
-  /// reloading the page does not start them over. Members already have saved
-  /// answers, and a retake only counts once it is finished.
+  /// Keeps unfinished answers on this device, so closing the app or reloading
+  /// the page does not start someone over. A retake is not kept: the member
+  /// already has saved answers, and new ones only count once finished.
   @override
   void setState(VoidCallback fn) {
     super.setState(fn);
@@ -102,13 +103,27 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
   void _saveProgress() {
     _progressTimer?.cancel();
     _progressTimer = null;
-    if (!mounted || ref.read(appControllerProvider).isAuthenticated) return;
+    if (!mounted) return;
+    final state = ref.read(appControllerProvider);
+    if (state.isAuthenticated && state.data?.questionnaireAnswers != null) {
+      return;
+    }
     unawaited(
       ref
           .read(onboardingDraftStoreProvider)
-          .saveProgress(_answers(), step: step, noCards: cardsConfirmed),
+          .saveProgress(
+            _answers(),
+            step: step,
+            noCards: cardsConfirmed,
+            email: _progressOwner,
+          ),
     );
   }
+
+  /// Unfinished answers belong to this account, or to a visitor without one.
+  String? get _progressOwner => ref.read(appControllerProvider).isAuthenticated
+      ? ref.read(appRepositoryProvider).accountEmail?.trim().toLowerCase()
+      : null;
 
   // A signed-out visitor's wallet is demo data, not cards they own. Only a real
   // account or the visitor's own preview may prefill or extend the card list.
@@ -144,12 +159,15 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         if (!mounted) return;
       }
       final state = ref.read(appControllerProvider);
-      final progress = state.isAuthenticated
-          ? null
-          : controller.draftStore.progress;
-      final saved = state.isAuthenticated
+      final finished = state.isAuthenticated
           ? state.data?.questionnaireAnswers
-          : progress?.answers ?? controller.draftStore.answers;
+          : null;
+      final kept = finished == null ? controller.draftStore.progress : null;
+      final progress = kept?.email == _progressOwner ? kept : null;
+      final saved =
+          finished ??
+          progress?.answers ??
+          (state.isAuthenticated ? null : controller.draftStore.answers);
       setState(() {
         catalogReady = true;
         loadError = null;
@@ -180,7 +198,7 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         }
         // A member's searched cards are in their wallet by now; a visitor's
         // exist only in the answers.
-        if (!state.isAuthenticated && saved != null) {
+        if ((!state.isAuthenticated || progress != null) && saved != null) {
           addedFromIndex.addAll(saved.addedCards);
         }
         final displayName = saved?.displayName.trim().isNotEmpty == true
@@ -196,7 +214,10 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
         if (state.isAuthenticated || saved != null) {
           existingCardIds.addAll(
             state.isAuthenticated && hasOwnWallet(state)
-                ? state.data!.wallet.map((card) => card.id)
+                ? {
+                    for (final card in state.data!.wallet) card.id,
+                    ...?progress?.answers.existingCardIds,
+                  }
                 : saved!.existingCardIds,
           );
         }
@@ -867,6 +888,14 @@ class _QuestionnaireScreenState extends ConsumerState<QuestionnaireScreen> {
                     child: const Text('Add'),
                   ),
           ),
+        if (query.length >= 2 && indexResults.length >= cardIndexLimit)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'There are more matches. Type more of the card name to find yours.',
+              style: TextStyle(fontSize: 12, color: product.muted),
+            ),
+          ),
         if (indexError != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1178,27 +1207,30 @@ class _SpendSlider extends StatelessWidget {
                 semanticFormatterCallback: (next) {
                   final amount = SpendScale.amountAt(next);
                   return amount == max
-                      ? r'$5,000 or more per month'
-                      : '\$${_money(amount)} per month';
+                      ? '$label, \$5,000 or more per month'
+                      : '$label, \$${_money(amount)} per month';
                 },
                 onChanged: (next) => onChanged(SpendScale.amountAt(next)),
               ),
             ),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  r'$0',
-                  style: TextStyle(color: product.muted, fontSize: 11),
-                ),
-                Text(
-                  '\$${_money(SpendScale.amountAt(SpendScale.divisions / 2))}',
-                  style: TextStyle(color: product.muted, fontSize: 11),
-                ),
-                Text(
-                  r'$5,000+',
-                  style: TextStyle(color: product.muted, fontSize: 11),
-                ),
+                // Equal parts, so the middle label sits under the middle.
+                for (final (text, align) in [
+                  (r'$0', TextAlign.left),
+                  (
+                    '\$${_money(SpendScale.amountAt(SpendScale.divisions / 2))}',
+                    TextAlign.center,
+                  ),
+                  (r'$5,000+', TextAlign.right),
+                ])
+                  Expanded(
+                    child: Text(
+                      text,
+                      textAlign: align,
+                      style: TextStyle(color: product.muted, fontSize: 11),
+                    ),
+                  ),
               ],
             ),
           ],

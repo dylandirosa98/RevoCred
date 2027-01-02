@@ -35,6 +35,8 @@ type CreditRule struct {
 	ReviewedOn       string
 	SourceVerifiedOn string
 	EvidenceVersion  string
+	// EndsOn is the last day (YYYY-MM-DD) of a credit the issuer has limited.
+	EndsOn string
 }
 
 // ReviewedCreditRules returns all human-reviewed recurring credit rules from

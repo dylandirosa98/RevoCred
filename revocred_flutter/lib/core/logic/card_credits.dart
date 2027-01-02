@@ -653,7 +653,8 @@ const _issuerWords = {
 };
 
 final _everythingElse = RegExp(
-  r'\b(?:other|every|everything|everywhere|everyday|all purchases)\b',
+  // "at any other time" belongs to the rate before it.
+  r'\b(?:other(?! times?\b)|every|everything|everywhere|everyday|all purchases)\b',
   caseSensitive: false,
 );
 

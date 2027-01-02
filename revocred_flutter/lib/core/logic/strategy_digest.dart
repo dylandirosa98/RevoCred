@@ -90,6 +90,24 @@ List<String> strategyTopSpending(AppData data) {
   ];
 }
 
+/// What a card is for. A card whose rates the member typed has no written use,
+/// so its best rates say it.
+String cardUseLabel(CreditCard card) {
+  if (card.bestUse.trim().isNotEmpty) return card.bestUse.trim();
+  if (card.termsUnknown) return 'No rates entered';
+  final base = card.modeledRates['other'] ?? 1;
+  final best =
+      card.modeledRates.entries
+          .where((entry) => entry.key != 'other' && entry.value > base)
+          .toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+  if (best.isEmpty) return 'Everyday spending';
+  final words = [
+    for (final entry in best.take(2)) entry.key.replaceAll('_', ' '),
+  ].join(' and ');
+  return '${words[0].toUpperCase()}${words.substring(1)}';
+}
+
 /// A spending key as the questionnaire and the report name it.
 String spendingCategoryLabel(String key) => switch (key) {
   'housing' => 'Rent or mortgage',

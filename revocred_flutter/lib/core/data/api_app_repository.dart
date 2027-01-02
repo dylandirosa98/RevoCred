@@ -229,7 +229,10 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
         Uri.parse(
           '${baseUrl.replaceFirst(RegExp(r'/$'), '')}/v1/public/card-index',
         ).replace(
-          queryParameters: {if (query.trim().isNotEmpty) 'q': query.trim()},
+          queryParameters: {
+            if (query.trim().isNotEmpty) 'q': query.trim(),
+            'limit': '$cardIndexLimit',
+          },
         );
     final json = await _request(
       'GET',
@@ -584,6 +587,7 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
     String prompt, {
     String? aiConsentVersion,
     bool basicAtLimit = false,
+    String? retryAfter,
   }) {
     final abort = Completer<void>();
     void cancel() {
@@ -607,6 +611,7 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
           'content': prompt,
           'ai_consent_version': ?aiConsentVersion,
           if (basicAtLimit) 'basic_at_limit': true,
+          'retry_after': ?retryAfter,
         });
         // The server answers within 45 seconds; keep-alives arrive every 10.
         return _http.send(request).timeout(const Duration(seconds: 55));
@@ -680,6 +685,11 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
   @override
   Future<void> revokeChatConsent() async {
     await _chatRequest('DELETE', '/v1/chat/consent');
+  }
+
+  @override
+  Future<void> stopMessage() async {
+    await _chatRequest('DELETE', '/v1/chat/messages/pending');
   }
 
   @override

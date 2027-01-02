@@ -51,11 +51,11 @@ func TestBasicProviderAnswersFromPlanFacts(t *testing.T) {
 	}{
 		{prompt: "What does Freedom Flex earn?", want: "Freedom Flex", notWant: "Freedom Unlimited"},
 		{prompt: "Tell me about the Venture X", want: "Venture X"},
-		{prompt: "What's my wallet score?", want: "not creditworthiness"},
-		{prompt: "What are my total annual fees?", want: "annual fees total"},
+		{prompt: "What's my wallet score?", want: "not your credit score"},
+		{prompt: "What are my total annual fees?", want: "a year in annual fees"},
 		{prompt: "Which card should I use for dining?", want: "dining", notWant: "Travel Rewards"},
 		{prompt: "Best card for travel?", notWant: "Travel Rewards"},
-		{prompt: "Can you write me a poem?", want: "Basic mode can explain"},
+		{prompt: "Can you write me a poem?", want: "Without AI, REVO can tell you"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.prompt, func(t *testing.T) {
@@ -98,7 +98,7 @@ func TestBasicFallbackDoesNotSubstituteAnotherProductOrWalletFees(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(reply.Text, "Known active-wallet annual fees") || strings.Contains(question, "Robinhood") && strings.Contains(reply.Text, "Amex Gold") {
+		if strings.Contains(reply.Text, "a year in annual fees") || strings.Contains(question, "Robinhood") && strings.Contains(reply.Text, "Amex Gold") {
 			t.Fatalf("fallback substituted unrelated wallet/product facts for %q: %s", question, reply.Text)
 		}
 	}

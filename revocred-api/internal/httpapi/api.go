@@ -53,6 +53,7 @@ type API struct {
 	revenueCatAllowSandbox bool
 	subscribers            SubscriberLookup
 	moderationNotifier     ModerationNotifier
+	flights                chatFlights
 }
 
 func New(
@@ -143,6 +144,7 @@ func New(
 	api.protected(mux, "PUT /v1/chat/consent", api.chatConsent)
 	api.protected(mux, "DELETE /v1/chat/consent", api.chatConsent)
 	api.protected(mux, "DELETE /v1/chat/messages", api.clearChat)
+	api.protected(mux, "DELETE /v1/chat/messages/pending", api.stopMessage)
 	api.protected(mux, "POST /v1/chat/messages/{id}/feedback", api.chatFeedback)
 	api.protected(mux, "GET /v1/ai-plan", api.aiPlan)
 	api.protected(mux, "POST /v1/ai-plan/refresh", api.refreshAIPlan)

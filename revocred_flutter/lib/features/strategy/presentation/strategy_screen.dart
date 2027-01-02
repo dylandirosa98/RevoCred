@@ -107,7 +107,7 @@ class _StrategyScreenState extends ConsumerState<StrategyScreen> {
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
-            labelText: 'Card, bank or reward',
+            labelText: 'Card or bank',
             suffixIcon: query.isEmpty
                 ? null
                 : IconButton(

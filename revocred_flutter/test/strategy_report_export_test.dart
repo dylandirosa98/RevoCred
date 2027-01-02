@@ -62,6 +62,24 @@ void main() {
     );
   });
 
+  test('a name the report font cannot draw is left out', () async {
+    final data = createDemoAppData();
+    Future<int> size(String name) async => (await buildStrategyReportPdf(
+      data.copyWith(
+        profile: UserProfile(
+          name: name,
+          strategy: 'S16',
+          goal: 'Travel',
+          topSpendCategories: 'dining',
+          nextTarget: 'Freedom Flex',
+          email: '',
+        ),
+      ),
+    )).length;
+    // Both print the same neutral title instead of empty boxes.
+    expect(await size('Ольга'), closeTo(await size('李'), 40));
+  });
+
   test('larger personalized strategies remain a single portrait page', () async {
     final base = createDemoAppData();
     for (final count in [1, 4, 7, 12]) {

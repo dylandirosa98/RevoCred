@@ -293,11 +293,16 @@ func TestOtherBanksCardsDoNotCoverAPlanRole(t *testing.T) {
 		{"Capital One", "Platinum Secured", ""},
 		{"Citi", "AAdvantage Platinum Select", ""},
 		{"Some Bank", "Gold", ""},
+		{"Citi", "Strata", "Strata"},
+		{"Citibank", "Citi Strata℠ Card", "Strata"},
+		{"Member entered", "Strata", ""},
+		{"Capital One", "Capital One Savor Cash Rewards", "Savor"},
+		{"Some Bank", "Savor", ""},
 		{"Enterprise Bank", "Enterprise Bank Visa", ""},
 		{"Sunrise Credit Union", "Sunrise Credit Union Visa", ""},
 	} {
 		name := HeldName(held.issuer, held.name)
-		for _, role := range []string{"Amex Gold", "Platinum", "Freedom Rise"} {
+		for _, role := range []string{"Amex Gold", "Platinum", "Freedom Rise", "Strata", "Savor"} {
 			match, _ := matchWallet(role, []string{name})
 			if covered := match != ""; covered != (role == held.covers) {
 				t.Errorf("%s %q as %q: covers %s = %v", held.issuer, held.name, name, role, covered)

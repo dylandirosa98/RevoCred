@@ -193,7 +193,7 @@ class _CheckEmailPageState extends State<CheckEmailPage> {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'Can’t find it? Check your spam folder.',
+                      'Can’t find it? Check your spam folder. If you already have an account with this email, we do not send a new one: sign in instead.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: product.muted, height: 1.45),
                     ),

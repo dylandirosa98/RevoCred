@@ -9,6 +9,7 @@ import '../../core/state/app_controller.dart';
 import '../../core/services/subscriptions.dart';
 import '../../core/state/ai_plan.dart';
 import '../../core/state/chat_consent.dart';
+import '../../core/state/chat_progress.dart';
 import '../../features/subscription/presentation/revo_ai_paywall.dart';
 
 class _SendGate {
@@ -24,17 +25,14 @@ final _sendGateProvider = Provider((ref) => _SendGate());
 /// Profile; a guest agrees once per app session. When the notice changes the
 /// member is asked again. Declining sends a basic answer and saves nothing.
 ///
-/// Returns true when the message was answered. Failures are reported as
-/// friendly text through [onError], or a snackbar when it is null; a
-/// cancelled send reports nothing.
+/// Returns true when the message was answered. The chat shows progress and
+/// problems through [chatProgressProvider]; before [openChat] has opened it, a
+/// problem is a snackbar. A cancelled send reports nothing.
 Future<bool> sendRevoMessage(
   BuildContext context,
   WidgetRef ref,
   String value, {
   bool openChat = false,
-  VoidCallback? onSending,
-  ValueChanged<String>? onError,
-  ValueChanged<String>? onStatus,
 }) async {
   final prompt = value.trim();
   final gate = ref.read(_sendGateProvider);
@@ -45,6 +43,10 @@ Future<bool> sendRevoMessage(
   final session = app.sessionGeneration;
   final account = repository.accountEmail;
   final messenger = ScaffoldMessenger.of(context);
+  final progress = ref.read(chatProgressProvider.notifier);
+  // Whether the chat is on screen to show what happens.
+  var inChat = !openChat;
+  progress.clear();
   try {
     final state = ref.read(appControllerProvider);
     if (!state.isAuthenticated && state.data?.isPersonalPreview == true) {
@@ -85,7 +87,8 @@ Future<bool> sendRevoMessage(
         );
       }
       if (openChat && attempt == 0) context.go('/revo');
-      onSending?.call();
+      inChat = true;
+      progress.waiting('REVO is thinking…');
       try {
         // The explicit version makes the server refuse rather than silently
         // downgrade if the notice changed after it was shown.
@@ -96,19 +99,23 @@ Future<bool> sendRevoMessage(
           // elsewhere the member simply gets a basic answer.
           basicAtLimit: !ref.read(subscriptionServiceProvider).available,
           expectedSessionGeneration: session,
-          onStatus: onStatus,
+          onStatus: progress.waiting,
         );
+        progress.answered();
+        // Profile shows how many AI answers are left today.
+        ref.invalidate(aiPlanProvider);
         return true;
       } on ChatSendException catch (error) {
         if (error.code != 'ai_consent_changed' || attempt > 0) rethrow;
       }
     }
   } on ChatCancelledException {
+    progress.clear();
     return false;
   } catch (error) {
     final message = chatErrorMessage(error);
-    if (onError != null) {
-      onError(message);
+    if (inChat) {
+      progress.failed(prompt, message);
     } else if (messenger.mounted) {
       messenger.showSnackBar(SnackBar(content: Text(message)));
     }

@@ -419,6 +419,7 @@ class MockAppRepository implements AppRepository, AIPlanSource {
     String prompt, {
     String? aiConsentVersion,
     bool basicAtLimit = false,
+    String? retryAfter,
   }) async* {
     yield const ChatStatusEvent('thinking', 'Thinking…');
     final reply = await sendMessage(prompt, aiConsentVersion: aiConsentVersion);
@@ -440,6 +441,9 @@ class MockAppRepository implements AppRepository, AIPlanSource {
 
   @override
   Future<void> revokeChatConsent() async => _chatConsentVersion = '';
+
+  @override
+  Future<void> stopMessage() async {}
 
   @override
   Future<void> clearChatHistory() async {

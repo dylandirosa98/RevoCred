@@ -380,6 +380,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a bank with many cards shows them all on request', (
+    tester,
+  ) async {
+    await _pumpCards(
+      tester,
+      '/cards?search=1',
+      repository: _BigBankRepository(),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('wallet-card-search')),
+      'Big Bank',
+    );
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.text('Big Bank Card 12'), findsOneWidget);
+    expect(find.text('Big Bank Card 13'), findsNothing);
+    final more = find.byKey(const ValueKey('wallet-search-more'));
+    expect(find.text('Show 38 more'), findsOneWidget);
+    await tester.ensureVisible(more);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.text('Big Bank Card 50'), findsOneWidget);
+    expect(find.textContaining('Type more of the card name'), findsOneWidget);
+  });
+
+  testWidgets('the fee month can be seen and changed on the card', (
+    tester,
+  ) async {
+    await _pumpCards(tester, '/cards');
+    final button = find.byKey(const ValueKey('fee-month-amex-gold'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('renewal-month-option-3')));
+    await tester.pumpAndSettle();
+    expect(find.text('March (change)'), findsOneWidget);
+  });
+
   testWidgets('Home search reopens card search after it was closed', (
     tester,
   ) async {
@@ -435,5 +474,24 @@ class _ReferenceSearchRepository extends MockAppRepository {
       sourceUrl: 'https://www.bankofamerica.com/',
       sourceCapturedOn: '2026-09-30',
     ),
+  ];
+}
+
+class _BigBankRepository extends MockAppRepository {
+  @override
+  Future<List<ReferenceCard>> searchCardIndex(String query) async => [
+    for (var i = 1; i <= 50; i++)
+      ReferenceCard(
+        id: 'big-$i',
+        issuer: 'Big Bank',
+        name: 'Big Bank Card $i',
+        network: 'Visa',
+        rewardsType: 'unknown',
+        annualFeeCents: 0,
+        rewardRates: const {},
+        termsStatus: 'partial',
+        sourceUrl: '',
+        sourceCapturedOn: '',
+      ),
   ];
 }

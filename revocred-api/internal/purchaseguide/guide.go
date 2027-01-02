@@ -190,6 +190,11 @@ func sortOptions(options []Option) {
 		if a.CashEquivalentRate != b.CashEquivalentRate {
 			return a.CashEquivalentRate > b.CashEquivalentRate
 		}
+		// On a tie, a card with a rate for this purchase comes before one that
+		// earns the same on everything.
+		if a.BaseRate != b.BaseRate {
+			return b.BaseRate
+		}
 		if a.CardName != b.CardName {
 			return a.CardName < b.CardName
 		}

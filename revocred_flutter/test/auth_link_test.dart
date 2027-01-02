@@ -4,7 +4,9 @@ import 'package:http/http.dart' as http;
 import 'package:revocred_flutter/app.dart';
 import 'package:revocred_flutter/core/config/app_config.dart';
 import 'package:revocred_flutter/core/data/auth_link.dart';
+import 'package:revocred_flutter/core/data/demo_seed.dart';
 import 'package:revocred_flutter/core/data/mock_app_repository.dart';
+import 'package:revocred_flutter/core/models/app_models.dart';
 import 'package:revocred_flutter/core/logic/auth_error.dart';
 import 'package:revocred_flutter/core/router/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -97,6 +99,37 @@ void main() {
     expect(find.text('Welcome back'), findsOneWidget);
   });
 
+  testWidgets('a reset link for someone else is explained while signed in', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final inbox = AuthLinkInbox()
+      ..accepts(Uri.parse('$_app?recovery=true&code=abc'))
+      ..failed(const AuthException('Code verifier could not be found'));
+    appRouter.go('/welcome');
+    await tester.pumpWidget(
+      RevoCredBootstrap(
+        config: const AppConfig(useMocks: false),
+        repository: _SignedInLinkRepository(inbox),
+        preferences: await SharedPreferences.getInstance(),
+      ),
+    );
+    // The account takes a while to load and then replaces the page.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(
+      appRouter.routeInformationProvider.value.uri.path,
+      isNot('/welcome'),
+    );
+    expect(
+      find.textContaining('You are still signed in as bianca@example.test'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('link-problem-action')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('still signed in'), findsNothing);
+  });
+
   test('sign-in errors never show raw library text', () {
     final offline = AuthRetryableFetchException(
       message:
@@ -131,4 +164,15 @@ class _LinkRepository extends MockAppRepository {
   bool get isAuthenticated => false;
   @override
   Stream<AuthLinkEvent> get linkEvents => inbox.events;
+}
+
+class _SignedInLinkRepository extends _LinkRepository {
+  _SignedInLinkRepository(super.inbox);
+  @override
+  bool get isAuthenticated => true;
+  @override
+  String? get accountEmail => 'bianca@example.test';
+  @override
+  Future<AppData> loadAppData() =>
+      Future.delayed(const Duration(seconds: 1), createDemoAppData);
 }

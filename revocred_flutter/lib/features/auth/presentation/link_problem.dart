@@ -48,8 +48,25 @@ Future<String?> showLinkProblem(
   BuildContext context,
   AuthLinkProblem problem, {
   bool signedIn = false,
+  String? account,
 }) async {
-  final copy = linkProblemCopy(problem);
+  final copy = signedIn && problem == AuthLinkProblem.resetElsewhere
+      ? (
+          title: 'This reset link did not open',
+          body:
+              'A reset link only works where it was requested. You are still signed in${account == null ? '' : ' as $account'}.',
+          action: 'OK',
+          path: null,
+        )
+      : signedIn && problem == AuthLinkProblem.expired
+      ? (
+          title: 'This link no longer works',
+          body:
+              'It has expired or was already used. You are still signed in${account == null ? '' : ' as $account'}.',
+          action: 'OK',
+          path: null,
+        )
+      : linkProblemCopy(problem);
   // A signed-in member changes their password in Account settings instead.
   final path = signedIn ? null : copy.path;
   final accepted = await showDialog<bool>(

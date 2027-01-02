@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../logic/card_line.dart';
 import '../logic/money.dart';
 import '../logic/strategy_digest.dart';
 import '../logic/strategy_report_copy.dart';
@@ -30,9 +31,8 @@ Future<Uint8List> buildStrategyReportPdf(
   final font = pw.Font.ttf(
     await rootBundle.load('assets/fonts/SpaceGrotesk.ttf'),
   );
-  final headingFont = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Anton-Regular.ttf'),
-  );
+  final headingFile = await rootBundle.load('assets/fonts/Anton-Regular.ttf');
+  final headingFont = pw.Font.ttf(headingFile);
   final brandFont = pw.Font.ttf(
     await rootBundle.load('assets/fonts/SpaceGrotesk-Bold.ttf'),
   );
@@ -43,8 +43,9 @@ Future<Uint8List> buildStrategyReportPdf(
     theme: pw.ThemeData.withFont(base: font, bold: headingFont),
   );
   final slots = strategyRoadmapSlots(data);
+  final usage = strategyUsageSlots(data);
   final art = <String, pw.MemoryImage>{};
-  for (final slot in slots) {
+  for (final slot in usage) {
     final path = _slotArtAsset(data, slot);
     if (!art.containsKey(path)) {
       art[path] = pw.MemoryImage(
@@ -52,7 +53,13 @@ Future<Uint8List> buildStrategyReportPdf(
       );
     }
   }
-  final digest = strategyDigest(data);
+  // The font has no letters for some scripts, such as Chinese or Russian. A
+  // report without the name is better than one with empty boxes.
+  final letters = TtfParser(headingFile).charToGlyphIndexMap;
+  final ownTitle = strategyDigest(data).title;
+  final title = ownTitle.toUpperCase().runes.every(letters.containsKey)
+      ? ownTitle
+      : 'Your Personalized Credit Card Strategy';
   document.addPage(
     pw.Page(
       pageFormat: const PdfPageFormat(650, double.infinity),
@@ -110,7 +117,7 @@ Future<Uint8List> buildStrategyReportPdf(
                 style: pw.TextStyle(font: headingFont, fontSize: 32),
                 children: [
                   pw.TextSpan(
-                    text: digest.title
+                    text: title
                         .replaceFirst('Credit Card Strategy', '')
                         .toUpperCase(),
                   ),
@@ -297,18 +304,20 @@ Future<Uint8List> buildStrategyReportPdf(
                 children: [
                   _iconHeading('How they work together', 'gear'),
                   pw.SizedBox(height: 8),
-                  for (var start = 0; start < slots.length; start += 3) ...[
+                  for (var start = 0; start < usage.length; start += 3) ...[
                     _columns([
                       for (
                         var i = start;
-                        i < slots.length && i < start + 3;
+                        i < usage.length && i < start + 3;
                         i++
                       )
                         pw.Column(
                           children: [
                             _text(
-                              strategySlotCard(data, slots[i])?.bestUse ??
-                                  slots[i].use,
+                              switch (strategySlotCard(data, usage[i])) {
+                                final card? => cardUseLabel(card),
+                                null => usage[i].use,
+                              },
                               size: 8,
                               bold: true,
                             ),
@@ -317,16 +326,16 @@ Future<Uint8List> buildStrategyReportPdf(
                               width: 85,
                               height: 54,
                               child: pw.Image(
-                                art[_slotArtAsset(data, slots[i])]!,
+                                art[_slotArtAsset(data, usage[i])]!,
                                 fit: pw.BoxFit.contain,
                               ),
                             ),
                             pw.SizedBox(height: 5),
-                            _text(slots[i].displayName, size: 8, bold: true),
+                            _text(usage[i].displayName, size: 8, bold: true),
                             _text(
-                              slots[i].isCovered
+                              usage[i].isCovered
                                   ? 'Ready to use'
-                                  : slots[i].status ==
+                                  : usage[i].status ==
                                         StrategySlotStatus.unavailable
                                   ? 'Not currently recommended'
                                   : 'Once you have it',
@@ -341,29 +350,30 @@ Future<Uint8List> buildStrategyReportPdf(
                 ],
               ),
             ),
-            _box(
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  _iconHeading('Your cards today', 'bars'),
-                  pw.SizedBox(height: 8),
-                  _text(strategyValueExplanation(data), size: 8),
-                  pw.SizedBox(height: 8),
-                  pw.Container(
-                    padding: const pw.EdgeInsets.all(8),
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(color: _purple),
-                      borderRadius: pw.BorderRadius.circular(6),
+            if (data.wallet.isNotEmpty)
+              _box(
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    _iconHeading('Your cards today', 'bars'),
+                    pw.SizedBox(height: 8),
+                    _text(strategyValueExplanation(data), size: 8),
+                    pw.SizedBox(height: 8),
+                    pw.Container(
+                      padding: const pw.EdgeInsets.all(8),
+                      decoration: pw.BoxDecoration(
+                        border: pw.Border.all(color: _purple),
+                        borderRadius: pw.BorderRadius.circular(6),
+                      ),
+                      child: _rewardLine(
+                        'trophy',
+                        'ESTIMATED YEARLY VALUE',
+                        '${formatDollars(data.projectedYearlyValue)}/year',
+                      ),
                     ),
-                    child: _rewardLine(
-                      'trophy',
-                      'ESTIMATED YEARLY VALUE',
-                      '${formatDollars(data.projectedYearlyValue)}/year',
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ]),
           pw.SizedBox(height: 10),
           if (application != null && application.isCurrent) ...[
@@ -645,6 +655,16 @@ pw.Widget _card(
               _text(slot.displayName.toUpperCase(), size: 14, bold: true),
               if (slot.status == StrategySlotStatus.substituted)
                 _text('Covers ${slot.targetName}', size: 8),
+              if (!slot.isCovered && card != null)
+                _text(
+                  [
+                    annualFeeLabel(card.annualFee),
+                    if (strategyCreditNeeded(data, card) case final credit?)
+                      'Needs $credit',
+                  ].join('. '),
+                  size: 9,
+                  bold: false,
+                ),
               pw.SizedBox(height: 5),
               if (slot.status == StrategySlotStatus.unavailable ||
                   slot.status == StrategySlotStatus.substituted)

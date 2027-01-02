@@ -176,6 +176,46 @@ class AppController extends Notifier<AppState> {
     await refresh();
   }
 
+  DateTime? _loadedAt;
+
+  /// Completes when a load that is running now has finished.
+  Future<void> get loaded async {
+    while (_refreshing != null) {
+      await _refreshing;
+    }
+  }
+
+  /// Loads the account again without a loading screen, for changes made on
+  /// another device. Nothing happens when that fails: what is shown stays, and
+  /// the next action reports a real problem.
+  Future<void> catchUp({Duration after = const Duration(minutes: 2)}) async {
+    final loadedAt = _loadedAt;
+    bool busy() =>
+        !state.isAuthenticated ||
+        state.data == null ||
+        state.passwordRecovery ||
+        _refreshing != null ||
+        _pendingChanges.isNotEmpty ||
+        isSendingMessage;
+    if (_config.useMocks || loadedAt == null || busy()) return;
+    if (DateTime.now().difference(loadedAt) < after) return;
+    final generation = _sessionGeneration;
+    final before = state.data;
+    try {
+      final data = await _repository.loadAppData();
+      // A change made meanwhile is newer than this answer.
+      if (generation != _sessionGeneration ||
+          busy() ||
+          !identical(before, state.data)) {
+        return;
+      }
+      _loadedAt = DateTime.now();
+      state = state.copyWith(data: data);
+    } catch (_) {
+      /* See above. */
+    }
+  }
+
   Future<void> refresh() {
     if (_refreshing != null && _refreshGeneration == _sessionGeneration) {
       return _refreshing!;
@@ -231,6 +271,7 @@ class AppController extends Notifier<AppState> {
         }
         if (generation != _sessionGeneration) return;
       }
+      _loadedAt = DateTime.now();
       state = state.copyWith(
         isAuthenticated: true,
         isLoading: false,
@@ -489,6 +530,10 @@ class AppController extends Notifier<AppState> {
 
   VoidCallback? _cancelPendingMessage;
 
+  /// A question whose answer never arrived. The server may have answered it
+  /// all the same, so the next send of the same words asks for that first.
+  ({String prompt, int session})? _unanswered;
+
   /// Whether a REVO message is waiting for its reply.
   bool get isSendingMessage => _cancelPendingMessage != null;
 
@@ -535,6 +580,11 @@ class AppController extends Notifier<AppState> {
     state = state.copyWith(
       data: data.copyWith(messages: [...data.messages, userMessage]),
     );
+    final retryAfter =
+        _unanswered == (prompt: prompt, session: generation) &&
+            state.isAuthenticated
+        ? data.messages.lastOrNull?.id ?? ''
+        : null;
     final done = Completer<ChatDoneEvent>();
     void fail(Object error, [StackTrace? stack]) {
       if (!done.isCompleted) done.completeError(error, stack);
@@ -545,6 +595,7 @@ class AppController extends Notifier<AppState> {
           prompt,
           aiConsentVersion: aiConsentVersion,
           basicAtLimit: basicAtLimit,
+          retryAfter: retryAfter,
         )
         .listen(
           (event) {
@@ -568,6 +619,7 @@ class AppController extends Notifier<AppState> {
     try {
       final result = await done.future;
       if (generation != _sessionGeneration) return;
+      _unanswered = null;
       final current = state.data;
       if (current != null) {
         state = state.copyWith(
@@ -583,8 +635,9 @@ class AppController extends Notifier<AppState> {
           ),
         );
       }
-    } catch (_) {
+    } catch (error) {
       if (generation == _sessionGeneration) {
+        _unanswered = (prompt: prompt, session: generation);
         final current = state.data;
         if (current != null) {
           state = state.copyWith(
@@ -594,6 +647,16 @@ class AppController extends Notifier<AppState> {
                   .toList(),
             ),
           );
+        }
+        if (error is ChatCancelledException && state.isAuthenticated) {
+          // A closed connection alone does not end the answer, because that is
+          // also what a locked phone looks like. Waiting here keeps a late
+          // Stop from ending the next question.
+          try {
+            await _repository.stopMessage().timeout(const Duration(seconds: 3));
+          } catch (_) {
+            /* At worst the answer is saved. */
+          }
         }
       }
       rethrow;
@@ -813,8 +876,8 @@ class AppController extends Notifier<AppState> {
       isLoading: false,
       clearError: true,
       actionMessage: renewalMonth == null
-          ? 'Renewal month cleared.'
-          : 'Renewal month saved.',
+          ? 'Fee month cleared.'
+          : 'Fee month saved.',
     );
   }
 }

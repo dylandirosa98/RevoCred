@@ -36,6 +36,7 @@ class _PlanRepository extends MockAppRepository {
     String prompt, {
     String? aiConsentVersion,
     bool basicAtLimit = false,
+    String? retryAfter,
   }) async* {
     throw const ChatSendException(
       'chat_daily_limit',

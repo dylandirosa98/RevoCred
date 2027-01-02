@@ -74,9 +74,30 @@ func ParseReply(markdown string, facts snapshot) []Block {
 		}
 		start = 0
 	}
+	var header []string
 	for index, raw := range lines {
-		line := strings.TrimSpace(raw)
+		line := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(raw), ">"))
+		if !strings.HasPrefix(line, "|") {
+			header = nil
+		}
 		switch {
+		case rulePattern.MatchString(line):
+			flushBullets()
+		case strings.HasPrefix(line, "|"):
+			// The app has no tables, so each row becomes one list item.
+			cells := tableCells(line)
+			if tableRulePattern.MatchString(line) {
+				continue
+			}
+			if header == nil {
+				flushBullets()
+				header = cells
+				continue
+			}
+			ordered = false
+			if item := clip(stripCharts(tableRow(header, cells)), 360); item != "" {
+				bullets = append(bullets, item)
+			}
 		case line == "":
 			// Models often leave a blank line between numbered items; the list
 			// goes on when its next item follows.
@@ -89,9 +110,9 @@ func ParseReply(markdown string, facts snapshot) []Block {
 			if text := clip(strings.TrimSpace(strings.TrimLeft(line, "#")), 120); text != "" {
 				blocks = append(blocks, Block{Type: "heading", Text: text})
 			}
-		case strings.HasPrefix(line, "#### "):
+		case strings.HasPrefix(line, "####"):
 			flushBullets()
-			if text := clip(strings.TrimPrefix(line, "#### "), 200); text != "" {
+			if text := clip(strings.TrimSpace(strings.TrimLeft(line, "#")), 200); text != "" {
 				blocks = append(blocks, Block{Type: "note", Text: text})
 			}
 		case orderedListPattern.MatchString(line):
@@ -107,12 +128,13 @@ func ParseReply(markdown string, facts snapshot) []Block {
 			if item := clip(stripCharts(orderedListPattern.ReplaceAllString(line, "")), 360); item != "" {
 				bullets = append(bullets, item)
 			}
-		case strings.HasPrefix(line, "- "), strings.HasPrefix(line, "* "):
+		case strings.HasPrefix(line, "- "), strings.HasPrefix(line, "* "), strings.HasPrefix(line, "+ "), strings.HasPrefix(line, "• "):
 			if ordered {
 				flushBullets()
 			}
 			ordered = false
-			if item := clip(stripCharts(line[2:]), 360); item != "" {
+			_, item, _ := strings.Cut(line, " ")
+			if item = clip(stripCharts(item), 360); item != "" {
 				bullets = append(bullets, item)
 			}
 		case strings.HasPrefix(line, "[[chart:"):
@@ -133,6 +155,37 @@ func ParseReply(markdown string, facts snapshot) []Block {
 		return fallbackBlocks()
 	}
 	return blocks
+}
+
+var (
+	rulePattern      = regexp.MustCompile(`^(?:-{3,}|\*{3,}|_{3,})$`)
+	tableRulePattern = regexp.MustCompile(`^\|?[\s:|-]*-[\s:|-]*$`)
+)
+
+func tableCells(line string) []string {
+	cells := strings.Split(strings.Trim(line, "| "), "|")
+	for i := range cells {
+		cells[i] = strings.TrimSpace(cells[i])
+	}
+	return cells
+}
+
+// tableRow reads one table row as a sentence: "Amex Gold: Fee $325, Dining 4x".
+func tableRow(header, cells []string) string {
+	rest := []string{}
+	for i, cell := range cells[1:] {
+		if cell == "" {
+			continue
+		}
+		if i+1 < len(header) && header[i+1] != "" {
+			cell = header[i+1] + " " + cell
+		}
+		rest = append(rest, cell)
+	}
+	if len(rest) == 0 {
+		return cells[0]
+	}
+	return cells[0] + ": " + strings.Join(rest, ", ")
 }
 
 // listNumber is the number an ordered list line starts with, or 0.
@@ -181,8 +234,7 @@ func dropIncompleteEnding(blocks []Block) []Block {
 // never to write an asterisk, so any that slips through is dropped rather than
 // shown to the reader as a literal character.
 func stripEmphasis(value string) string {
-	value = strings.ReplaceAll(value, "*", "")
-	return strings.ReplaceAll(value, "__", "")
+	return strings.NewReplacer("*", "", "__", "", "~~", "", "`", "").Replace(value)
 }
 
 // leakPattern matches wording that exposes how REVO works rather than the

@@ -4,6 +4,24 @@ import 'package:revocred_flutter/core/logic/card_credits.dart';
 import 'support/card_credit_fixtures.dart';
 
 void main() {
+  test('"any other time" is not the everything-else rate', () {
+    final groups = organizeCardDetails(
+      rewards: const [],
+      benefits: const [
+        '12x on hotels booked on cititravel.com',
+        '6x on air travel booked on cititravel.com',
+        '6x at restaurants on Citi Nights (Friday and Saturday)',
+        '3x at restaurants at any other time',
+        '1.5x on all other purchases',
+      ],
+    );
+    expect(groups.topRewards(3), [
+      '12x on hotels booked on cititravel.com',
+      '6x on air travel booked on cititravel.com',
+      '1.5x on all other purchases',
+    ]);
+  });
+
   group('organizeCardDetails', () {
     test('Amex Gold: itemized credits, no earn or fee repeats', () {
       final groups = organizeCardDetails(

@@ -33,6 +33,12 @@ type chatInput struct {
 	// BasicAtLimit asks for a basic answer, instead of an error, once the
 	// member's AI answers for the day are used up.
 	BasicAtLimit bool `json:"basic_at_limit"`
+	// RetryAfter is set when the same message is sent again after the
+	// connection broke. It is the newest message the app has, or empty.
+	RetryAfter *string `json:"retry_after"`
+
+	// privateRemoved says that Content no longer has a number the member typed.
+	privateRemoved bool
 }
 
 func (a *API) decodeChatInput(w http.ResponseWriter, r *http.Request) (chatInput, bool) {
@@ -40,7 +46,7 @@ func (a *API) decodeChatInput(w http.ResponseWriter, r *http.Request) (chatInput
 	if !a.decodeJSON(w, r, &input) {
 		return input, false
 	}
-	input.Content = strings.TrimSpace(input.Content)
+	input.Content, input.privateRemoved = chat.WithoutCardNumbers(strings.TrimSpace(input.Content))
 	if input.Content == "" || utf8.RuneCountInString(input.Content) > 4000 {
 		writeError(w, r, http.StatusUnprocessableEntity, "validation_error", "request validation failed", map[string]string{"content": "must contain 1 to 4000 characters"})
 		return input, false
@@ -82,6 +88,29 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID := authenticatedUser(r.Context()).ID
+	if input.RetryAfter != nil {
+		// The first attempt may have been answered after the connection broke.
+		// Showing that answer costs nothing and keeps the chat free of doubles.
+		messages, err := a.answeredBefore(r.Context(), userID, input.Content, *input.RetryAfter)
+		if err != nil {
+			a.internalError(w, r, err)
+			return
+		}
+		if messages != nil {
+			writeChatMessages(w, r, messages)
+			return
+		}
+	}
+	// From here the answer is finished and saved even if the connection breaks,
+	// for example because the phone was locked. Only Stop ends it early.
+	deadline, limited := r.Context().Deadline()
+	if !limited {
+		deadline = time.Now().Add(chatRequestTimeout)
+	}
+	flightContext, stop := context.WithDeadline(context.WithoutCancel(r.Context()), deadline)
+	defer stop()
+	r = r.WithContext(flightContext)
+	defer a.flights.begin(userID, input.Content, stop)()
 	var provider chat.Provider
 	if input.AIConsentVersion != "" {
 		// An explicit version must match exactly; a stale one never authorises
@@ -100,8 +129,14 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 		// answers; the client asks again when it sees the new version.
 		provider = a.storedConsentProvider(stored)
 	}
+	if chat.NeedsSupport(input.Content) {
+		provider = chat.NewDeterministicProvider()
+	}
 	var reservation store.AIUse
-	limitNote := ""
+	notes := []string{}
+	if input.privateRemoved {
+		notes = append(notes, "I removed the card or ID number from your message. Nobody needs it to answer a question, so never type it in a chat.")
+	}
 	if provider.Mode() != "deterministic" {
 		// Uses given back below never cost the member an answer, so this keeps
 		// repeated failures from reaching the provider without bound.
@@ -115,7 +150,7 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 		}
 		if !use.Allowed && input.BasicAtLimit {
 			provider = chat.NewDeterministicProvider()
-			limitNote = chatLimitNote
+			notes = append(notes, chatLimitNote)
 		} else if !use.Allowed {
 			message := chatDailyLimitMessage
 			if !use.Subscriber {
@@ -173,11 +208,11 @@ func (a *API) postMessage(w http.ResponseWriter, r *http.Request) {
 		Playbook:        bootstrap.Playbook,
 	}
 	a.runChat(w, r, provider, input.Content, grounded, func(ctx context.Context, reply chat.Reply, mode string) ([]domain.ChatMessage, error) {
-		if limitNote != "" {
+		for _, note := range notes {
 			if len(reply.Blocks) == 0 {
 				reply.Blocks = []chat.Block{{Type: "paragraph", Text: reply.Text}}
 			}
-			reply.Blocks = append(reply.Blocks, chat.Block{Type: "note", Text: limitNote})
+			reply.Blocks = append(reply.Blocks, chat.Block{Type: "note", Text: note})
 			reply.Text = chat.RenderText(reply.Blocks)
 		}
 		return a.repository.AppendChatExchange(ctx, userID, input.Content, reply.Text, replyBlocks(reply), mode)
@@ -215,6 +250,10 @@ func (a *API) runChat(w http.ResponseWriter, r *http.Request, provider chat.Prov
 		reply, err := provider.Reply(r.Context(), prompt, grounded)
 		if err != nil {
 			a.internalError(w, r, err)
+			return
+		}
+		if errors.Is(r.Context().Err(), context.Canceled) {
+			writeError(w, r, http.StatusConflict, "chat_stopped", "The answer was stopped.", nil)
 			return
 		}
 		messages, err := save(r.Context(), reply, chatMode(provider, reply))

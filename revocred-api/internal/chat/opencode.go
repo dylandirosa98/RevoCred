@@ -187,7 +187,12 @@ func (p goProvider) Reply(ctx context.Context, prompt string, groundedContext Co
 		return limited("Full answers are unavailable right now, so here is a quick summary from your plan.")
 	}
 
-	if p.flagged(ctx, prompt) {
+	if NeedsSupport(prompt) {
+		return supportReply(), nil
+	}
+	if flagged, selfHarm := p.moderate(ctx, prompt); selfHarm {
+		return supportReply(), nil
+	} else if flagged {
 		return declined(), nil
 	}
 
@@ -329,7 +334,7 @@ func (p goProvider) Reply(ctx context.Context, prompt string, groundedContext Co
 		ReportProgress(ctx, "writing", "Writing your answer…")
 		blocks := ParseReply(reply, facts)
 		answer := Reply{Blocks: blocks, Text: RenderText(blocks)}
-		if p.flagged(ctx, answer.Text) {
+		if flagged, _ := p.moderate(ctx, answer.Text); flagged {
 			return declined(), nil
 		}
 		return answer, nil
@@ -346,44 +351,49 @@ func declined() Reply {
 	return Reply{Blocks: blocks, Text: RenderText(blocks), Basic: true}
 }
 
-// flagged runs OpenAI's moderation check on a message or answer. Only the
+// moderate runs OpenAI's moderation check on a message or answer. Only the
 // OpenAI provider has it; a failed check does not block the answer because the
 // system prompt already limits REVO to cards and money topics.
-func (p goProvider) flagged(ctx context.Context, text string) bool {
+func (p goProvider) moderate(ctx context.Context, text string) (flagged, selfHarm bool) {
 	if !p.openAI || strings.TrimSpace(text) == "" {
-		return false
+		return false, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	body, err := json.Marshal(map[string]any{"model": moderationModel, "input": clip(text, 4000)})
 	if err != nil {
-		return false
+		return false, false
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(p.endpoint, "/chat/completions")+"/moderations", bytes.NewReader(body))
 	if err != nil {
-		return false
+		return false, false
 	}
 	req.Header.Set("Authorization", "Bearer "+p.apiKey)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := p.client.Do(req)
 	if err != nil {
 		p.logger.WarnContext(ctx, "moderation unavailable", "error", err.Error())
-		return false
+		return false, false
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		p.logger.WarnContext(ctx, "moderation unavailable", "status", resp.StatusCode)
-		return false
+		return false, false
 	}
 	var result struct {
 		Results []struct {
-			Flagged bool `json:"flagged"`
+			Flagged    bool            `json:"flagged"`
+			Categories map[string]bool `json:"categories"`
 		} `json:"results"`
 	}
 	if json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&result) != nil {
-		return false
+		return false, false
 	}
-	return len(result.Results) > 0 && result.Results[0].Flagged
+	if len(result.Results) == 0 {
+		return false, false
+	}
+	categories := result.Results[0].Categories
+	return result.Results[0].Flagged, categories["self-harm"] || categories["self-harm/intent"] || categories["self-harm/instructions"]
 }
 
 // replyReserve is kept back from the request deadline for the fallback, the

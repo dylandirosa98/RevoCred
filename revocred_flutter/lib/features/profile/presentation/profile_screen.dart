@@ -316,50 +316,87 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-Future<void> _editName(
-  BuildContext context,
-  WidgetRef ref,
-  String current,
-) async {
-  // The field keeps its own controller: the dialog still shows it while
-  // closing, so nothing here may dispose one early.
-  var edited = current;
-  final name = await showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Your name'),
-      content: TextFormField(
-        key: const ValueKey('display-name-field'),
-        initialValue: current,
-        onChanged: (value) => edited = value,
-        autofocus: true,
-        maxLength: 60,
-        inputFormatters: [personNameFormatter],
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(labelText: 'Name'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const ValueKey('display-name-save'),
-          onPressed: () => Navigator.pop(context, edited),
-          child: const Text('Save'),
-        ),
-      ],
-    ),
-  );
-  if (name == null || name.trim().isEmpty) return;
-  try {
-    await ref.read(appControllerProvider.notifier).updateDisplayName(name);
-  } catch (error) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(friendlyError(error))));
+Future<void> _editName(BuildContext context, WidgetRef ref, String current) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) => _NameDialog(current: current),
+    );
+
+/// Stays open while the name is saved, and says so when that fails.
+class _NameDialog extends ConsumerStatefulWidget {
+  const _NameDialog({required this.current});
+
+  final String current;
+
+  @override
+  ConsumerState<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends ConsumerState<_NameDialog> {
+  late final name = TextEditingController(text: widget.current);
+  bool saving = false;
+  String? error;
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
   }
+
+  Future<void> _save() async {
+    final value = name.text.trim();
+    if (saving) return;
+    if (value.isEmpty || value == widget.current.trim()) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    try {
+      await ref.read(appControllerProvider.notifier).updateDisplayName(value);
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context);
+      }
+    } catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        saving = false;
+        error = friendlyError(failure);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Your name'),
+    content: TextField(
+      key: const ValueKey('display-name-field'),
+      controller: name,
+      autofocus: true,
+      maxLength: 60,
+      inputFormatters: [personNameFormatter],
+      textCapitalization: TextCapitalization.words,
+      onSubmitted: (_) => _save(),
+      decoration: InputDecoration(
+        labelText: 'Name',
+        errorText: error,
+        errorMaxLines: 4,
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const ValueKey('display-name-save'),
+        onPressed: saving ? null : _save,
+        child: Text(saving ? 'Saving…' : 'Save'),
+      ),
+    ],
+  );
 }
 
 class _ProfileRow extends StatelessWidget {

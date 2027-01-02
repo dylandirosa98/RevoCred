@@ -69,29 +69,44 @@ WalletScore scoreWallet(WalletCapabilities wallet) {
   );
 }
 
-int _additionsFor(WalletCapabilities wallet) {
-  var additions = 0;
-  if (wallet.catchAll >= 2) {
-    additions += 10;
-  } else if (wallet.catchAll >= 1.5) {
-    additions += 5;
-  }
-  if (wallet.dining >= 4) {
-    additions += 8;
-  } else if (wallet.dining >= 3) {
-    additions += 4;
-  }
-  if (wallet.groceries >= 3) additions += 6;
-  if (wallet.gas >= 3) additions += 3;
-  if (wallet.travel >= 2) additions += 4;
-  if (wallet.flights >= 5) additions += 4;
-  if (wallet.hotels >= 5) additions += 3;
-  if (wallet.transferPartners) additions += 4;
-  if (wallet.premiumBenefits) additions += 2;
-  if (wallet.ecosystemDiversity) additions += 1;
-  if (additions > 45) additions = 45;
-  return additions;
+/// What can raise the score: how many of [most] points this wallet has.
+typedef WalletScorePart = ({String label, int points, int most});
+
+List<WalletScorePart> walletScoreParts(WalletCapabilities wallet) {
+  WalletScorePart part(String label, bool met, int most) =>
+      (label: label, points: met ? most : 0, most: most);
+  return [
+    (
+      label: '2x or 2% on everything you buy',
+      points: wallet.catchAll >= 2
+          ? 10
+          : wallet.catchAll >= 1.5
+          ? 5
+          : 0,
+      most: 10,
+    ),
+    (
+      label: '4x on dining',
+      points: wallet.dining >= 4
+          ? 8
+          : wallet.dining >= 3
+          ? 4
+          : 0,
+      most: 8,
+    ),
+    part('3x on groceries', wallet.groceries >= 3, 6),
+    part('3x on gas', wallet.gas >= 3, 3),
+    part('2x on travel', wallet.travel >= 2, 4),
+    part('5x on flights', wallet.flights >= 5, 4),
+    part('5x on hotels', wallet.hotels >= 5, 3),
+    part('Points that move to airlines or hotels', wallet.transferPartners, 4),
+    part(r'A premium card (a fee of $300 or more)', wallet.premiumBenefits, 2),
+    part('Cards from two or more banks', wallet.ecosystemDiversity, 1),
+  ];
 }
+
+int _additionsFor(WalletCapabilities wallet) =>
+    walletScoreParts(wallet).fold(0, (sum, part) => sum + part.points);
 
 int _penaltiesFor(WalletCapabilities wallet) {
   var penalties = 0;

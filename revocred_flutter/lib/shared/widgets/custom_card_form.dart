@@ -5,6 +5,7 @@ import '../../core/logic/card_line.dart';
 import '../../core/models/app_models.dart';
 import '../../core/theme/app_theme.dart';
 import 'content_layout.dart';
+import 'prefilled_field.dart';
 
 /// Opens the form. With [onSave] the card is saved while the form is still
 /// open, so a rejected card or a lost connection never throws the answers away;
@@ -51,6 +52,7 @@ class _CustomCardFormState extends State<_CustomCardForm> {
   bool showErrors = false;
   bool saving = false;
   String? saveError;
+  final scroll = ScrollController();
 
   String? _required(TextEditingController field, String label) =>
       showErrors && field.text.trim().isEmpty ? 'Enter the $label.' : null;
@@ -62,6 +64,7 @@ class _CustomCardFormState extends State<_CustomCardForm> {
 
   @override
   void dispose() {
+    scroll.dispose();
     name.dispose();
     issuer.dispose();
     fee.dispose();
@@ -83,6 +86,7 @@ class _CustomCardFormState extends State<_CustomCardForm> {
         child: Padding(
           padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + padding),
           child: SingleChildScrollView(
+            controller: scroll,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -154,6 +158,7 @@ class _CustomCardFormState extends State<_CustomCardForm> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: fee,
+                  onTap: () => selectPrefilled(fee, '0'),
                   keyboardType: TextInputType.number,
                   inputFormatters: [
                     FilteringTextInputFormatter.digitsOnly,
@@ -181,6 +186,7 @@ class _CustomCardFormState extends State<_CustomCardForm> {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: TextField(
                       controller: entry.value,
+                      onTap: () => selectPrefilled(entry.value, '1'),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -202,6 +208,7 @@ class _CustomCardFormState extends State<_CustomCardForm> {
                 ),
                 if (_hasErrors || saveError != null)
                   Padding(
+                    key: _errorText,
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Semantics(
                       liveRegion: true,
@@ -232,12 +239,39 @@ class _CustomCardFormState extends State<_CustomCardForm> {
           _feeError != null ||
           rates.keys.any((key) => _rateError(key) != null));
 
+  final _errorText = GlobalKey();
+
+  void _showErrorText() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final target = _errorText.currentContext;
+    if (!mounted || target == null) return;
+    Scrollable.ensureVisible(
+      target,
+      alignment: .5,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  });
+
   Future<void> _submit() async {
     setState(() {
       showErrors = true;
       saveError = null;
     });
-    if (_hasErrors) return;
+    if (_hasErrors) {
+      // The first fields are out of sight from the button.
+      if (name.text.trim().isEmpty ||
+          issuer.text.trim().isEmpty ||
+          _feeError != null) {
+        scroll.animateTo(
+          0,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      } else {
+        _showErrorText();
+      }
+      return;
+    }
     final card = CustomCardDraft(
       name: name.text.trim(),
       issuer: issuer.text.trim(),
@@ -259,6 +293,7 @@ class _CustomCardFormState extends State<_CustomCardForm> {
           saving = false;
           saveError = error;
         });
+        _showErrorText();
         return;
       }
     }

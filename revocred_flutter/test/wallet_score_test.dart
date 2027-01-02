@@ -1,9 +1,54 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:revocred_flutter/app.dart';
+import 'package:revocred_flutter/core/config/app_config.dart';
 import 'package:revocred_flutter/core/data/demo_seed.dart';
+import 'package:revocred_flutter/core/data/mock_app_repository.dart';
 import 'package:revocred_flutter/core/logic/wallet_score.dart';
+import 'package:revocred_flutter/core/router/app_router.dart';
 import 'package:revocred_flutter/core/logic/yearly_value.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('the score on Home explains itself', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    appRouter.go('/home');
+    await tester.pumpWidget(
+      RevoCredBootstrap(
+        config: const AppConfig(useMocks: true),
+        repository: MockAppRepository(),
+        preferences: await SharedPreferences.getInstance(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final tile = find.byKey(const ValueKey('home-wallet-score'));
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    final score = createDemoAppData().pointsValue;
+    expect(find.text('Wallet score: $score'), findsOneWidget);
+    expect(find.textContaining('It is not your credit score'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close wallet score'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wallet score: $score'), findsNothing);
+  });
+
+  test('the parts of the score add up to it', () {
+    for (final wallet in [
+      const WalletCapabilities(),
+      const WalletCapabilities(catchAll: 1.5, dining: 4, gas: 3),
+      const WalletCapabilities(catchAll: 2, travel: 3, transferPartners: true),
+    ]) {
+      final parts = walletScoreParts(wallet);
+      final got = scoreWallet(wallet);
+      expect(
+        parts.fold<int>(0, (sum, part) => sum + part.points),
+        got.additions,
+      );
+      expect(parts.fold<int>(0, (sum, part) => sum + part.most), 45);
+    }
+  });
+
   group('scoreWallet', () {
     test('2x catch-all adds 10 total', () {
       expect(scoreWallet(const WalletCapabilities(catchAll: 2)).additions, 10);
