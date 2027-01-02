@@ -35,3 +35,29 @@ func TestHotelCashEquivalentValue(t *testing.T) {
 		t.Fatalf("ongoing = %d", got)
 	}
 }
+
+// Blue Cash Everyday pays 3% on the first $6,000 a year of groceries, then 1%.
+func TestYearlySpendingCaps(t *testing.T) {
+	blueCash := domain.CatalogCard{ID: "20000000-0000-4000-8000-000000000025", RewardRates: map[string]float64{"groceries": 3, "gas": 3, "other": 1}}
+	gold := domain.CatalogCard{ID: "20000000-0000-4000-8000-000000000016", RewardRates: map[string]float64{"dining": 4, "groceries": 4, "other": 1}}
+	double := domain.CatalogCard{ID: "double", RewardRates: map[string]float64{"other": 2}}
+	for _, test := range []struct {
+		name  string
+		spend map[string]int64
+		cards []domain.CatalogCard
+		want  int64
+	}{
+		{"under the cap", map[string]int64{"groceries": 50_000}, []domain.CatalogCard{blueCash}, 18_000},
+		{"above the cap", map[string]int64{"groceries": 100_000}, []domain.CatalogCard{blueCash}, 24_000},
+		{"another card takes the rest", map[string]int64{"groceries": 100_000}, []domain.CatalogCard{blueCash, double}, 30_000},
+		{"each category has its own cap", map[string]int64{"groceries": 50_000, "gas": 50_000}, []domain.CatalogCard{blueCash}, 36_000},
+		{"gold groceries", map[string]int64{"groceries": 500_000}, []domain.CatalogCard{gold}, 135_000},
+		{"gold then blue cash", map[string]int64{"groceries": 250_000}, []domain.CatalogCard{blueCash, gold}, 115_000},
+		{"uncapped", map[string]int64{"other": 100_000}, []domain.CatalogCard{blueCash, double}, 24_000},
+		{"no cards", map[string]int64{"groceries": 100_000}, nil, 0},
+	} {
+		if got := Gross(test.spend, test.cards); got != test.want {
+			t.Errorf("%s: got %d want %d", test.name, got, test.want)
+		}
+	}
+}
