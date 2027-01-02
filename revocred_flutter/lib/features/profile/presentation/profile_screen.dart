@@ -11,6 +11,7 @@ import '../../../core/logic/strategy_digest.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/theme_switcher.dart';
+import '../../education/presentation/cheat_sheet_entry.dart';
 import '../../auth/presentation/email_notifications_setting.dart';
 import '../../subscription/presentation/revo_ai_paywall.dart';
 import '../../../core/logic/friendly_error.dart';
@@ -190,6 +191,8 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
         ),
+        const SizedBox(height: 14),
+        const CheatSheetEntry(),
         if (state.isAuthenticated) const _AiAnswersSetting(),
         if (state.isAuthenticated) const RevoAIPlanRow(),
         if (state.isAuthenticated && !config.useMocks) ...[

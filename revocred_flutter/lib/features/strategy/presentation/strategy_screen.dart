@@ -15,6 +15,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/credit_card_view.dart';
 import '../../../shared/widgets/issuer_mark.dart';
+import '../../education/presentation/cheat_sheet_entry.dart';
 import '../../explore/presentation/explore_rewards_entry.dart';
 import 'strategy_checklist.dart';
 
@@ -81,6 +82,8 @@ class _StrategyScreenState extends ConsumerState<StrategyScreen> {
         const SectionLabel('Your rewards'),
         const SizedBox(height: 10),
         const ExploreRewardsEntry(panel: true),
+        const SizedBox(height: 14),
+        const CheatSheetEntry(),
         if (playbook != null && playbook.unused.isNotEmpty) ...[
           SizedBox(height: product.sectionGap),
           const SectionLabel('Cards to de-emphasize'),

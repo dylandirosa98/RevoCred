@@ -9,61 +9,12 @@ import '../../../core/logic/friendly_error.dart';
 import '../../../core/models/explore_rewards.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/mockup_theme.dart';
 import 'explore_rewards_entry.dart';
 
 final exploreRewardsProvider = FutureProvider.autoDispose<ExploreRewards>(
   (ref) => ref.watch(appRepositoryProvider).loadExploreRewards(),
 );
-
-/// The client's simulator mockup uses a bolder violet, a white page and plain
-/// grey result cards. Scoped here so the rest of the app keeps its palette.
-/// On this screen `subtle` is the lavender fill and `raised` the grey one.
-ThemeData _simulatorTheme(ThemeData base) {
-  final dark = base.brightness == Brightness.dark;
-  final app = base.extension<ProductTheme>()!;
-  final product = dark
-      ? app.copyWith(
-          action: const Color(0xFFA476FF),
-          subtle: const Color(0xFF2B2042),
-          raised: const Color(0xFF211E29),
-        )
-      : app.copyWith(
-          canvas: Colors.white,
-          action: const Color(0xFF6F35DB),
-          subtle: const Color(0xFFF3EDFF),
-          raised: const Color(0xFFF4F4F7),
-          border: const Color(0xFFE4E4EB),
-        );
-  return base.copyWith(
-    extensions: [product],
-    colorScheme: base.colorScheme.copyWith(primary: product.action),
-    // Unstyled text is body copy in muted grey elsewhere; here it is the
-    // mockup's near-black titles, airport codes and prices.
-    textTheme: base.textTheme.copyWith(
-      bodyMedium: base.textTheme.bodyMedium?.copyWith(color: product.ink),
-    ),
-    scaffoldBackgroundColor: product.canvas,
-    appBarTheme: base.appBarTheme.copyWith(
-      backgroundColor: product.canvas,
-      surfaceTintColor: Colors.transparent,
-      shape: Border(bottom: BorderSide(color: product.border)),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: product.action),
-    ),
-    sliderTheme: base.sliderTheme.copyWith(
-      activeTrackColor: product.action,
-      inactiveTrackColor: product.border,
-      activeTickMarkColor: Colors.transparent,
-      inactiveTickMarkColor: Colors.transparent,
-      thumbColor: Colors.white,
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      thumbShape: const RoundSliderThumbShape(elevation: 3),
-      overlayColor: product.action.withValues(alpha: .12),
-      valueIndicatorColor: product.action,
-    ),
-  );
-}
 
 /// The Points Simulator: what the member's own cards earn in a year, then
 /// illustrative flight and hotel examples of where those points can go.
@@ -74,7 +25,7 @@ class ExploreRewardsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Theme(
-    data: _simulatorTheme(Theme.of(context)),
+    data: mockupTheme(Theme.of(context)),
     child: Builder(builder: (context) => _screen(context, ref)),
   );
 
@@ -95,7 +46,7 @@ class ExploreRewardsScreen extends ConsumerWidget {
         leading: !canPop && router != null
             ? BackButton(onPressed: () => router.go('/home'))
             : null,
-        title: const _Wordmark(),
+        title: const RevoCredWordmark(),
         actions: [
           IconButton(
             key: const ValueKey('explore-help'),
@@ -973,29 +924,6 @@ class _ExploreBodyState extends State<_ExploreBody> {
       _Disclaimer(rewards.hotelDisclaimer),
     ];
   }
-}
-
-/// "RevoCred" in the app bar, as in the client's mockup.
-class _Wordmark extends StatelessWidget {
-  const _Wordmark();
-
-  @override
-  Widget build(BuildContext context) => Text.rich(
-    TextSpan(
-      text: 'Revo',
-      children: [
-        TextSpan(
-          text: 'Cred',
-          style: TextStyle(color: context.product.action),
-        ),
-      ],
-    ),
-    style: const TextStyle(
-      fontSize: 23,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -.9,
-    ),
-  );
 }
 
 /// The mockup's small four-pointed star: an outline beside destinations,
