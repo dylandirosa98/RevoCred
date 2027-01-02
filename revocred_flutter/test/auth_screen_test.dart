@@ -53,10 +53,30 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('auth-submit')));
     await tester.tap(find.byKey(const ValueKey('auth-submit')));
     await tester.pumpAndSettle();
+    // A full screen says what to do next, instead of the sign-in form.
+    expect(find.text('Verify your email'), findsOneWidget);
     expect(
-      find.text('Check your email to confirm the account, then sign in.'),
+      find.textContaining('member@example.test', findRichText: true),
       findsOneWidget,
     );
+    expect(find.textContaining('signed in automatically'), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-password')), findsNothing);
+    // Resend opens after the mail service's one-minute limit.
+    final resend = find.byKey(const ValueKey('check-email-resend'));
+    expect(tester.widget<OutlinedButton>(resend).onPressed, isNull);
+    await tester.pump(const Duration(seconds: 61));
+    await tester.ensureVisible(resend);
+    await tester.tap(resend);
+    await tester.pump();
+    await tester.pump();
+    expect(repository.resentTo, ['member@example.test']);
+    expect(find.text('Sent again. Use the newest email.'), findsOneWidget);
+    expect(tester.widget<OutlinedButton>(resend).onPressed, isNull);
+    final signIn = find.byKey(const ValueKey('check-email-sign-in'));
+    await tester.ensureVisible(signIn);
+    await tester.tap(signIn);
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
     expect(repository.recordedNotificationsOptIn, isFalse);
     expect(repository.recordedDisplayName, 'Dana');
     appRouter.go('/home');
@@ -328,6 +348,9 @@ class _RestoringRepository extends _AuthenticatingRepository {
 class _ConfirmationRepository extends _GuestRepository {
   bool? recordedNotificationsOptIn;
   String? recordedDisplayName;
+  final resentTo = <String>[];
+  @override
+  Future<void> resendVerification(String email) async => resentTo.add(email);
   @override
   Future<AuthResult> signUp(
     String email,
@@ -340,7 +363,7 @@ class _ConfirmationRepository extends _GuestRepository {
     recordedDisplayName = displayName;
     return const AuthResult(
       success: true,
-      message: 'Check your email to confirm the account, then sign in.',
+      message: 'Check your email to confirm the account.',
     );
   }
 }

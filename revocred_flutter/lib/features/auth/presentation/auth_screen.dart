@@ -10,6 +10,7 @@ import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_logo.dart';
 import '../../../shared/widgets/credit_card_view.dart';
+import 'check_email_page.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({
@@ -34,6 +35,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool notificationsOptIn = false;
   String? message;
   bool messageIsError = true;
+
+  /// Set after a sign-up that still needs its emailed link.
+  String? awaitingEmail;
 
   @override
   void initState() {
@@ -77,7 +81,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 duration: const Duration(milliseconds: 180),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
-                child: showForm
+                child: awaitingEmail != null
+                    ? CheckEmailPage(
+                        key: const ValueKey('auth-check-email'),
+                        email: awaitingEmail!,
+                        onResend: () => ref
+                            .read(appRepositoryProvider)
+                            .resendVerification(awaitingEmail!),
+                        onChangeEmail: () => _leaveCheckEmail(signUp: true),
+                        onSignIn: () => _leaveCheckEmail(signUp: false),
+                      )
+                    : showForm
                     ? _AuthFormPage(
                         key: ValueKey('auth-form-$signingUp'),
                         email: email,
@@ -182,6 +196,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     });
   }
 
+  void _leaveCheckEmail({required bool signUp}) => setState(() {
+    awaitingEmail = null;
+    showForm = true;
+    signingUp = signUp;
+    message = null;
+  });
+
   Future<void> _submit({required bool signUp}) async {
     if (submitting) return;
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email.text.trim())) {
@@ -229,9 +250,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         setState(() {
           messageIsError = !result.success;
           if (result.success && signUp && !authenticated) {
-            signingUp = false;
             password.clear();
             obscurePassword = true;
+            awaitingEmail = email.text.trim();
+            message = null;
+            return;
           }
           message =
               result.message ??

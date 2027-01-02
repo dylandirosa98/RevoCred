@@ -419,9 +419,14 @@ void main() {
       repository.pending!.complete(
         const AuthResult(
           success: true,
-          message: 'Check your email to confirm the account, then sign in.',
+          message: 'Check your email to confirm the account.',
         ),
       );
+      await tester.pumpAndSettle();
+      expect(find.text('Verify your email'), findsOneWidget);
+      final signIn = find.byKey(const ValueKey('check-email-sign-in'));
+      await tester.ensureVisible(signIn);
+      await tester.tap(signIn);
       await tester.pumpAndSettle();
       expect(find.text('Welcome back'), findsOneWidget);
       expect(
@@ -430,10 +435,6 @@ void main() {
             .controller!
             .text,
         isEmpty,
-      );
-      expect(
-        find.text('Check your email to confirm the account, then sign in.'),
-        findsOneWidget,
       );
     },
   );

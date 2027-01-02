@@ -158,10 +158,7 @@ void main() {
     );
     final result = await repo.signUp('a@example.test', 'password123');
     expect(result.success, isTrue);
-    expect(
-      result.message,
-      'Check your email to confirm your account, then sign in.',
-    );
+    expect(result.message, 'Check your email to confirm your account.');
     expect(repo.isAuthenticated, isFalse);
   });
 

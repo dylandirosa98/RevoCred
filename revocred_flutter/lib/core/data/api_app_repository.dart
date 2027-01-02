@@ -271,7 +271,7 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
       return AuthResult(
         success: true,
         message: result.session == null
-            ? 'Check your email to confirm the account, then sign in.'
+            ? 'Check your email to confirm the account.'
             : 'Account created.',
       );
     } on AuthException catch (error) {
@@ -280,7 +280,7 @@ class ApiAppRepository implements AppRepository, AIPlanSource {
         // privacy-preserving flow into an account-enumeration message.
         return const AuthResult(
           success: true,
-          message: 'Check your email to confirm your account, then sign in.',
+          message: 'Check your email to confirm your account.',
         );
       }
       return AuthResult(success: false, message: error.message);
