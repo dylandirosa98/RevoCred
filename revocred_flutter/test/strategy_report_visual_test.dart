@@ -10,6 +10,8 @@ import 'package:revocred_flutter/core/theme/app_theme.dart';
 import 'package:revocred_flutter/features/strategy/presentation/report_branding.dart';
 import 'package:revocred_flutter/features/strategy/presentation/strategy_roadmap_view.dart';
 
+import 'support/dropdowns.dart';
+
 void main() {
   test('score meter stays circular rather than stretching to its bounds', () {
     for (final size in [
@@ -50,32 +52,22 @@ void main() {
       closeTo(195, .1),
     );
     expect(tester.getCenter(find.byType(ReportScore)).dx, closeTo(195, .1));
-    // The ladder has no fee question, so there is no target-fee row.
-    const labels = ['Target wallet cards', 'Primary goal'];
-    expect(find.text('Target annual fees'), findsNothing);
-    final labelStarts = labels
-        .map(
-          (label) =>
-              tester.getTopLeft(find.byKey(ValueKey('reward-label-$label'))).dx,
-        )
-        .toList();
-    final valueEnds = labels
-        .map(
-          (label) => tester
-              .getTopRight(find.byKey(ValueKey('reward-value-$label')))
-              .dx,
-        )
-        .toList();
-    for (var i = 1; i < labels.length; i++) {
-      expect(labelStarts[i], labelStarts.first);
-      expect(valueEnds[i], valueEnds.first);
+    // Everything past the plan starts closed, so the page stays short.
+    for (final section in [
+      'wallet',
+      'together',
+      'categories',
+      'answers',
+      'method',
+    ]) {
+      expect(find.byKey(ValueKey('report-section-$section')), findsOneWidget);
     }
-    final goalBottom = tester
-        .getBottomLeft(find.byKey(const ValueKey('reward-label-Primary goal')))
-        .dy;
+    expect(find.byKey(const ValueKey('strategy-overview-grid')), findsNothing);
     expect(
-      tester.getTopLeft(find.byKey(const ValueKey('strategy-net-value'))).dy,
-      greaterThan(goalBottom),
+      tester
+          .getSize(find.byKey(const ValueKey('strategy-roadmap-view')))
+          .height,
+      lessThan(2400),
     );
     expect(tester.takeException(), isNull);
   });
@@ -101,6 +93,7 @@ void main() {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: StrategyRoadmapView(
+                  key: ValueKey(code),
                   data: createDemoAppData().copyWith(
                     strategyPlan: StrategyPlan.maybeForCode(code),
                   ),
@@ -111,6 +104,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await toggleDropdown(tester, 'report-section-answers');
       final grid = tester.getRect(
         find.byKey(const ValueKey('strategy-overview-grid')),
       );
@@ -187,8 +181,8 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.byType(ReportScore), findsOneWidget);
-    expect(find.text('APPLICATION TIMELINE'), findsOneWidget);
-    expect(find.text('HOW THEY WORK TOGETHER'), findsOneWidget);
+    expect(find.byKey(const ValueKey('strategy-timeline')), findsOneWidget);
+    expect(find.text('How your cards work together'), findsOneWidget);
     expect(tester.takeException(), isNull);
     final path = Platform.environment['REVOCRED_SCREEN_PREVIEW'];
     if (path != null) {

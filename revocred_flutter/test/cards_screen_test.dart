@@ -9,6 +9,8 @@ import 'package:revocred_flutter/core/models/app_models.dart';
 import 'package:revocred_flutter/core/router/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/dropdowns.dart';
+
 void main() {
   testWidgets('top and bottom Add buttons open the same focused picker', (
     tester,
@@ -285,9 +287,12 @@ void main() {
     );
     expect(find.text('Add to wallet'), findsNothing);
     expect(find.text(r'$395'), findsWidgets);
+    await toggleDropdown(tester, 'card-terms-more');
     expect(find.text('Lounge access'), findsWidgets);
     // Mock mode has no official issuer links, so no Apply button appears.
     expect(find.textContaining('Apply for'), findsNothing);
+    await tester.ensureVisible(find.byTooltip('Close card details'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Close card details'));
     await tester.pumpAndSettle();
     expect(find.text('Card details'), findsNothing);

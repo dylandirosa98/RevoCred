@@ -6,6 +6,8 @@ import 'package:revocred_flutter/core/data/mock_app_repository.dart';
 import 'package:revocred_flutter/core/router/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/dropdowns.dart';
+
 void main() {
   testWidgets('strategy report presents the reusable personalized format', (
     tester,
@@ -32,6 +34,8 @@ void main() {
     expect(find.text('TRAVEL: HOTELS'), findsOneWidget);
     expect(find.textContaining(RegExp(r'\bS\d\d\b')), findsNothing);
     // Summary tiles only repeat questions the questionnaire still asks.
+    expect(find.text('TRAVEL FOCUS'), findsNothing);
+    await toggleDropdown(tester, 'report-section-answers');
     expect(find.text('ANNUAL FEE PREFERENCE'), findsNothing);
     expect(find.text('TRAVEL FOCUS'), findsOneWidget);
     expect(find.text('Hotels'), findsWidgets);

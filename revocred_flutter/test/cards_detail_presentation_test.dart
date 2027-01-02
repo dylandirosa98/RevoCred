@@ -12,6 +12,7 @@ import 'package:revocred_flutter/shared/widgets/content_layout.dart';
 import 'package:revocred_flutter/shared/widgets/credit_card_view.dart';
 
 import 'support/card_credit_fixtures.dart';
+import 'support/dropdowns.dart';
 
 const _sharedBenefit = 'Purchase protection — Eligible purchases only.';
 const _catalogBenefit =
@@ -52,6 +53,7 @@ Future<void> _wallet(
   WidgetTester tester,
   CreditCard card, {
   ThemeData? theme,
+  bool open = true,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -66,7 +68,16 @@ Future<void> _wallet(
     ),
   );
   await tester.pumpAndSettle();
+  if (open && find.byKey(const ValueKey(_more)).evaluate().isNotEmpty) {
+    await toggleDropdown(tester, _more);
+  }
 }
+
+const _more = 'card-terms-more';
+
+/// Matches inside the open dropdown, leaving out the short summary above it.
+Finder _inFull(Finder finder) =>
+    find.descendant(of: find.byKey(const ValueKey(_more)), matching: finder);
 
 Finder _heading(String label) => find.byWidgetPredicate(
   (widget) => widget is SectionLabel && widget.text == label,
@@ -98,9 +109,9 @@ void main() {
     expect(_heading('Benefits & protections'), findsOneWidget);
     expect(find.text(_sharedBenefit), findsOneWidget);
     // The dollar credit is read out of the benefit list into Credits.
-    expect(_sections(tester).first, 'Credits');
+    expect(_sections(tester).take(2), ['Top rewards', 'Credits']);
     expect(find.text(_catalogBenefit), findsNothing);
-    expect(find.text('Hotel credit'), findsOneWidget);
+    expect(_inFull(find.text('Hotel credit')), findsOneWidget);
     expect(find.text(r'$100/yr'), findsOneWidget);
     expect(
       find.text(
@@ -108,16 +119,16 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text(r'Up to $100/yr in credits'), findsOneWidget);
+    expect(_inFull(find.text(r'Up to $100/yr in credits')), findsOneWidget);
     expect(find.textContaining('Extended warranty'), findsOneWidget);
     expect(
       find.textContaining('IHG One Rewards Platinum Elite'),
       findsOneWidget,
     );
     expect(find.textContaining('Enrollment required'), findsOneWidget);
-    expect(find.textContaining('when activated'), findsOneWidget);
-    expect(find.textContaining('1,500'), findsOneWidget);
-    expect(find.textContaining('quarter'), findsOneWidget);
+    expect(_inFull(find.textContaining('when activated')), findsOneWidget);
+    expect(_inFull(find.textContaining('1,500')), findsOneWidget);
+    expect(_inFull(find.textContaining('quarter')), findsOneWidget);
     final text = tester
         .widgetList<Text>(find.byType(Text))
         .map((widget) => widget.data ?? widget.textSpan?.toPlainText() ?? '')
@@ -188,12 +199,17 @@ void main() {
     final card = _card(community: false);
     await _wallet(tester, card);
     for (final rate in card.pointMultipliers) {
-      expect(find.text(rate), findsOneWidget);
+      expect(_inFull(find.text(rate)), findsOneWidget);
     }
-    expect(find.text('Hotel credit'), findsOneWidget);
+    expect(_inFull(find.text('Hotel credit')), findsOneWidget);
     expect(find.text(r'$100/yr'), findsOneWidget);
     expect(find.text(_sharedBenefit), findsOneWidget);
-    expect(_sections(tester), ['Credits', 'Rewards', 'Benefits & protections']);
+    expect(_sections(tester), [
+      'Top rewards',
+      'Credits',
+      'Rewards',
+      'Benefits & protections',
+    ]);
     expect(find.text('Annual fee'), findsOneWidget);
     expect(find.text(r'$95'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -273,12 +289,13 @@ void main() {
   ) async {
     await _wallet(tester, amexGoldCard());
     expect(_sections(tester), [
+      'Top rewards',
       'Credits',
       'Rewards',
       'Benefits & protections',
       'Good to know',
     ]);
-    expect(find.text(r'Up to $424/yr in credits'), findsOneWidget);
+    expect(_inFull(find.text(r'Up to $424/yr in credits')), findsOneWidget);
     for (final (amount, name) in [
       (r'$120/yr', 'Uber Cash'),
       (r'$120/yr', 'Dining credit'),
@@ -287,7 +304,7 @@ void main() {
       (r'$100/stay', 'Property credit'),
     ]) {
       expect(find.text(amount), findsWidgets);
-      expect(find.text(name), findsOneWidget);
+      expect(_inFull(find.text(name)), findsOneWidget);
     }
     expect(
       find.textContaining('not in the total'),
@@ -297,7 +314,7 @@ void main() {
     // Credits sit right under the annual fee and above Rewards.
     expect(
       _top(tester, find.text('Annual fee')),
-      lessThan(_top(tester, find.text(r'Up to $424/yr in credits'))),
+      lessThan(_top(tester, _inFull(find.text(r'Up to $424/yr in credits')))),
     );
     expect(
       _top(tester, find.text('Dunkin credit')),
@@ -322,13 +339,14 @@ void main() {
   ) async {
     await _wallet(tester, ventureXCard(), theme: AppTheme.decisionFlowDark);
     expect(_sections(tester), [
+      'Top rewards',
       'Credits',
       'Rewards',
       'Benefits & protections',
       'Good to know',
     ]);
-    expect(find.text(r'Up to $300/yr in credits'), findsOneWidget);
-    expect(find.text('Capital One Travel credit'), findsOneWidget);
+    expect(_inFull(find.text(r'Up to $300/yr in credits')), findsOneWidget);
+    expect(_inFull(find.text('Capital One Travel credit')), findsOneWidget);
     expect(
       find.textContaining(r'$300 Capital One Travel credit —'),
       findsNothing,
@@ -347,6 +365,25 @@ void main() {
       find.textContaining('Unlimited 2x miles on all other'),
       findsNothing,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a card opens with only its key terms and one dropdown', (
+    tester,
+  ) async {
+    await _wallet(tester, amexGoldCard(), open: false);
+    expect(_sections(tester), ['Top rewards']);
+    expect(find.byIcon(Icons.bolt_outlined), findsNWidgets(3));
+    expect(find.text(r'Up to $424/yr in credits'), findsOneWidget);
+    expect(
+      find.text('Uber Cash, Dining credit, Resy credit +2 more'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Purchase Protection'), findsNothing);
+    await toggleDropdown(tester, _more);
+    expect(find.textContaining('Purchase Protection'), findsOneWidget);
+    await toggleDropdown(tester, _more);
+    expect(find.textContaining('Purchase Protection'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

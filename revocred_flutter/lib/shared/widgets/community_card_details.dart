@@ -6,24 +6,144 @@ import '../../core/logic/card_detail_text.dart';
 import '../../core/models/app_models.dart';
 import '../../core/theme/app_theme.dart';
 import 'content_layout.dart';
+import 'details_dropdown.dart';
 
+const _noRewards =
+    'Reward details are not available yet. Check current issuer terms.';
 const _noBenefits =
     'Benefit details are not available yet. This does not mean the card has no benefits.';
 
-/// Card terms in reading order: Credits, Rewards, Benefits & protections,
-/// then notes. Picks the community layout when the card has source data and
-/// the catalog layout otherwise. Display only; never a scoring input.
+/// The three things people check first (best reward rates, yearly credits and
+/// top perks), with every term in a dropdown underneath. Cards with nothing
+/// more to show skip the dropdown. Display only; never a scoring input.
 class CardTermsSections extends StatelessWidget {
-  const CardTermsSections({
-    required this.card,
-    this.showRatePills = true,
-    super.key,
-  });
+  const CardTermsSections({required this.card, super.key});
 
   final CreditCard card;
 
-  /// Off where the screen already lists the card's short earn rates.
-  final bool showRatePills;
+  static const _topRewards = 3;
+  static const _topBenefits = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = card.communityData;
+    final groups = _groupsFor(card);
+    final full = _FullCardTerms(card: card);
+    final rewards = groups.rewards.take(_topRewards).toList();
+    // Perks stand in for credits on cards that have none.
+    final perks = groups.credits.isEmpty
+        ? groups.benefits.take(_topBenefits).toList()
+        : const <String>[];
+    final complete =
+        data == null &&
+        groups.credits.isEmpty &&
+        groups.notes.isEmpty &&
+        rewards.length == groups.rewards.length &&
+        perks.length == groups.benefits.length;
+    if (complete) return full;
+    final product = context.product;
+    return Column(
+      key: const ValueKey('card-terms-summary'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        const SectionLabel('Top rewards'),
+        const SizedBox(height: 8),
+        if (rewards.isEmpty)
+          Text(_noRewards, style: TextStyle(color: product.muted)),
+        for (final rate in rewards)
+          _DetailRow(
+            icon: Icons.bolt_outlined,
+            iconColor: product.action,
+            text: rate,
+            maxLines: 2,
+          ),
+        for (final perk in perks)
+          _DetailRow(
+            icon: Icons.check_circle_outline,
+            iconColor: product.success,
+            text: perk,
+            maxLines: 2,
+          ),
+        if (groups.credits.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          _CreditsGlance(groups: groups),
+        ],
+        const SizedBox(height: 12),
+        DetailsDropdown(
+          key: const ValueKey('card-terms-more'),
+          title: 'All rewards, credits and benefits',
+          child: full,
+        ),
+      ],
+    );
+  }
+}
+
+CardDetailGroups _groupsFor(CreditCard card) {
+  final data = card.communityData;
+  final rates = card.pointMultipliers.isEmpty
+      ? [card.multiplier]
+      : card.pointMultipliers;
+  return organizeCardDetails(
+    cardId: card.id,
+    productId: data?.id ?? '',
+    rewards: data != null && data.rewardRates.isNotEmpty
+        ? data.rewardRates
+        : rates,
+    benefits: [
+      if (data != null) ...withoutCatalogRepeats(data.benefits, card.benefits),
+      ...card.benefits,
+    ],
+    annualFee: card.annualFee,
+  );
+}
+
+/// Yearly credit total and the names of the biggest credits, in two lines.
+class _CreditsGlance extends StatelessWidget {
+  const _CreditsGlance({required this.groups});
+
+  final CardDetailGroups groups;
+
+  @override
+  Widget build(BuildContext context) {
+    final product = context.product;
+    final total = groups.knownAnnualCreditCents;
+    final credits = [...groups.credits]
+      ..sort((a, b) => (b.annualCents ?? 0).compareTo(a.annualCents ?? 0));
+    final more = credits.length - 3;
+    return Column(
+      key: const ValueKey('card-credits-glance'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          total > 0
+              ? 'Up to ${formatCreditMoney(total)}/yr in credits'
+              : '${credits.length} ${credits.length == 1 ? 'credit' : 'credits'}',
+          style: TextStyle(
+            color: product.success,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '${credits.take(3).map((credit) => credit.name).join(', ')}'
+          '${more > 0 ? ' +$more more' : ''}',
+          style: TextStyle(color: product.muted, fontSize: 12.5, height: 1.35),
+        ),
+      ],
+    );
+  }
+}
+
+/// Every card term in reading order: Credits, Rewards, Benefits &
+/// protections, then notes. Picks the community layout when the card has
+/// source data and the catalog layout otherwise.
+class _FullCardTerms extends StatelessWidget {
+  const _FullCardTerms({required this.card});
+
+  final CreditCard card;
 
   @override
   Widget build(BuildContext context) {
@@ -41,17 +161,10 @@ class CardTermsSections extends StatelessWidget {
       );
     }
     final product = context.product;
-    final groups = organizeCardDetails(
-      cardId: card.id,
-      rewards: rates,
-      benefits: card.benefits,
-      annualFee: card.annualFee,
-    );
-    final pills = showRatePills
-        ? groups.rewards
-              .where((rate) => !groups.addedRewards.contains(rate))
-              .toList()
-        : const <String>[];
+    final groups = _groupsFor(card);
+    final pills = groups.rewards
+        .where((rate) => !groups.addedRewards.contains(rate))
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -168,10 +281,7 @@ class CommunityCardDetails extends StatelessWidget {
         ],
         const SizedBox(height: 8),
         if (groups.rewards.isEmpty)
-          Text(
-            'Reward details are not available yet. Check current issuer terms.',
-            style: TextStyle(color: product.muted),
-          ),
+          Text(_noRewards, style: TextStyle(color: product.muted)),
         for (final rate in groups.rewards)
           _DetailRow(icon: Icons.bolt_outlined, text: rate),
         if (data.redemptionNotes.isNotEmpty)
@@ -409,11 +519,17 @@ class _NotesSection extends StatelessWidget {
 }
 
 class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.icon, required this.text, this.iconColor});
+  const _DetailRow({
+    required this.icon,
+    required this.text,
+    this.iconColor,
+    this.maxLines,
+  });
 
   final IconData icon;
   final String text;
   final Color? iconColor;
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -423,7 +539,13 @@ class _DetailRow extends StatelessWidget {
       children: [
         Icon(icon, size: 17, color: iconColor),
         const SizedBox(width: 8),
-        Expanded(child: Text(text)),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: maxLines,
+            overflow: maxLines == null ? null : TextOverflow.ellipsis,
+          ),
+        ),
       ],
     ),
   );

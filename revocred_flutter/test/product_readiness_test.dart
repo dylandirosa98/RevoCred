@@ -10,6 +10,8 @@ import 'package:revocred_flutter/core/theme/app_theme.dart';
 import 'package:revocred_flutter/features/strategy/presentation/strategy_roadmap_view.dart';
 import 'package:revocred_flutter/shared/widgets/community_card_details.dart';
 
+import 'support/dropdowns.dart';
+
 void main() {
   test(
     'report value disclosure distinguishes modeled and unavailable benefits',
@@ -180,6 +182,16 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // The short version leads; the fine print waits in its dropdown.
+      expect(
+        find.text('Estimated yearly value of your current cards'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Your strategy is a card ladder'),
+        findsNothing,
+      );
+      await toggleDropdown(tester, 'report-section-method');
       expect(
         find.textContaining('Your strategy is a card ladder'),
         findsOneWidget,
@@ -188,7 +200,7 @@ void main() {
         find.textContaining('Space applications at least 4 months apart'),
         findsOneWidget,
       );
-      expect(find.text('ESTIMATED ONGOING YEARLY VALUE'), findsOneWidget);
+      expect(find.textContaining('Not guaranteed.'), findsOneWidget);
       expect(find.text('Current annual net rewards'), findsNothing);
       expect(
         find.textContaining('excludes bonuses and conditional credits'),

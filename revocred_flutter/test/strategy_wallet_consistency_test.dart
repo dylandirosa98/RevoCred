@@ -11,6 +11,8 @@ import 'package:revocred_flutter/core/router/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:revocred_flutter/shared/widgets/credit_card_view.dart';
 
+import 'support/dropdowns.dart';
+
 void main() {
   test(
     'A stale family-covered role never repeats an issued card under a second name',
@@ -214,6 +216,7 @@ void main() {
         find.text('Apply 4+ months after opening Double Cash'),
         findsWidgets,
       );
+      await toggleDropdown(tester, 'report-section-wallet');
       expect(find.text('Completed recommendation'), findsWidgets);
       final role = find.byKey(const ValueKey('strategy-roadmap-card-1'));
       expect(
@@ -247,6 +250,7 @@ void main() {
       final data = _currentWallet();
 
       await _pump(tester, data);
+      await toggleDropdown(tester, 'report-section-wallet');
       for (final card in data.wallet) {
         expect(
           find.byKey(ValueKey('strategy-owned-card-${card.id}')),
@@ -288,6 +292,7 @@ void main() {
       expect(find.text('CARD 1: IN YOUR WALLET'), findsOneWidget);
       expect(find.text('CARD 2: COVERED BY OWNED CARD'), findsOneWidget);
       expect(find.text('CARD 3: RECOMMENDED NEXT'), findsOneWidget);
+      await toggleDropdown(tester, 'report-section-wallet');
       expect(find.text('Already owned'), findsNWidgets(2));
       expect(
         find.byKey(const ValueKey('strategy-next-details')),
@@ -330,6 +335,7 @@ void main() {
         find.textContaining('Consider next: Freedom Unlimited'),
         findsOneWidget,
       );
+      await toggleDropdown(tester, 'report-section-wallet');
       expect(
         find.byKey(const ValueKey('strategy-owned-card-double-cash')),
         findsOneWidget,

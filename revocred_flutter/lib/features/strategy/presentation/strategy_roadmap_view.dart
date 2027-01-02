@@ -7,25 +7,22 @@ import '../../../core/models/app_models.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/credit_card_view.dart';
+import '../../../shared/widgets/details_dropdown.dart';
 import 'report_branding.dart';
 
 /// The canonical, reusable presentation of a RevoCred strategy.
 ///
-/// The strategy tab and report screen both render this widget. The PDF export
-/// follows the same section order so downloading a plan feels like exporting
-/// what the member was just looking at rather than receiving a different
-/// document.
+/// Leads with the next move and a short card plan; everything else sits in
+/// labeled dropdowns. The PDF export keeps the full details written out.
 class StrategyRoadmapView extends StatelessWidget {
   const StrategyRoadmapView({
     super.key,
     required this.data,
     this.showStatus = true,
-    this.onCardDetails,
   });
 
   final AppData data;
   final bool showStatus;
-  final ValueChanged<CreditCard>? onCardDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -70,11 +67,9 @@ class StrategyRoadmapView extends StatelessWidget {
         SizedBox(height: product.sectionGap),
         _StrategyHero(data: data, digest: digest, showStatus: showStatus),
         if (data.wallet.isNotEmpty) ...[
-          SizedBox(height: product.sectionGap),
-          _OwnedWallet(data: data, onCardDetails: onCardDetails),
+          const SizedBox(height: 12),
+          _YearlyValue(value: data.projectedYearlyValue),
         ],
-        SizedBox(height: product.sectionGap),
-        _OverviewGrid(data: data, plan: plan),
         SizedBox(height: product.sectionGap),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -94,12 +89,7 @@ class StrategyRoadmapView extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Text(
-          '$strategyRolesExplanation\n$strategyEligibilityExplanation',
-          style: TextStyle(color: product.muted, fontSize: 12, height: 1.4),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         if (data.playbook?.preStep case final preStep?) ...[
           _PreStepTile(preStep: preStep),
           const SizedBox(height: 12),
@@ -112,68 +102,64 @@ class StrategyRoadmapView extends StatelessWidget {
             ),
           )
         else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = constraints.maxWidth >= 820
-                  ? slots.length.clamp(1, 4)
-                  : constraints.maxWidth >= 560
-                  ? 2
-                  : 1;
-              const gap = 12.0;
-              final width =
-                  (constraints.maxWidth - gap * (columns - 1)) / columns;
-              return Wrap(
-                key: const ValueKey('strategy-timeline'),
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  for (final entry in slots.indexed)
-                    SizedBox(
-                      width: width,
-                      child: _RoadmapCard(
-                        number: entry.$1 + 1,
-                        slot: entry.$2,
-                        card: strategySlotCard(data, entry.$2),
-                        onCardDetails: onCardDetails,
-                      ),
-                    ),
-                ],
-              );
-            },
+          Column(
+            key: const ValueKey('strategy-timeline'),
+            children: [
+              for (final (index, slot) in slots.indexed) ...[
+                if (index > 0) const SizedBox(height: 10),
+                _PlanStep(
+                  number: index + 1,
+                  slot: slot,
+                  card: strategySlotCard(data, slot),
+                ),
+              ],
+            ],
           ),
         SizedBox(height: product.sectionGap),
-        _StrategyProgress(slots: slots),
-        if (data.playbook?.categoryGuide case final guide?
-            when guide.isNotEmpty) ...[
-          SizedBox(height: product.sectionGap),
-          _CategoryGuide(guide: guide),
-        ],
-
-        SizedBox(height: product.sectionGap),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 700;
-            final together = _HowTheyWorkTogether(data: data);
-            final result = _StrategyResult(data: data);
-            if (!wide) {
-              return Column(
-                children: [
-                  together,
-                  SizedBox(height: product.sectionGap),
-                  result,
-                ],
-              );
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 3, child: together),
-                const SizedBox(width: 14),
-                Expanded(flex: 2, child: result),
-              ],
-            );
-          },
-        ),
+        const SectionLabel('More details'),
+        const SizedBox(height: 10),
+        for (final (index, section) in [
+          if (data.wallet.isNotEmpty)
+            DetailsDropdown(
+              key: const ValueKey('report-section-wallet'),
+              icon: Icons.credit_card_outlined,
+              title: 'Cards you already have',
+              summary:
+                  '${data.wallet.length} ${data.wallet.length == 1 ? 'card' : 'cards'} in your wallet',
+              child: _OwnedWallet(data: data),
+            ),
+          if (slots.isNotEmpty)
+            DetailsDropdown(
+              key: const ValueKey('report-section-together'),
+              icon: Icons.settings_suggest_outlined,
+              title: 'How your cards work together',
+              summary: 'Which card to use for what',
+              child: _HowTheyWorkTogether(data: data),
+            ),
+          if (data.playbook?.categoryGuide case final guide?
+              when guide.isNotEmpty)
+            DetailsDropdown(
+              key: const ValueKey('report-section-categories'),
+              icon: Icons.category_outlined,
+              title: 'Best cards by spending category',
+              summary: '${guide.length} categories',
+              child: _CategoryGuide(guide: guide),
+            ),
+          DetailsDropdown(
+            key: const ValueKey('report-section-answers'),
+            icon: Icons.person_outline,
+            title: 'Your answers',
+            summary: 'Goal, credit stage and top spending',
+            child: _OverviewGrid(data: data, plan: plan),
+          ),
+          DetailsDropdown(
+            key: const ValueKey('report-section-method'),
+            icon: Icons.info_outline,
+            title: 'How this plan works',
+            summary: 'Card order, spacing and the yearly estimate',
+            child: _PlanMethod(data: data),
+          ),
+        ].indexed) ...[if (index > 0) const SizedBox(height: 10), section],
         SizedBox(height: product.sectionGap),
         const _EducationReminder(),
         const SizedBox(height: 14),
@@ -214,10 +200,9 @@ class StrategyRoadmapView extends StatelessWidget {
 }
 
 class _OwnedWallet extends StatelessWidget {
-  const _OwnedWallet({required this.data, required this.onCardDetails});
+  const _OwnedWallet({required this.data});
 
   final AppData data;
-  final ValueChanged<CreditCard>? onCardDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -225,8 +210,6 @@ class _OwnedWallet extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionLabel('Cards you already have'),
-        const SizedBox(height: 8),
         Text(
           strategyOwnedCardsExplanation,
           style: TextStyle(color: product.muted, fontSize: 12, height: 1.4),
@@ -255,80 +238,73 @@ class _OwnedWallet extends StatelessWidget {
                     child: AppPanel(
                       key: ValueKey('strategy-owned-card-${card.id}'),
                       padding: const EdgeInsets.all(12),
-                      child: InkWell(
-                        onTap: onCardDetails == null
-                            ? null
-                            : () => onCardDetails!(card),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  Icons.check_circle_outline,
-                                  color: product.success,
-                                  size: 16,
-                                ),
-                                const SizedBox(width: 5),
-                                Expanded(
-                                  child: Text(
-                                    'Already owned',
-                                    maxLines: 2,
-                                    style: TextStyle(
-                                      color: product.success,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.check_circle_outline,
+                                color: product.success,
+                                size: 16,
+                              ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  'Already owned',
+                                  maxLines: 2,
+                                  style: TextStyle(
+                                    color: product.success,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            LayoutBuilder(
-                              builder: (context, constraints) => CreditCardArt(
-                                card: card,
-                                width: constraints.maxWidth,
-                                height: constraints.maxWidth / 1.586,
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          LayoutBuilder(
+                            builder: (context, constraints) => CreditCardArt(
+                              card: card,
+                              width: constraints.maxWidth,
+                              height: constraints.maxWidth / 1.586,
                             ),
-                            const SizedBox(height: 10),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            card.name,
+                            maxLines: 3,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          if (data.playbook?.steps.any(
+                                (step) =>
+                                    step.completedRecommendation &&
+                                    step.cardId == card.id,
+                              ) ==
+                              true) ...[
+                            const SizedBox(height: 6),
                             Text(
-                              card.name,
+                              'Completed recommendation',
                               maxLines: 3,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
+                              style: TextStyle(
+                                color: product.success,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                            if (data.playbook?.steps.any(
-                                  (step) =>
-                                      step.completedRecommendation &&
-                                      step.cardId == card.id,
-                                ) ==
-                                true) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                'Completed recommendation',
-                                maxLines: 3,
-                                style: TextStyle(
-                                  color: product.success,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                            if (card.termsUnknown) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                'Terms not entered; excluded from scoring.',
-                                style: TextStyle(
-                                  color: product.muted,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
                           ],
-                        ),
+                          if (card.termsUnknown) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'Terms not entered; excluded from scoring.',
+                              style: TextStyle(
+                                color: product.muted,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
@@ -578,25 +554,25 @@ class _OverviewTile extends StatelessWidget {
   );
 }
 
-class _RoadmapCard extends StatelessWidget {
-  const _RoadmapCard({
+/// One card in the plan: art, status, name and timing at a glance, with the
+/// reason, eligibility and benefits in its dropdown.
+class _PlanStep extends StatelessWidget {
+  const _PlanStep({
     required this.number,
     required this.slot,
     required this.card,
-    required this.onCardDetails,
   });
 
   final int number;
   final StrategyRoadmapSlot slot;
   final CreditCard? card;
-  final ValueChanged<CreditCard>? onCardDetails;
 
   @override
   Widget build(BuildContext context) {
     final product = context.product;
     final benefits = card?.benefits.take(3).toList() ?? const <String>[];
     final isNext = slot.status == StrategySlotStatus.next;
-    final isCovered = slot.isCovered;
+    final substituted = slot.status == StrategySlotStatus.substituted;
     final header = slot.completedRecommendation
         ? 'COMPLETED'
         : switch (slot.status) {
@@ -606,131 +582,124 @@ class _RoadmapCard extends StatelessWidget {
             StrategySlotStatus.later => 'FUTURE OPTION',
             StrategySlotStatus.unavailable => 'NOT CURRENTLY NEEDED',
           };
+    final eligibility = _eligibilityNote(card, slot);
+    final muted = TextStyle(color: product.muted, fontSize: 13, height: 1.4);
     return Material(
+      key: isNext
+          ? const ValueKey('strategy-next-details')
+          : ValueKey('strategy-roadmap-card-$number'),
       color: product.surface,
-      borderRadius: BorderRadius.circular(product.radius),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: isNext
-            ? const ValueKey('strategy-next-details')
-            : ValueKey('strategy-roadmap-card-$number'),
-        onTap: card == null || onCardDetails == null
-            ? null
-            : () => onCardDetails!(card!),
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: product.border),
-            borderRadius: BorderRadius.circular(product.radius),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 11,
-                ),
-                color: isCovered || isNext ? product.action : product.ink,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      slot.position > 0
-                          ? 'CARD ${slot.position}: $header'
-                          : header,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontFamily: 'Anton',
-                        fontSize: 19,
-                        letterSpacing: .45,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      strategyTimingCaption(slot),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: .8),
-                        fontSize: 12,
-                      ),
-                    ),
-                    if (slot.status == StrategySlotStatus.substituted)
-                      Text(
-                        'Replacing ${slot.targetName}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (card != null) ...[
-                      LayoutBuilder(
-                        builder: (context, constraints) => CreditCardArt(
-                          card: card!,
-                          width: constraints.maxWidth,
-                          height: constraints.maxWidth / 1.586,
-                          preferred: isNext,
-                        ),
-                      ),
-                      const SizedBox(height: 13),
-                    ],
-                    Text(
-                      card?.name ?? slot.displayName,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontFamily: 'Anton',
-                        fontSize: 21,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      slot.note.isEmpty
-                          ? isCovered
-                                ? 'This role is already covered by your current wallet.'
-                                : 'This card fills the ${slot.targetName} role in your strategy.'
-                          : slot.note,
-                      style: TextStyle(color: product.muted, height: 1.4),
-                    ),
-                    if (_eligibilityNote(card, slot) case final note?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          note,
-                          style: TextStyle(
-                            color: product.warning,
-                            fontSize: 12,
-                            height: 1.4,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    if (benefits.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      for (final benefit in benefits) _CheckLine(text: benefit),
-                    ],
-                    if (card != null && onCardDetails != null) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        'View card details',
-                        style: TextStyle(
-                          color: product.action,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
+      shape: RoundedRectangleBorder(
+        side: BorderSide(
+          color: isNext ? product.action : product.border,
+          width: isNext ? 1.5 : 1,
         ),
+        borderRadius: BorderRadius.circular(product.radius),
+      ),
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
+          children: [
+            if (card case final card?) ...[
+              CreditCardArt(card: card, width: 72, height: 72 / 1.586),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    slot.position > 0
+                        ? 'CARD ${slot.position}: $header'
+                        : header,
+                    style: TextStyle(
+                      color: slot.isCovered
+                          ? product.success
+                          : isNext
+                          ? product.action
+                          : product.muted,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: .5,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    card?.name ?? slot.displayName,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      height: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    strategyTimingCaption(slot),
+                    style: TextStyle(
+                      color: product.muted,
+                      fontSize: 12,
+                      height: 1.3,
+                    ),
+                  ),
+                  // Visible without opening, so nobody applies too early.
+                  if (eligibility != null)
+                    Text(
+                      card?.minimumCreditTier == 'excellent'
+                          ? 'Needs excellent credit'
+                          : 'Needs good credit or better',
+                      style: TextStyle(
+                        color: product.warning,
+                        fontSize: 12,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        children: [
+          Text(
+            slot.note.isNotEmpty
+                ? slot.note
+                : slot.isCovered
+                ? 'This role is already covered by your current wallet.'
+                : 'This card fills the ${slot.targetName} role in your strategy.',
+            style: muted,
+          ),
+          if (substituted) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Keep this card for the ${slot.targetName} role. No replacement application is needed.',
+              style: muted,
+            ),
+          ] else if (!slot.isCovered) ...[
+            const SizedBox(height: 8),
+            Text(slot.timingNote, style: muted),
+          ],
+          if (eligibility case final note?) ...[
+            const SizedBox(height: 8),
+            Text(
+              note,
+              style: TextStyle(
+                color: product.warning,
+                fontSize: 12,
+                height: 1.4,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+          if (benefits.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            for (final benefit in benefits) _CheckLine(text: benefit),
+          ],
+        ],
       ),
     );
   }
@@ -830,46 +799,41 @@ class _CategoryGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final product = context.product;
-    return _ReportPanel(
+    return Column(
       key: const ValueKey('strategy-category-guide'),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SectionLabel('Best cards by spending category'),
-          const SizedBox(height: 6),
-          Text(
-            'A reference list of strong cards for each kind of spending. It does not change your ladder or its order.',
-            style: TextStyle(color: product.muted, fontSize: 12, height: 1.4),
-          ),
-          const SizedBox(height: 10),
-          for (final row in guide)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 118,
-                    child: Text(
-                      row.label,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'A reference list of strong cards for each kind of spending. It does not change your ladder or its order.',
+          style: TextStyle(color: product.muted, fontSize: 12, height: 1.4),
+        ),
+        const SizedBox(height: 10),
+        for (final row in guide)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 118,
+                  child: Text(
+                    row.label,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
                     ),
                   ),
-                  Expanded(
-                    child: Text(
-                      row.cards.join(', '),
-                      style: TextStyle(color: product.muted, fontSize: 13),
-                    ),
+                ),
+                Expanded(
+                  child: Text(
+                    row.cards.join(', '),
+                    style: TextStyle(color: product.muted, fontSize: 13),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
@@ -892,199 +856,6 @@ class _CheckLine extends StatelessWidget {
   );
 }
 
-class _StrategyProgress extends StatelessWidget {
-  const _StrategyProgress({required this.slots});
-  final List<StrategyRoadmapSlot> slots;
-
-  @override
-  Widget build(BuildContext context) => _ReportPanel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(Icons.route_outlined, color: context.product.action),
-            const SizedBox(width: 9),
-            const Expanded(child: ReportHeading('Application timeline')),
-          ],
-        ),
-        const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth < 700) {
-              return Column(
-                children: [
-                  for (final entry in slots.indexed)
-                    _ProgressRow(
-                      number: entry.$1 + 1,
-                      slot: entry.$2,
-                      last: entry.$1 == slots.length - 1,
-                    ),
-                ],
-              );
-            }
-            return Wrap(
-              spacing: 12,
-              runSpacing: 16,
-              children: [
-                for (final entry in slots.indexed)
-                  SizedBox(
-                    width:
-                        (constraints.maxWidth -
-                            (slots.length.clamp(1, 4) - 1) * 12) /
-                        slots.length.clamp(1, 4),
-                    child: Column(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: context.product.action,
-                          child: Text(
-                            '${entry.$1 + 1}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontFamily: 'Anton',
-                              fontSize: 24,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 9),
-                        Text(
-                          entry.$2.timing,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: context.product.action,
-                            fontFamily: 'Anton',
-                            fontSize: 17,
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          entry.$2.displayName,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          entry.$2.timingNote,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
-    ),
-  );
-}
-
-class _ProgressRow extends StatelessWidget {
-  const _ProgressRow({
-    required this.number,
-    required this.slot,
-    required this.last,
-  });
-  final int number;
-  final StrategyRoadmapSlot slot;
-  final bool last;
-
-  @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          width: 34,
-          child: Column(
-            children: [
-              CircleAvatar(
-                radius: 14,
-                backgroundColor: slot.isCovered
-                    ? context.product.success
-                    : context.product.action,
-                child: slot.isCovered
-                    ? const Icon(Icons.check, color: Colors.white, size: 16)
-                    : Text(
-                        '$number',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-              ),
-              if (!last)
-                Expanded(
-                  child: Container(width: 2, color: context.product.border),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 17),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  switch (slot.status) {
-                    StrategySlotStatus.completed => 'In your wallet',
-                    StrategySlotStatus.substituted =>
-                      'Covered by an owned substitute',
-                    StrategySlotStatus.next => 'Recommended next',
-                    StrategySlotStatus.later => 'Future option',
-                    StrategySlotStatus.unavailable => 'Not currently needed',
-                  },
-                  style: TextStyle(
-                    color: context.product.action,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  slot.displayName,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  slot.timing,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  slot.timingNote,
-                  style: TextStyle(
-                    color: context.product.muted,
-                    fontSize: 12,
-                    height: 1.35,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  slot.status == StrategySlotStatus.substituted
-                      ? 'Keep this card for the ${slot.targetName} role. No replacement application is needed.'
-                      : slot.note,
-                  style: TextStyle(
-                    color: context.product.muted,
-                    fontSize: 12,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 class _HowTheyWorkTogether extends StatelessWidget {
   const _HowTheyWorkTogether({required this.data});
   final AppData data;
@@ -1092,44 +863,28 @@ class _HowTheyWorkTogether extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final slots = strategyRoadmapSlots(data);
-    return _ReportPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.settings_suggest, color: context.product.action),
-              const SizedBox(width: 9),
-              const Expanded(child: ReportHeading('How they work together')),
-            ],
-          ),
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = MediaQuery.textScalerOf(context).scale(12) > 16
-                  ? 1
-                  : constraints.maxWidth >= 420
-                  ? 4
-                  : constraints.maxWidth >= 240
-                  ? 2
-                  : 1;
-              final width =
-                  (constraints.maxWidth - (columns - 1) * 10) / columns;
-              return Wrap(
-                spacing: 10,
-                runSpacing: 14,
-                children: [
-                  for (final slot in slots)
-                    SizedBox(
-                      width: width,
-                      child: _UsageTile(data: data, slot: slot, width: width),
-                    ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = MediaQuery.textScalerOf(context).scale(12) > 16
+            ? 1
+            : constraints.maxWidth >= 420
+            ? 4
+            : constraints.maxWidth >= 240
+            ? 2
+            : 1;
+        final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 14,
+          children: [
+            for (final slot in slots)
+              SizedBox(
+                width: width,
+                child: _UsageTile(data: data, slot: slot, width: width),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -1184,103 +939,37 @@ class _UsageTile extends StatelessWidget {
   }
 }
 
-class _StrategyResult extends StatelessWidget {
-  const _StrategyResult({required this.data});
-  final AppData data;
+/// The yearly estimate in one line; "How this plan works" explains it.
+class _YearlyValue extends StatelessWidget {
+  const _YearlyValue({required this.value});
+  final int value;
 
   @override
   Widget build(BuildContext context) {
-    final targetCards = strategyTargetCards(data);
-    return _ReportPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final product = context.product;
+    return Container(
+      key: const ValueKey('strategy-net-value'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        border: Border.all(color: product.action),
+        color: product.action.withValues(alpha: .04),
+        borderRadius: BorderRadius.circular(product.radius),
+      ),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(Icons.bar_chart, color: context.product.action),
-              const SizedBox(width: 9),
-              const Expanded(child: ReportHeading('Your potential rewards')),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          _ResultLine(
-            label: 'Target wallet cards',
-            value: '${targetCards.length}',
-            icon: Icons.credit_card_outlined,
-          ),
-          _ResultLine(
-            label: 'Primary goal',
-            value: data.strategyPlan!.goal,
-            icon: Icons.flag_outlined,
-            last: true,
-          ),
-          const SizedBox(height: 18),
-          Container(
-            key: const ValueKey('strategy-net-value'),
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              border: Border.all(color: context.product.action),
-              color: context.product.action.withValues(alpha: .04),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.emoji_events_outlined,
-                      color: context.product.action,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'ESTIMATED ONGOING YEARLY VALUE',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: .6,
-                          color: context.product.muted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '\$${data.projectedYearlyValue}',
-                        style: TextStyle(
-                          fontFamily: 'Anton',
-                          fontSize: 30,
-                          color: context.product.action,
-                        ),
-                      ),
-                      TextSpan(
-                        text: ' / year',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: context.product.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          const Expanded(
+            child: Text(
+              'Estimated yearly value of your current cards',
+              style: TextStyle(fontSize: 13, height: 1.3),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(width: 12),
           Text(
-            strategyValueExplanation(data),
+            '\$$value',
             style: TextStyle(
-              fontSize: 11,
-              height: 1.5,
-              color: context.product.muted,
+              fontFamily: 'Anton',
+              fontSize: 26,
+              color: product.action,
             ),
           ),
         ],
@@ -1289,70 +978,37 @@ class _StrategyResult extends StatelessWidget {
   }
 }
 
-class _ResultLine extends StatelessWidget {
-  const _ResultLine({
-    required this.label,
-    required this.value,
-    required this.icon,
-    this.last = false,
-  });
-  final String label;
-  final String value;
-  final IconData icon;
-  final bool last;
+class _PlanMethod extends StatelessWidget {
+  const _PlanMethod({required this.data});
+  final AppData data;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    decoration: BoxDecoration(
-      border: last
-          ? null
-          : Border(
-              bottom: BorderSide(
-                color: context.product.action.withValues(alpha: .12),
-              ),
-            ),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+  Widget build(BuildContext context) {
+    final product = context.product;
+    final parts = [
+      ('Card order', strategyRolesExplanation),
+      ('Application spacing', strategyEligibilityExplanation),
+      if (data.wallet.isNotEmpty)
+        ('Yearly estimate', strategyValueExplanation(data)),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: context.product.action, size: 20),
-        const SizedBox(width: 10),
-        Expanded(
-          flex: 5,
-          child: Text(
-            label,
-            key: ValueKey('reward-label-$label'),
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.4,
-              color: context.product.muted,
-            ),
+        for (final (index, part) in parts.indexed) ...[
+          if (index > 0) const SizedBox(height: 12),
+          Text(
+            part.$1,
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          flex: 4,
-          child: Text(
-            value,
-            key: ValueKey('reward-value-$label'),
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontSize: value.startsWith('\$') || int.tryParse(value) != null
-                  ? 20
-                  : 13,
-              fontFamily: value.startsWith('\$') || int.tryParse(value) != null
-                  ? 'Anton'
-                  : 'SpaceGrotesk',
-              fontWeight: FontWeight.w700,
-              height: 1.25,
-              color: context.product.action,
-            ),
+          const SizedBox(height: 3),
+          Text(
+            part.$2,
+            style: TextStyle(color: product.muted, fontSize: 12, height: 1.45),
           ),
-        ),
+        ],
       ],
-    ),
-  );
+    );
+  }
 }
 
 class _EducationReminder extends StatelessWidget {
@@ -1418,7 +1074,6 @@ IconData _useIcon(String use) {
 
 class _ReportPanel extends StatelessWidget {
   const _ReportPanel({
-    super.key,
     required this.child,
     this.padding = const EdgeInsets.all(14),
   });

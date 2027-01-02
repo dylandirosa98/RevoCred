@@ -9,6 +9,8 @@ import 'package:revocred_flutter/core/state/app_controller.dart';
 import 'package:revocred_flutter/core/theme/app_theme.dart';
 import 'package:revocred_flutter/features/cards/presentation/card_details_sheet.dart';
 
+import 'support/dropdowns.dart';
+
 class _Controller extends AppController {
   _Controller(this.initial);
   final AppState initial;
@@ -98,6 +100,7 @@ void main() {
     await mount(tester, owned: false);
     expect(find.text('Platinum'), findsWidgets);
     expect(find.text(r'$895'), findsOneWidget);
+    await toggleDropdown(tester, 'card-terms-more');
     expect(find.text('REWARDS'), findsOneWidget);
     expect(find.text('BENEFITS & PROTECTIONS'), findsOneWidget);
     expect(find.text('Global Lounge Collection access'), findsOneWidget);
@@ -127,6 +130,7 @@ void main() {
     expect(find.text('Add to wallet'), findsNothing);
     // Apply is for cards the user does not hold yet (existing offer rule).
     expect(find.textContaining('Apply for'), findsNothing);
+    await toggleDropdown(tester, 'card-terms-more');
     expect(find.text('Global Lounge Collection access'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

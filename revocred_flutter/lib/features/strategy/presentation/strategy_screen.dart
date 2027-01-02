@@ -348,7 +348,7 @@ class _CardDetailSheet extends ConsumerWidget {
                   const SizedBox(height: 10),
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final width = math.min(constraints.maxWidth, 320.0);
+                      final width = math.min(constraints.maxWidth, 240.0);
                       return Align(
                         alignment: Alignment.centerLeft,
                         child: CreditCardArt(
@@ -383,48 +383,26 @@ class _CardDetailSheet extends ConsumerWidget {
                     placement: ApplyPlacement.cardDetails,
                     cardId: card.id,
                   ),
-                  const SizedBox(height: 18),
-                  AppPanel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SectionLabel('Best use'),
-                        const SizedBox(height: 7),
-                        Text(
-                          card.bestUse,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 13),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            StatusPill(label: card.multiplier),
-                            StatusPill(
-                              label: 'FEE ${card.annualFee}',
-                              color: product.warning,
-                            ),
-                            if (card.transferablePoints)
-                              StatusPill(
-                                label: 'TRANSFERABLE',
-                                color: product.success,
-                              ),
-                          ],
-                        ),
-                      ],
+                  if (card.bestUse.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      'Best for: ${card.bestUse}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                  ),
-                  const SizedBox(height: 18),
-                  const SectionLabel('Reward rates'),
-                  const SizedBox(height: 8),
-                  for (final item in card.pointMultipliers)
-                    _DetailRow(icon: Icons.bolt_outlined, text: item),
-                  // Same sections as every other card view, so each fee card
-                  // shows all its credits.
-                  CardTermsSections(card: card, showRatePills: false),
+                  ],
+                  if (card.transferablePoints) ...[
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: StatusPill(
+                        label: 'TRANSFERABLE',
+                        color: product.success,
+                      ),
+                    ),
+                  ],
+                  // Key terms first, everything else in its dropdown; the
+                  // same sections as every other card view.
+                  CardTermsSections(card: card),
                   const SizedBox(height: 18),
                   Container(
                     padding: const EdgeInsets.all(13),
@@ -451,24 +429,4 @@ class _CardDetailSheet extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 9),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 16, color: context.product.action),
-        const SizedBox(width: 9),
-        Expanded(child: Text(text, style: const TextStyle(height: 1.35))),
-      ],
-    ),
-  );
 }

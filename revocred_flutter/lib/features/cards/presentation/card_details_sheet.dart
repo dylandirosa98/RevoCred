@@ -67,7 +67,7 @@ class _CatalogCardDetailsSheetState
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
-            final width = math.min(constraints.maxWidth, 320.0);
+            final width = math.min(constraints.maxWidth, 240.0);
             return Align(
               alignment: Alignment.centerLeft,
               child: CreditCardArt(
@@ -120,8 +120,7 @@ class _CatalogCardDetailsSheetState
             style: TextStyle(color: product.muted),
           ),
         ],
-        // Same section order as wallet card details: Credits, Rewards,
-        // Benefits & protections, Good to know.
+        // Key terms first, everything else in its dropdown, as in the wallet.
         CardTermsSections(card: card),
         const SizedBox(height: 18),
         _Disclaimer(

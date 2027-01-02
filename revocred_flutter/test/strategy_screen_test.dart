@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:revocred_flutter/core/models/app_models.dart';
 
+import 'support/dropdowns.dart';
+
 void main() {
   testWidgets('"I got this card" adds the next card and ticks it off', (
     tester,
@@ -80,13 +82,13 @@ void main() {
       find.text('Apply 4+ months after opening Freedom Unlimited'),
       findsWidgets,
     );
+    expect(find.byKey(const ValueKey('strategy-category-guide')), findsNothing);
+    await toggleDropdown(tester, 'report-section-categories');
     expect(
       find.byKey(const ValueKey('strategy-category-guide')),
       findsOneWidget,
     );
     expect(find.text('Freedom Unlimited'), findsWidgets);
-    expect(find.text('APPLICATION TIMELINE'), findsOneWidget);
-    expect(find.text('Application timeline'), findsNothing);
     expect(find.textContaining('No new card currently improves'), findsNothing);
     expect(tester.takeException(), isNull);
 
@@ -110,7 +112,7 @@ void main() {
     await tester.tap(details);
     await tester.pumpAndSettle();
     expect(find.text('Card details'), findsOneWidget);
-    expect(find.text('REWARD RATES'), findsOneWidget);
+    expect(find.text('TOP REWARDS'), findsOneWidget);
     // The shared sections, so credits match every other card view.
     expect(find.byType(CardTermsSections), findsOneWidget);
 
@@ -220,7 +222,7 @@ void main() {
 
     expect(find.text('2 OF 3 CARDS COVERED'), findsOneWidget);
     expect(find.text('CARD 2: COVERED BY OWNED CARD'), findsOneWidget);
-    expect(find.text('Replacing Freedom Flex'), findsOneWidget);
+    await toggleDropdown(tester, 'strategy-roadmap-card-2');
     expect(find.text('Discover it Cash Back'), findsWidgets);
     expect(
       find.text(
@@ -273,6 +275,12 @@ void main() {
       appRouter.go('/strategy-report');
       await tester.pumpAndSettle();
 
+      // The credit requirement shows before the card is opened.
+      expect(find.text('Needs excellent credit'), findsOneWidget);
+      await tester.ensureVisible(find.text('Needs excellent credit'));
+      await tester.tap(find.text('Needs excellent credit'));
+      await tester.pumpAndSettle();
+      await toggleDropdown(tester, 'report-section-method');
       expect(
         find.textContaining(
           'Your strategy is a card ladder',

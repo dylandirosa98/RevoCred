@@ -7,6 +7,8 @@ import 'package:revocred_flutter/core/data/mock_app_repository.dart';
 import 'package:revocred_flutter/core/router/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/dropdowns.dart';
+
 void main() {
   testWidgets('mobile routes fit common phone widths in light and dark', (
     tester,
@@ -255,6 +257,7 @@ void main() {
       expect(find.textContaining('CARD 5'), findsOneWidget);
       expect(find.text('Bilt Blue'), findsWidgets);
       expect(find.byKey(const ValueKey('strategy-pre-step')), findsNothing);
+      await toggleDropdown(tester, 'report-section-categories');
       expect(
         find.byKey(const ValueKey('strategy-category-guide')),
         findsOneWidget,

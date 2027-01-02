@@ -191,7 +191,7 @@ class _WalletCardStackState extends State<WalletCardStack> {
                             ? product.success
                             : product.warning,
                       ),
-                      // Credits first, then rewards, benefits and notes.
+                      // Key terms first; the rest is in a dropdown.
                       CardTermsSections(card: selected),
                       if (widget.onAskRevo != null) ...[
                         const SizedBox(height: 14),
