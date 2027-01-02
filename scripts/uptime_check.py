@@ -4,6 +4,7 @@
 Uses only Python stdlib so it runs identically in GitHub Actions and locally.
 """
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import sys
@@ -20,6 +21,8 @@ class CheckSpec:
     expected_status: int = 200
     expect_json: bool = False
     expect_json_status: str | None = None
+    # Apply links stop working on their end date, so warn while there is time.
+    min_offer_days: int = 0
 
 
 @dataclass
@@ -50,6 +53,13 @@ def build_checks(api_base_url: str, pwa_health_url: str = "") -> list[CheckSpec]
             url=f"{base}/v1/public/chat-disclosure",
             expected_status=200,
             expect_json=True,
+        ),
+        CheckSpec(
+            name="Apply Links",
+            url=f"{base}/v1/offers",
+            expected_status=200,
+            expect_json=True,
+            min_offer_days=14,
         ),
         CheckSpec(
             name="Privacy Policy",
@@ -102,7 +112,28 @@ def _probe_once(spec: CheckSpec, timeout: float, opener=urllib.request.urlopen) 
                     elapsed,
                     f"JSON status={actual!r} (expected {spec.expect_json_status!r})",
                 )
+        if spec.min_offer_days:
+            problem = _offers_problem(payload, spec.min_offer_days)
+            if problem:
+                return False, status, elapsed, problem
     return True, status, elapsed, "ok"
+
+
+def _offers_problem(payload: dict, min_days: int, now: datetime | None = None) -> str:
+    offers = payload.get("data")
+    if not isinstance(offers, list) or not offers:
+        return "no apply links are live"
+    try:
+        ends = min(
+            datetime.fromisoformat(str(offer["ends_at"]).replace("Z", "+00:00"))
+            for offer in offers
+        )
+    except (KeyError, TypeError, ValueError):
+        return "an apply link has no readable end date"
+    now = now or datetime.now(timezone.utc)
+    if ends - now < timedelta(days=min_days):
+        return f"apply links end on {ends.date().isoformat()}: review and renew them"
+    return ""
 
 
 def run_check(

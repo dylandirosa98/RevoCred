@@ -141,6 +141,9 @@ runs [`scripts/uptime_check.py`](../scripts/uptime_check.py) every 30 minutes
 
 - `https://api.revocred.com/readyz` (HTTP 200 and JSON `"status": "ready"`)
 - `https://api.revocred.com/v1/public/chat-disclosure` (HTTP 200 and JSON object)
+- `https://api.revocred.com/v1/offers` (HTTP 200, and every Apply link still
+  has at least 14 days left; renew them as described in
+  [official-application-links.md](official-application-links.md))
 - `https://api.revocred.com/privacy` (HTTP 200)
 - Optional PWA URL when repository variable `PWA_HEALTH_URL` is set (for
   example `https://revocred-pwa.vercel.app` or `https://app.revocred.com`).

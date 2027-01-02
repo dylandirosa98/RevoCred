@@ -321,9 +321,9 @@ class MockAppRepository implements AppRepository, AIPlanSource {
             kind: 'wallet',
             priority: 'low',
             status: 'active',
-            title: 'Add terms for ${card.name}',
+            title: 'Add what ${card.name} earns',
             detail:
-                'This card is excluded from your wallet score and purchase guide because its rates are missing.',
+                'RevoCred has no earn rates for this card, so it is not in your score. Remove it, then add it again with its rates.',
             cardId: card.id,
             walletCardId: wid,
             cardName: card.name,

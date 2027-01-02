@@ -1,5 +1,6 @@
 import io
 import json
+from datetime import datetime, timezone
 import unittest
 import urllib.error
 
@@ -32,6 +33,7 @@ class UptimeCheckTests(unittest.TestCase):
             [
                 "https://api.revocred.com/readyz",
                 "https://api.revocred.com/v1/public/chat-disclosure",
+                "https://api.revocred.com/v1/offers",
                 "https://api.revocred.com/privacy",
             ],
         )
@@ -41,8 +43,20 @@ class UptimeCheckTests(unittest.TestCase):
             "https://api.revocred.com",
             "https://app.revocred.com",
         )
-        self.assertEqual(len(with_pwa), 4)
+        self.assertEqual(len(with_pwa), 5)
         self.assertEqual(with_pwa[-1].url, "https://app.revocred.com")
+
+    def test_warns_before_apply_links_end(self):
+        now = datetime(2027, 6, 20, tzinfo=timezone.utc)
+
+        def problem(*ends):
+            offers = [{"ends_at": end} for end in ends]
+            return uptime_check._offers_problem({"data": offers}, 14, now)
+
+        self.assertEqual(problem("2027-09-01T00:00:00Z"), "")
+        self.assertIn("2027-07-01", problem("2027-09-01T00:00:00Z", "2027-07-01T00:00:00Z"))
+        self.assertIn("no apply links", problem())
+        self.assertIn("no readable end date", problem("soon"))
 
     def test_run_check_retries_transient_failure_then_passes(self):
         spec = uptime_check.CheckSpec(

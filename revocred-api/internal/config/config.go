@@ -146,7 +146,7 @@ func Load() (Config, error) {
 	if cfg.RequestTimeout, err = durationOrDefault("REQUEST_TIMEOUT", 30*time.Second); err != nil {
 		return Config{}, err
 	}
-	if cfg.ShutdownTimeout, err = durationOrDefault("SHUTDOWN_TIMEOUT", 10*time.Second); err != nil {
+	if cfg.ShutdownTimeout, err = durationOrDefault("SHUTDOWN_TIMEOUT", 50*time.Second); err != nil {
 		return Config{}, err
 	}
 	maxConns, err := strconv.ParseInt(valueOrDefault("DB_MAX_CONNS", "10"), 10, 32)

@@ -29,8 +29,9 @@ export default defineRailway((ctx) => {
       // numReplicas above 1, apply migration 35 (000035_rate_limits) and set RATE_LIMIT_BACKEND to
       // "postgres" below (see docs/railway.md and docs/operations.md).
       numReplicas: 1,
-      // Covers SHUTDOWN_TIMEOUT (10s) so in-flight requests finish.
-      drainingSeconds: 15,
+      // Covers SHUTDOWN_TIMEOUT (50s), which covers the longest REVO answer
+      // (45s), so a release does not cut off anyone's reply.
+      drainingSeconds: 55,
     },
     env: {
       APP_ENV: "production",
