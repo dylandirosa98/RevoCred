@@ -64,8 +64,8 @@ release config. Review the diff, commit and deploy the API.
 
 ## Facts to confirm (written as true in the drafts)
 
-- **`support@revocred.com` is unverified.** The owner is setting up this
-  mailbox. Send a test message and reply from it before submission. It is the
+- **`support@revocred.com`:** the owner confirmed on 2027-01-01 that the
+  mailbox is active. Send a test message and reply from it before submission. It is the
   only contact address in the app and on all three pages.
 - **Processors.** The privacy policy names: Supabase (Auth and Postgres),
   Railway (API hosting), Resend (Supabase Auth SMTP), OpenAI (AI answers and

@@ -1,8 +1,8 @@
 # RevoCred Terms of Use
 
-Effective date: [[EFFECTIVE DATE]]
+Effective date: January 1, 2027
 
-These terms are an agreement between you and [[COMPANY LEGAL NAME]] ("RevoCred", "we", "us"), [[MAILING ADDRESS]]. By creating an account or using the RevoCred app or website, you agree to these terms and to our [Privacy Policy](/privacy). If you do not agree, do not use RevoCred.
+These terms are an agreement between you and RevoCred LLC ("RevoCred", "we", "us"), 3016 Hornby Ln, Roseville, CA 95747. By creating an account or using the RevoCred app or website, you agree to these terms and to our [Privacy Policy](/privacy). If you do not agree, do not use RevoCred.
 
 ## Who can use RevoCred
 
@@ -67,7 +67,7 @@ These terms are between you and us, not Apple. Apple is not responsible for Revo
 
 ## Governing law
 
-These terms are governed by the laws of [[GOVERNING LAW STATE]], United States, without regard to conflict-of-law rules, and by applicable federal law. Your mandatory consumer rights are not affected.
+These terms are governed by the laws of California, United States, without regard to conflict-of-law rules, and by applicable federal law. Your mandatory consumer rights are not affected.
 
 ## Changes
 
@@ -75,4 +75,4 @@ We may update these terms. We will post the new version here with a new effectiv
 
 ## Contact
 
-[[COMPANY LEGAL NAME]], [[MAILING ADDRESS]]. Email: [support@revocred.com](mailto:support@revocred.com).
+RevoCred LLC, 3016 Hornby Ln, Roseville, CA 95747. Email: [support@revocred.com](mailto:support@revocred.com).

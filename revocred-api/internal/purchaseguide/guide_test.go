@@ -50,8 +50,7 @@ func TestEveryHomeCategoryUsesApplicableWalletRates(t *testing.T) {
 		"gas": "quicksilver", "transit": "quicksilver", "online-shopping": "quicksilver",
 		"rent": "", "streaming": "quicksilver", "entertainment": "quicksilver",
 		"drugstores": "quicksilver", "wholesale-clubs": "quicksilver", "utilities": "quicksilver",
-		"phone-and-internet": "quicksilver", "home-improvement": "quicksilver",
-		"office-supplies": "quicksilver", "general-purchases": "quicksilver",
+		"phone-and-internet": "quicksilver", "general-purchases": "quicksilver",
 	}
 	if len(guides) != len(expected) {
 		t.Fatalf("home categories missing: got %d want %d", len(guides), len(expected))

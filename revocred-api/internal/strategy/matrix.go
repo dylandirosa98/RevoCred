@@ -57,7 +57,8 @@ type CategoryPick struct {
 
 // categoryTable mirrors the client's table column by column, in its order.
 // "Discover" is the catalog's Discover it Cash Back; "Amex Plat" is Platinum;
-// "Strata Card" is the no-fee Citi Strata.
+// "Strata Card" is the no-fee Citi Strata. The rows from online_shopping on are
+// his 2027-01-01 additions for the Home categories.
 var categoryTable = []CategoryPick{
 	{Category: "beginner", Label: "Beginner", Cards: []string{"Freedom Rise", "Discover it Cash Back"}},
 	{Category: "dining", Label: "Dining", Cards: []string{"Amex Gold", "Freedom Flex", "Strata Premier", "Savor"}},
@@ -67,6 +68,12 @@ var categoryTable = []CategoryPick{
 	{Category: "other", Label: "Everything else", Cards: []string{"Double Cash", "Venture X", "Freedom Unlimited"}},
 	{Category: "travel", Label: "Travel", Cards: []string{"Sapphire Reserve", "Platinum", "Venture X"}},
 	{Category: "housing", Label: "Housing", Cards: []string{BiltBlue}},
+	{Category: "online_shopping", Label: "Online shopping", Cards: []string{"Blue Cash Everyday"}},
+	{Category: "entertainment", Label: "Entertainment", Cards: []string{"SavorOne", "Freedom Flex", "Double Cash"}},
+	{Category: "drugstores", Label: "Drugstores", Cards: []string{"Freedom Flex", "Freedom Unlimited"}},
+	{Category: "wholesale_clubs", Label: "Wholesale clubs", Cards: []string{"Venture X", "Freedom Unlimited"}},
+	{Category: "utilities", Label: "Utilities", Cards: []string{"Double Cash", "Venture X", "Freedom Unlimited"}},
+	{Category: "phone_internet", Label: "Phone & internet", Cards: []string{"Venture X", "Double Cash"}},
 }
 
 // CategoryTable returns a copy of the category guidance table.

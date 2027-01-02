@@ -38,8 +38,6 @@ func TestEverydayWalletPicksPerHomeCategory(t *testing.T) {
 		"wholesale-clubs":    {double, 2, true},
 		"utilities":          {double, 2, true},
 		"phone-and-internet": {double, 2, true},
-		"home-improvement":   {double, 2, true},
-		"office-supplies":    {double, 2, true},
 		"general-purchases":  {double, 2, true},
 	}
 	guides := Build(everydayWallet(t), DefaultOptions())

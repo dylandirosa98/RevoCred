@@ -62,6 +62,18 @@ checked on 2026-12-19:
   The Citi and Capital One Savor guides are not linked from their product
   pages; confirm with the issuer if this comes up again.
 
+**2027-01-01 card details (migration 40).** From the client's "Credit Card
+information" document. Platinum, Venture X, Sapphire Reserve, Sapphire
+Preferred and Strata Premier get a new catalog version
+(`conservative-2027-01-01-v1`) with each dollar credit on its own line, re-read
+that day on the product pages linked above; their links are republished with the
+same window (ends 2027-03-06). Blue Cash Everyday joins the catalog with
+`americanexpress.com/us/credit-cards/card/blue-cash-everyday/` (ends
+2027-04-01). Two category rates the issuers publish were missing and are now
+scored: Platinum 5x direct flights (capped at $500,000 a year) and Sapphire
+Preferred 3x streaming. Not listed on the Platinum page that day, so not added:
+Equinox, Saks Fifth Avenue and SoulCycle credits.
+
 When an affiliate partner is approved, revoke the card's official offer and
 publish the partner link with `"kind": "affiliate"`; the disclosure switches
 automatically. See [affiliate operations](affiliate-operations.md).

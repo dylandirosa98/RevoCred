@@ -72,7 +72,7 @@ func TestCommunityCardDataIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(after) != 18 {
+	if len(after) != 19 {
 		t.Fatalf("recommendation catalog changed size: %d", len(after))
 	}
 	matched := 0

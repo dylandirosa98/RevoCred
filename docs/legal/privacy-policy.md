@@ -1,8 +1,8 @@
 # RevoCred Privacy Policy
 
-Effective date: [[EFFECTIVE DATE]]
+Effective date: January 1, 2027
 
-RevoCred is operated by [[COMPANY LEGAL NAME]] ("RevoCred", "we", "us"), [[MAILING ADDRESS]]. Questions or requests: [support@revocred.com](mailto:support@revocred.com).
+RevoCred is operated by RevoCred LLC ("RevoCred", "we", "us"), 3016 Hornby Ln, Roseville, CA 95747. Questions or requests: [support@revocred.com](mailto:support@revocred.com).
 
 This policy explains what the RevoCred app and service collect, why, who receives it and the choices you have. RevoCred is available only to people aged 18 or older in the United States.
 
@@ -101,4 +101,4 @@ We will post changes on this page and update the effective date. If a change mat
 
 ## Contact
 
-[[COMPANY LEGAL NAME]], [[MAILING ADDRESS]]. Email: [support@revocred.com](mailto:support@revocred.com).
+RevoCred LLC, 3016 Hornby Ln, Roseville, CA 95747. Email: [support@revocred.com](mailto:support@revocred.com).

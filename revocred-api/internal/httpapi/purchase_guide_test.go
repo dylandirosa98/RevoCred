@@ -34,7 +34,7 @@ func TestPurchaseGuideUsesAuthenticatedWalletNotGlobalCatalog(t *testing.T) {
 	if err := json.Unmarshal(res.Body.Bytes(), &reply); err != nil {
 		t.Fatal(err)
 	}
-	if len(reply.Data.Categories) != 16 {
+	if len(reply.Data.Categories) != 14 {
 		t.Fatal("category coverage incomplete")
 	}
 	for _, g := range reply.Data.Categories {

@@ -53,7 +53,7 @@ func TestPostgresIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cards) != 18 {
+	if len(cards) != 19 {
 		t.Fatalf("catalog count=%d", len(cards))
 	}
 	for _, c := range cards {

@@ -22,7 +22,7 @@ func testAffiliateOffers(t *testing.T, ctx context.Context, admin *pgxpool.Pool,
 	// the card's newest catalog version so the API actually serves it.
 	if err := admin.QueryRow(ctx, `SELECT count(*) FROM revocred.affiliate_offers o
 JOIN LATERAL (SELECT id FROM revocred.card_catalog_versions WHERE catalog_card_id=o.catalog_card_id ORDER BY created_at DESC,id DESC LIMIT 1) v ON v.id=o.catalog_version_id
-WHERE o.kind='official' AND o.approved AND o.starts_at<=now() AND o.ends_at>now()`).Scan(&official); err != nil || official != 17 {
+WHERE o.kind='official' AND o.approved AND o.starts_at<=now() AND o.ends_at>now()`).Scan(&official); err != nil || official != 18 {
 		t.Fatalf("live official links: %d %v", official, err)
 	}
 	// Isolate operator lifecycle fixtures from the shipped official links.

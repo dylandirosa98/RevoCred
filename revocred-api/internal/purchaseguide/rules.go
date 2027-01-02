@@ -12,8 +12,7 @@ var homeCategories = [][2]string{
 	{"gas", "Gas"}, {"transit", "Transit"}, {"online-shopping", "Online shopping"},
 	{"rent", "Rent"}, {"streaming", "Streaming"}, {"entertainment", "Entertainment"},
 	{"drugstores", "Drugstores"}, {"wholesale-clubs", "Wholesale clubs"}, {"utilities", "Utilities"},
-	{"phone-and-internet", "Phone & internet"}, {"home-improvement", "Home improvement"},
-	{"office-supplies", "Office supplies"}, {"general-purchases", "General purchases"},
+	{"phone-and-internet", "Phone & internet"}, {"general-purchases", "General purchases"},
 }
 
 type rule struct {
@@ -36,8 +35,7 @@ var storedCategories = map[string]string{
 	"dining": "dining", "groceries": "groceries", "gas": "gas", "transit": "transit",
 	"online-shopping": "online_shopping", "rent": "rent", "streaming": "streaming",
 	"entertainment": "entertainment", "drugstores": "drugstores", "wholesale-clubs": "wholesale_clubs",
-	"utilities": "utilities", "phone-and-internet": "phone_internet", "home-improvement": "home_improvement",
-	"office-supplies": "office_supplies", "general-purchases": "other",
+	"utilities": "utilities", "phone-and-internet": "phone_internet", "general-purchases": "other",
 }
 
 func contains(values []string, value string) bool {
@@ -127,7 +125,9 @@ func applyStored(card domain.CatalogCard, category string, settings Settings, ba
 	candidate.Conditions = append([]string{}, base.Conditions...)
 	candidate.Conditions = append(candidate.Conditions, "Verify merchant eligibility and any spending caps with the issuer. Cap setting excludes known caps only; unknown limits are not inferred.")
 	knownCap := (card.ID == "20000000-0000-4000-8000-000000000016" && (key == "dining" || key == "groceries")) ||
-		(card.ID == "20000000-0000-4000-8000-000000000017" && key == "flights")
+		(card.ID == "20000000-0000-4000-8000-000000000017" && key == "flights") ||
+		// Blue Cash Everyday: $6,000 per year on each 3% category.
+		(card.ID == "20000000-0000-4000-8000-000000000025" && (key == "online_shopping" || key == "groceries" || key == "gas"))
 	if knownCap {
 		candidate.Conditions = append(candidate.Conditions, "Known capped product rule from the stored issuer snapshot; unused allowance is required.")
 		if !settings.CapsAvailable {

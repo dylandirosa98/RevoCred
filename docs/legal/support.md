@@ -2,7 +2,7 @@
 
 Email [support@revocred.com](mailto:support@revocred.com). We aim to reply within two business days.
 
-RevoCred is operated by [[COMPANY LEGAL NAME]], [[MAILING ADDRESS]].
+RevoCred is operated by RevoCred LLC, 3016 Hornby Ln, Roseville, CA 95747.
 
 When you write, include your iPhone model and iOS version, what you were doing, and roughly when. Never send your password, sign-in or reset links, card numbers, account exports or unredacted financial screenshots.
 
