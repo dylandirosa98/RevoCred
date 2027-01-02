@@ -58,7 +58,7 @@ The wallet estimate and application-ranking model are separate; details belong
 in the actual UI, not misleading "maximize everything" listing language.
 
 **Owner-only metadata still required:** seller and copyright name
-(RevoCred LLC; the Apple Developer account is still an individual membership, so the store would show the account holder's name until it is converted to an organization), category
+(the first submission uses the individual membership, so the store shows the account holder's name as seller; copyright can name RevoCred LLC), category
 (suggest Finance, secondary Education), screenshots from this exact build using
 fictional data and no issuer card art unless rights are confirmed, and asset
 rights sign-off. Keep issuer and card trademarks out of the name, subtitle and
@@ -105,7 +105,7 @@ of 18.
 | Unrestricted Web Access | No (links open in Safari; no in-app browser) |
 | User-Generated Content | No (REVO is private user-to-AI chat; nothing is shared with other users) |
 | Messaging and Chat | No (no user-to-user messaging) |
-| Advertising | [[YES IF PAID AFFILIATE OFFERS ARE LIVE IN THIS BUILD, ELSE NO]] |
+| Advertising | No (only official issuer Apply links are live; change to Yes before any paid affiliate offer goes live) |
 | Profanity or Crude Humor | None |
 | Horror/Fear Themes | None |
 | Mature or Suggestive Themes | None (REVO is limited to cards, rewards, travel and money, with moderation) |
@@ -193,9 +193,8 @@ Before submitting:
   a day, which a reviewer can exhaust).
 - Production must use OpenAI (the sharing notice names the provider in use; an
   OpenCode "(testing)" recipient in the review build reads as test content).
-  **As of 2026-11-25 production still names "OpenCode Go and DeepSeek
-  (testing)"**; the owner is creating the OpenAI account. The notes above say
-  OpenAI, so switch before submitting or edit these notes to match.
+  **Done 2027-01-01:** the production startup log reports OpenAI as the chat
+  provider. Confirm the in-app sharing notice names OpenAI before submitting.
 - Legal pages: owner facts filled 2027-01-01 (RevoCred LLC, Roseville, CA).
   Open all three URLs once more before submitting.
 - Custom SMTP (Resend) must be live so sign-up and password reset emails
