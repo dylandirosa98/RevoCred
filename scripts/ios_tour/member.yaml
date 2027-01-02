@@ -1,0 +1,56 @@
+# A member signs in and opens every tab. Run by .github/workflows/ios-tour.yml.
+appId: com.revocred.mobile
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: '.*I already have an account.*'
+    timeout: 90000
+- tapOn: '.*I already have an account.*'
+- tapOn: 'Email.*'
+- inputText: 'jordan@example.com'
+- tapOn: 'Password.*'
+- inputText: 'tour-password-1'
+- takeScreenshot: shots/10-sign-in-keyboard
+- hideKeyboard:
+    optional: true
+- tapOn:
+    text: 'Sign in'
+    index: 0
+- extendedWaitUntil:
+    visible: '.*Make the next swipe count.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: shots/11-home
+- swipe: {start: '50%, 75%', end: '50%, 30%'}
+- waitForAnimationToEnd
+- takeScreenshot: shots/12-home-2
+- swipe: {start: '50%, 75%', end: '50%, 30%'}
+- waitForAnimationToEnd
+- takeScreenshot: shots/13-home-3
+- swipe: {start: '50%, 75%', end: '50%, 30%'}
+- waitForAnimationToEnd
+- takeScreenshot: shots/14-home-4
+- tapOn: '.*Cards.*Tab 2 of 5.*|Cards'
+- waitForAnimationToEnd
+- takeScreenshot: shots/15-cards
+- swipe: {start: '50%, 75%', end: '50%, 25%'}
+- waitForAnimationToEnd
+- takeScreenshot: shots/16-cards-2
+- tapOn: '.*Strategy.*Tab 3 of 5.*|Strategy'
+- waitForAnimationToEnd
+- takeScreenshot: shots/17-strategy
+- swipe: {start: '50%, 75%', end: '50%, 30%'}
+- waitForAnimationToEnd
+- takeScreenshot: shots/18-strategy-2
+- tapOn: '.*Ask REVO.*Tab 4 of 5.*|Ask REVO'
+- waitForAnimationToEnd
+- takeScreenshot: shots/19-revo
+- tapOn: '.*Profile.*Tab 5 of 5.*|Profile'
+- waitForAnimationToEnd
+- takeScreenshot: shots/20-profile
+- tapOn: '.*Home.*Tab 1 of 5.*|Home'
+- waitForAnimationToEnd
+- tapOn: '.*Card reminders.*'
+- waitForAnimationToEnd
+- takeScreenshot: shots/21-reminders

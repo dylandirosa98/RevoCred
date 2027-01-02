@@ -1,0 +1,63 @@
+name: iPhone simulator tour (screenshots)
+# Builds the real app for the iPhone simulator and uses it like a person, with a
+# made-up member served by scripts/ios_tour/serve.py. No account, secret,
+# signing or live service. The screenshots also serve the App Store page.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-tour]
+permissions:
+  contents: read
+concurrency:
+  group: ios-tour-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tour:
+    # Standard public-repository hosted runner; no larger/paid runner labels.
+    runs-on: macos-15
+    timeout-minutes: 75
+    env:
+      CI: 'true'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: flutter/flutter
+          ref: 6b182d2c7585eba26d4edce0f97630effd256c33
+          path: .flutter-sdk
+          persist-credentials: false
+      - name: Restore version tag for exact pinned Flutter revision
+        run: |
+          git -C .flutter-sdk fetch --depth=1 origin tag 3.44.9
+          test "$(git -C .flutter-sdk rev-parse HEAD)" = '6b182d2c7585eba26d4edce0f97630effd256c33'
+      - name: Select installed Xcode 26+ and require iOS 26+ SDK
+        run: python3 scripts/ios_ci.py --select-xcode
+      - name: Add exact pinned Flutter to PATH
+        run: echo "$GITHUB_WORKSPACE/.flutter-sdk/bin" >> "$GITHUB_PATH"
+      - name: Install pinned Maestro
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
+          echo '8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  '"$RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_17_arm64" >> "$GITHUB_ENV"
+      - name: Build for the simulator
+        working-directory: revocred_flutter
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build ios --simulator --debug --no-codesign \
+            --dart-define-from-file=../scripts/ios_tour/defines.json
+      - name: Tour
+        run: python3 scripts/ios_tour/run.py
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: ios-tour
+          retention-days: 14
+          path: ios-tour-out/

@@ -1,0 +1,10 @@
+{
+  "REVOCRED_USE_MOCKS": "false",
+  "REVOCRED_API_URL": "http://127.0.0.1:8190",
+  "SUPABASE_URL": "http://127.0.0.1:8190",
+  "SUPABASE_ANON_KEY": "sb_publishable_tour",
+  "REVOCRED_AUTH_REDIRECT_URL": "com.revocred.app://auth-callback/",
+  "REVOCRED_LEGAL_ENTITY": "RevoCred LLC",
+  "REVOCRED_LEGAL_JURISDICTION": "California, United States",
+  "REVOCRED_LEGAL_EFFECTIVE_DATE": "January 1, 2027"
+}

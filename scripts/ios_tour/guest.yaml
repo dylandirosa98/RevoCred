@@ -1,0 +1,42 @@
+# A visitor answers the questions and gets a plan. Run by .github/workflows/ios-tour.yml.
+appId: com.revocred.mobile
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: '.*Build my strategy.*'
+    timeout: 90000
+- takeScreenshot: shots/01-welcome
+- tapOn: '.*Build my strategy.*'
+- tapOn: '.*First name.*'
+- inputText: 'Jordan'
+- takeScreenshot: shots/02-name-keyboard
+- tapOn: '.*Established and expanding rewards.*'
+- hideKeyboard:
+    optional: true
+- tapOn: 'Next'
+- tapOn: '.*I do not have any credit cards.*'
+- takeScreenshot: shots/03-cards-step
+- tapOn: 'Next'
+- tapOn: '.*Excellent credit.*'
+- tapOn: 'Next'
+- assertVisible: '.*Estimate your monthly spending.*'
+- takeScreenshot: shots/04-spending
+- tapOn: 'Next'
+- tapOn: '.*Travel rewards.*'
+- tapOn: 'Hotels'
+- takeScreenshot: shots/05-goal
+- tapOn: '.*Build my strategy.*'
+- extendedWaitUntil:
+    visible: '.*Jordan.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: shots/06-report
+- scrollUntilVisible:
+    element: 'Share'
+    timeout: 60000
+- takeScreenshot: shots/07-report-end
+- tapOn: 'Share'
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: shots/08-share-sheet
