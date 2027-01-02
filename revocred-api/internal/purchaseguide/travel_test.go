@@ -13,7 +13,7 @@ func TestDirectAndPortalBookingsNeverBorrowEachOthersMultipliers(t *testing.T) {
 		mode, card string
 		rate       float64
 	}{
-		{"general", "us-capital-one-venture-x", 2},
+		{"general", "us-chase-sapphire-preferred", 2}, // Ties with Venture X, which earns 2x on everything.
 		{"flights-direct", "us-amex-platinum", 5},
 		{"hotels-direct", "us-chase-sapphire-reserve", 4},
 		{"chase-portal", "us-chase-sapphire-reserve", 8},

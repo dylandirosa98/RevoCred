@@ -5,6 +5,23 @@ import 'package:revocred_flutter/core/logic/strategy_digest.dart';
 import 'package:revocred_flutter/core/models/app_models.dart';
 
 void main() {
+  test('a card with typed rates says what it is for', () {
+    CreditCard card(Map<String, num> rates, {bool unknown = false}) =>
+        CreditCard.fromApiJson({
+          'id': 'x',
+          'name': 'Own card',
+          'issuer': 'Bank',
+          'reward_rates': rates,
+          'terms_unknown': unknown,
+        });
+    expect(
+      cardUseLabel(card({'other': 1, 'online_shopping': 3, 'dining': 2})),
+      'Online shopping and dining',
+    );
+    expect(cardUseLabel(card({'other': 1.5})), 'Everyday spending');
+    expect(cardUseLabel(card({}, unknown: true)), 'No rates entered');
+  });
+
   test(
     'server next card precedes later roles and timing is shared unchanged',
     () {

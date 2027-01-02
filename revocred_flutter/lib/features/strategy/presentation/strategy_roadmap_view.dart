@@ -901,16 +901,13 @@ class _UsageTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = strategySlotCard(data, slot);
+    final use = card == null ? slot.use : cardUseLabel(card);
     return Column(
       children: [
-        Icon(
-          _useIcon(card?.bestUse ?? slot.use),
-          color: context.product.action,
-          size: 30,
-        ),
+        Icon(_useIcon(use), color: context.product.action, size: 30),
         const SizedBox(height: 6),
         Text(
-          card?.bestUse ?? slot.use,
+          use,
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
         ),

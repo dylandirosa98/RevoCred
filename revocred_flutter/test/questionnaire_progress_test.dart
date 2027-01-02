@@ -33,7 +33,56 @@ class _GuestRepository extends MockAppRepository {
       );
 }
 
+/// A member who verified their email but has not finished the questions.
+class _NewMember extends MockAppRepository {
+  _NewMember(this.accountEmail);
+  @override
+  final String accountEmail;
+  @override
+  Future<AppData> loadAppData() async => createGuestAppData();
+}
+
 void main() {
+  testWidgets('a new member keeps unfinished answers, for that account only', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    Future<void> open(String email) async {
+      await tester.pumpWidget(const SizedBox());
+      appRouter.go('/questionnaire');
+      await tester.pumpWidget(
+        RevoCredBootstrap(
+          key: UniqueKey(),
+          config: const AppConfig(useMocks: false),
+          repository: _NewMember(email),
+          preferences: preferences,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await open('dana@example.test');
+    await tester.enterText(
+      find.byKey(const ValueKey('onboarding-first-name')),
+      'Dana',
+    );
+    await tester.tap(find.text('Experienced and optimizing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('questionnaire-next')));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.text('Step 2 of 5'), findsOneWidget);
+
+    await open('dana@example.test');
+    expect(find.text('Step 2 of 5'), findsOneWidget);
+    await open('ben@example.test');
+    expect(find.text('Step 1 of 5'), findsOneWidget);
+    expect(find.text('Dana'), findsNothing);
+  });
+
   testWidgets('a visitor picks up an unfinished questionnaire', (tester) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1;

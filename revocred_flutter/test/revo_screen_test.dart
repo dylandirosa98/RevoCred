@@ -9,6 +9,7 @@ import 'package:revocred_flutter/core/data/chat_stream.dart';
 import 'package:revocred_flutter/core/data/mock_app_repository.dart';
 import 'package:revocred_flutter/core/models/app_models.dart';
 import 'package:revocred_flutter/core/models/chat_disclosure.dart';
+import 'package:revocred_flutter/core/models/chat_errors.dart';
 import 'package:revocred_flutter/core/router/app_router.dart';
 import 'package:revocred_flutter/features/revo/presentation/revo_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,7 +20,10 @@ class _ChatRepository extends MockAppRepository {
   String mode = 'ai';
   String answer = 'Use Amex Gold for groceries.';
   final basicAtLimit = <bool>[];
+  final retryAfter = <String?>[];
   bool hang = false;
+  Object? failure;
+  int stops = 0;
   bool cleared = false;
   final ratings = <String>[];
   final _pending = <Completer<void>>[];
@@ -31,14 +35,17 @@ class _ChatRepository extends MockAppRepository {
     String prompt, {
     String? aiConsentVersion,
     bool basicAtLimit = false,
+    String? retryAfter,
   }) async* {
     this.basicAtLimit.add(basicAtLimit);
+    this.retryAfter.add(retryAfter);
     yield const ChatStatusEvent('searching', 'Searching the web…');
     if (hang) {
       final wait = Completer<void>();
       _pending.add(wait);
       await wait.future;
     }
+    if (failure case final error?) throw error;
     yield ChatDoneEvent(
       reply: ChatMessage(
         id: _replyId,
@@ -49,6 +56,9 @@ class _ChatRepository extends MockAppRepository {
       ),
     );
   }
+
+  @override
+  Future<void> stopMessage() async => stops++;
 
   @override
   Future<void> clearChatHistory() async {
@@ -124,6 +134,66 @@ void main() {
     // Only the composer still holds the prompt.
     expect(find.text('Best grocery card?'), findsOneWidget);
     expect(find.text('Use Amex Gold for groceries.'), findsNothing);
+    // The server is told, because it finishes an answer whose app went away.
+    expect(repository.stops, 1);
+  });
+
+  testWidgets('a question asked on Home waits, fails and retries in the chat', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = _ChatRepository()..hang = true;
+    await _launch(tester, repository);
+    await tester.enterText(
+      find.byKey(const ValueKey('revo-composer')),
+      'half typed',
+    );
+    appRouter.go('/home');
+    await tester.pumpAndSettle();
+    final ask = find.text('Ask REVO').hitTestable();
+    await tester.tap(ask.first);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Searching the web…'), findsOneWidget);
+    expect(find.byTooltip('Stop'), findsOneWidget);
+    // Nothing else can be sent meanwhile, and the chat shows why.
+    expect(find.byTooltip('Send message'), findsNothing);
+
+    repository
+      ..failure = const ChatSendException('offline', 'REVO could not connect.')
+      ..finish();
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('half typed'), findsOneWidget);
+
+    repository
+      ..failure = null
+      ..hang = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use Amex Gold for groceries.'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('half typed'), findsOneWidget);
+    // The second try asks for an answer that was finished meanwhile.
+    expect(repository.retryAfter.first, isNull);
+    expect(repository.retryAfter.last, isNotNull);
+  });
+
+  testWidgets('a very long message is counted, not cut in silence', (
+    tester,
+  ) async {
+    await _launch(tester, _ChatRepository());
+    final composer = find.byKey(const ValueKey('revo-composer'));
+    await tester.enterText(composer, 'a' * 3900);
+    await tester.pump();
+    expect(find.text('100 characters left'), findsOneWidget);
+    await tester.enterText(composer, 'a' * 5000);
+    await tester.pump();
+    expect(find.textContaining('Longer text is cut off'), findsOneWidget);
   });
 
   testWidgets('a reply clears the composer and labels basic answers', (

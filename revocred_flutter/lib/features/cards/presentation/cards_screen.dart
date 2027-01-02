@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/data/app_repository.dart';
 import '../../../core/logic/card_line.dart';
 import '../../../core/logic/card_search.dart';
+import '../../../core/logic/friendly_error.dart';
 import '../../../core/logic/strategy_digest.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/state/app_controller.dart';
@@ -15,6 +17,7 @@ import '../../../shared/widgets/content_layout.dart';
 import '../../../shared/widgets/credit_card_view.dart';
 import '../../../shared/widgets/card_terms_sheet.dart';
 import '../../../shared/widgets/issuer_mark.dart';
+import '../../../shared/widgets/renewal_month.dart';
 import '../../../shared/widgets/custom_card_form.dart';
 import '../../../shared/widgets/send_revo_message.dart';
 import 'card_details_sheet.dart';
@@ -34,6 +37,8 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
   final _pickerAnchor = GlobalKey();
   Timer? _searchDebounce;
   List<ReferenceCard> _indexResults = const [];
+  static const _firstIndexCards = 12;
+  int _shownIndexCards = _firstIndexCards;
   bool _indexSearching = false;
   String? _indexError;
 
@@ -92,25 +97,25 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
         nextCard,
       for (final card in matching)
         if (card.id != nextCard?.id) card,
-    ].take(query.isEmpty ? 6 : 12).toList();
+    ].take(query.isEmpty ? 6 : 20).toList();
     final catalogIds = data.catalog.map((card) => card.id).toSet();
     final catalogIdentities = data.catalog
         .map((card) => '${card.issuer}|${card.name}'.toLowerCase())
         .toSet();
     final indexOnly = query.length < 2
         ? const <ReferenceCard>[]
-        : _indexResults
-              .where((card) {
-                final catalogID = card.catalogCardId;
-                if (catalogID != null && catalogIds.contains(catalogID)) {
-                  return false;
-                }
-                return !catalogIdentities.contains(
-                  '${card.issuer}|${card.name}'.toLowerCase(),
-                );
-              })
-              .take(12)
-              .toList();
+        : _indexResults.where((card) {
+            final catalogID = card.catalogCardId;
+            if (catalogID != null && catalogIds.contains(catalogID)) {
+              return false;
+            }
+            return !catalogIdentities.contains(
+              '${card.issuer}|${card.name}'.toLowerCase(),
+            );
+          }).toList();
+    // A bank can have dozens of cards: show some, and say there are more.
+    final moreIndexed = indexOnly.length - _shownIndexCards;
+    final shownIndexed = indexOnly.take(_shownIndexCards);
     return ContentLayout(
       children: [
         Row(
@@ -282,7 +287,7 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                                       ),
                               ),
                       ),
-                  for (final card in indexOnly)
+                  for (final card in shownIndexed)
                     ListTile(
                       key: ValueKey('wallet-index-result-${card.id}'),
                       contentPadding: EdgeInsets.zero,
@@ -326,6 +331,24 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                                   : () => _addReferenceCard(card),
                             ),
                     ),
+                  if (moreIndexed > 0)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        key: const ValueKey('wallet-search-more'),
+                        onPressed: () =>
+                            setState(() => _shownIndexCards = cardIndexLimit),
+                        child: Text('Show $moreIndexed more'),
+                      ),
+                    )
+                  else if (_indexResults.length >= cardIndexLimit)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'There are more matches. Type more of the card name to find yours.',
+                        style: TextStyle(color: product.muted, fontSize: 12),
+                      ),
+                    ),
                   if (_indexError != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
@@ -365,6 +388,7 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
             cards: data.wallet,
             onAskRevo: _askRevo,
             onRemove: _confirmRemove,
+            onFeeMonth: state.isAuthenticated ? _pickFeeMonth : null,
             removing: _removing,
           ),
           SizedBox(height: product.sectionGap),
@@ -414,6 +438,25 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
   void _closeCardPicker() {
     _searchFocus.unfocus();
     setState(() => showPicker = false);
+  }
+
+  Future<void> _pickFeeMonth(CreditCard card) async {
+    final month = await pickRenewalMonth(
+      context,
+      cardName: card.name,
+      selected: card.renewalMonth,
+    );
+    if (month == null || month == card.renewalMonth || !mounted) return;
+    try {
+      await ref
+          .read(appControllerProvider.notifier)
+          .updateWalletRenewalMonth(card.walletCardId ?? card.id, month);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(friendlyError(error))));
+    }
   }
 
   Future<void> _confirmRemove(CreditCard card) async {
@@ -473,7 +516,7 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
   }
 
   void _searchChanged(String value) {
-    setState(() {});
+    setState(() => _shownIndexCards = _firstIndexCards);
     _searchDebounce?.cancel();
     final query = value.trim();
     if (query.length < 2) {

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/logic/card_line.dart';
 import '../../core/models/app_models.dart';
 import '../../core/theme/app_theme.dart';
+import 'prefilled_field.dart';
 
 /// Result of the terms step: either the cardholder confirmed terms, or they
 /// explicitly declined and the card must stay out of scoring.
@@ -67,11 +68,7 @@ class _CardTermsFormState extends State<_CardTermsForm> {
   @override
   void initState() {
     super.initState();
-    fee = TextEditingController(
-      text: widget.card.annualFeeCents > 0
-          ? (widget.card.annualFeeCents / 100).toStringAsFixed(0)
-          : '0',
-    );
+    fee = TextEditingController(text: prefilledFee);
     rates = {
       for (final category in categories)
         category: TextEditingController(
@@ -79,6 +76,10 @@ class _CardTermsFormState extends State<_CardTermsForm> {
         ),
     };
   }
+
+  String get prefilledFee => widget.card.annualFeeCents > 0
+      ? (widget.card.annualFeeCents / 100).toStringAsFixed(0)
+      : '0';
 
   /// Whole-number rates read better as "3" than "3.0" in a form field.
   static String _formatRate(double value) =>
@@ -150,6 +151,7 @@ class _CardTermsFormState extends State<_CardTermsForm> {
                 TextField(
                   key: const ValueKey('index-card-fee'),
                   controller: fee,
+                  onTap: () => selectPrefilled(fee, prefilledFee),
                   keyboardType: TextInputType.number,
                   inputFormatters: [
                     FilteringTextInputFormatter.digitsOnly,
@@ -171,6 +173,10 @@ class _CardTermsFormState extends State<_CardTermsForm> {
                     child: TextField(
                       key: ValueKey('index-card-rate-$category'),
                       controller: rates[category],
+                      onTap: () => selectPrefilled(
+                        rates[category]!,
+                        _formatRate(widget.card.rewardRates[category] ?? 1),
+                      ),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),

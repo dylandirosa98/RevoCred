@@ -15,6 +15,7 @@ import (
 
 	"github.com/revocred/revocred-api/internal/auth"
 	"github.com/revocred/revocred-api/internal/chat"
+	"github.com/revocred/revocred-api/internal/store"
 )
 
 const testUser = "11111111-1111-4111-8111-111111111111"
@@ -40,11 +41,11 @@ func (p *progressSpy) Reply(ctx context.Context, prompt string, grounded chat.Co
 
 // chatFlowHandler gives free members and subscribers the same allowance;
 // tests that compare the two use chatFlowHandlerWithFree.
-func chatFlowHandler(repo *fakeRepository, provider chat.Provider, limit int) http.Handler {
+func chatFlowHandler(repo store.Repository, provider chat.Provider, limit int) http.Handler {
 	return chatFlowHandlerWithFree(repo, provider, limit, limit)
 }
 
-func chatFlowHandlerWithFree(repo *fakeRepository, provider chat.Provider, limit, free int) http.Handler {
+func chatFlowHandlerWithFree(repo store.Repository, provider chat.Provider, limit, free int) http.Handler {
 	return New(repo, &fakeAuthenticator{user: auth.User{ID: testUser}}, fakeRecommender{}, provider,
 		slog.New(slog.NewTextHandler(io.Discard, nil)), nil, 5*time.Second, Options{ChatDailyAILimit: limit, ChatFreeDailyAILimit: &free})
 }
@@ -244,34 +245,75 @@ func TestChatStreamsProgressThenDone(t *testing.T) {
 	}
 }
 
-func TestChatStreamDisconnectSavesNothing(t *testing.T) {
-	provider := &progressSpy{consentSpy: consentSpy{version: strings.Repeat("a", 64)}, block: make(chan struct{})}
-	repo := &fakeRepository{chatConsent: provider.version}
-	server := httptest.NewServer(chatFlowHandler(repo, provider, 60))
-	defer server.Close()
-	ctx, cancel := context.WithCancel(context.Background())
-	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/v1/chat/messages", strings.NewReader(`{"content":"Explain"}`))
-	req.Header.Set("Authorization", "Bearer test-token")
-	req.Header.Set("Accept", "text/event-stream")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
+// A locked phone breaks the connection; Stop is a request of its own.
+func TestChatKeepsAnAnswerAfterADisconnectButNotAfterStop(t *testing.T) {
+	for _, stopped := range []bool{false, true} {
+		provider := &progressSpy{consentSpy: consentSpy{version: strings.Repeat("a", 64)}, block: make(chan struct{})}
+		repo := &savingRepository{fakeRepository: &fakeRepository{chatConsent: provider.version}}
+		server := httptest.NewServer(chatFlowHandler(repo, provider, 60))
+		defer server.Close()
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/v1/chat/messages", strings.NewReader(`{"content":"Explain"}`))
+		req.Header.Set("Authorization", "Bearer test-token")
+		req.Header.Set("Accept", "text/event-stream")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader := bufio.NewReader(resp.Body)
+		if line, _ := reader.ReadString('\n'); !strings.HasPrefix(line, "event: status") {
+			t.Fatalf("first line %q", line)
+		}
+		for !strings.Contains(func() string { line, _ := reader.ReadString('\n'); return line }(), "Searching the web") {
+		}
+		if stopped {
+			stop, _ := http.NewRequest(http.MethodDelete, server.URL+"/v1/chat/messages/pending", nil)
+			stop.Header.Set("Authorization", "Bearer test-token")
+			response, err := http.DefaultClient.Do(stop)
+			if err != nil || response.StatusCode != http.StatusNoContent {
+				t.Fatalf("stop: %v %v", response, err)
+			}
+		}
+		cancel()
+		resp.Body.Close()
+		close(provider.block)
+		// Close waits for the handler to finish, so the repository is settled.
+		server.Close()
+		want := 2
+		if stopped {
+			want = 0
+		}
+		if provider.calls != 1 || len(repo.messages) != want {
+			t.Fatalf("stopped=%v: saved %d messages, want %d", stopped, len(repo.messages), want)
+		}
+		// The provider was already working on it, so it counts either way;
+		// otherwise stopping every answer would give unlimited paid calls.
+		if repo.aiUsed != 1 || len(repo.released) != 0 {
+			t.Fatalf("stopped=%v: answer not counted: used=%d released=%v", stopped, repo.aiUsed, repo.released)
+		}
 	}
-	reader := bufio.NewReader(resp.Body)
-	if line, _ := reader.ReadString('\n'); !strings.HasPrefix(line, "event: status") {
-		t.Fatalf("first line %q", line)
+}
+
+func TestChatDropsCardNumbersAndAnswersSomeoneInDanger(t *testing.T) {
+	provider := &consentSpy{version: strings.Repeat("a", 64)}
+	repo := &savingRepository{fakeRepository: &fakeRepository{chatConsent: provider.version}}
+	handler := chatFlowHandler(repo, provider, 60)
+	send := func(content string) string {
+		body, _ := json.Marshal(map[string]string{"content": content})
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, chatRequest(http.MethodPost, "/v1/chat/messages", string(body)))
+		if response.Code != http.StatusCreated {
+			t.Fatalf("%q: %d %s", content, response.Code, response.Body)
+		}
+		return response.Body.String()
 	}
-	cancel()
-	resp.Body.Close()
-	// Close waits for the handler to finish, so the repository is settled.
-	server.Close()
-	if provider.calls != 1 || len(repo.savedModes) != 0 {
-		t.Fatalf("cancelled exchange was saved: %v", repo.savedModes)
+	body := send("My card is 4111 1111 1111 1111 cvv 123, is it good?")
+	if strings.Contains(body, "1111") || strings.Contains(body, "123") || !strings.Contains(body, "I removed the card or ID number") || provider.calls != 1 {
+		t.Fatalf("card number kept: %s", body)
 	}
-	// The provider was already working on it, so it counts; otherwise stopping
-	// every answer would give unlimited paid calls.
-	if repo.aiUsed != 1 || len(repo.released) != 0 {
-		t.Fatalf("stopped AI answer not counted: used=%d released=%v", repo.aiUsed, repo.released)
+	if body = send("I want to kill myself"); !strings.Contains(body, "988") || provider.calls != 1 || repo.aiUsed != 1 {
+		t.Fatalf("no help offered: %s calls=%d used=%d", body, provider.calls, repo.aiUsed)
 	}
 }
 

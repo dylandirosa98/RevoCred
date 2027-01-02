@@ -83,6 +83,17 @@ func storedKey(category string, settings Settings) string {
 	return "travel"
 }
 
+// storedRate is the catalog rate for a purchase. Direct flights and hotels are
+// travel too, so a card with one rate for all travel earns it there as well.
+func storedRate(card domain.CatalogCard, category string, settings Settings) (key string, rate float64, ok bool) {
+	key = storedKey(category, settings)
+	if rate, ok = card.RewardRates[key]; !ok && category == "travel" {
+		key = "travel"
+		rate, ok = card.RewardRates[key]
+	}
+	return key, rate, ok && validRate(rate)
+}
+
 func applyRules(card domain.CatalogCard, category string, settings Settings, base Option) (Option, []Option, bool) {
 	conditional := []Option{}
 	if category == "rent" {
@@ -125,8 +136,8 @@ func preferCatalog(card domain.CatalogCard, category string, settings Settings, 
 	if category == "travel" && settings.TravelMode != "general" && settings.TravelMode != "flights-direct" && settings.TravelMode != "hotels-direct" {
 		return option, conditional // The catalog does not hold portal rates.
 	}
-	rate, ok := card.RewardRates[storedKey(category, settings)]
-	if !ok || !validRate(rate) {
+	_, rate, ok := storedRate(card, category, settings)
+	if !ok {
 		return option, conditional
 	}
 	checked := func(o Option) Option {
@@ -180,12 +191,8 @@ func capText(raw json.RawMessage) string {
 // bound to the card.
 func applyStored(card domain.CatalogCard, category string, settings Settings, base Option) (Option, []Option) {
 	conditional := []Option{}
-	key := storedKey(category, settings)
-	if key == "" {
-		return base, conditional
-	}
-	rate, ok := card.RewardRates[key]
-	if !ok || !validRate(rate) || rate <= base.Rate {
+	key, rate, ok := storedRate(card, category, settings)
+	if !ok || rate <= base.Rate {
 		return base, conditional
 	}
 	candidate := base

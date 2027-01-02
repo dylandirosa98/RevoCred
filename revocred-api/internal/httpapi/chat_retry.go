@@ -27,11 +27,12 @@ type chatFlights struct {
 
 type chatFlight struct {
 	content string
+	stop    context.CancelFunc
 	done    chan struct{}
 }
 
-func (f *chatFlights) begin(userID, content string) (finish func()) {
-	flight := &chatFlight{content: content, done: make(chan struct{})}
+func (f *chatFlights) begin(userID, content string, stop context.CancelFunc) (finish func()) {
+	flight := &chatFlight{content: content, stop: stop, done: make(chan struct{})}
 	f.mu.Lock()
 	if f.byUser == nil {
 		f.byUser = map[string]*chatFlight{}
@@ -46,6 +47,30 @@ func (f *chatFlights) begin(userID, content string) (finish func()) {
 		}
 		f.mu.Unlock()
 	}
+}
+
+// stop ends the answer the member is waiting on, if there is one, and returns
+// once nothing more will be saved for it.
+func (f *chatFlights) stop(ctx context.Context, userID string) {
+	f.mu.Lock()
+	flight := f.byUser[userID]
+	f.mu.Unlock()
+	if flight == nil {
+		return
+	}
+	flight.stop()
+	select {
+	case <-flight.done:
+	case <-time.After(5 * time.Second):
+	case <-ctx.Done():
+	}
+}
+
+// stopMessage is the Stop button. Closing the connection is not enough: that
+// also happens when a phone is locked, and then the answer should be kept.
+func (a *API) stopMessage(w http.ResponseWriter, r *http.Request) {
+	a.flights.stop(r.Context(), authenticatedUser(r.Context()).ID)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (f *chatFlights) wait(ctx context.Context, userID, content string) {

@@ -56,6 +56,7 @@ class RevoCredApp extends ConsumerStatefulWidget {
 
 class _RevoCredAppState extends ConsumerState<RevoCredApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
@@ -63,15 +64,40 @@ class _RevoCredAppState extends ConsumerState<RevoCredApp> {
     Future<void>.microtask(
       () => ref.read(appControllerProvider.notifier).initialize(),
     );
+    // An app can stay open for days; on return it shows what changed since.
+    _lifecycle = AppLifecycleListener(
+      onResume: () =>
+          unawaited(ref.read(appControllerProvider.notifier).catchUp()),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   Future<void> _explainLink(AuthLinkProblem problem) async {
+    // An account that is still loading replaces the page when it is done, and
+    // a dialog opened before that would go with it.
+    final app = ref.read(appControllerProvider.notifier);
+    if (ref.read(appControllerProvider).isAuthenticated) {
+      await app.loaded;
+      await WidgetsBinding.instance.endOfFrame;
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!mounted) return;
     final navigator = appRouter.routerDelegate.navigatorKey.currentContext;
     if (!mounted || navigator == null || !navigator.mounted) return;
     final signedIn = ref.read(appControllerProvider).isAuthenticated;
     // Someone already signed in has nothing left to do.
     if (signedIn && problem == AuthLinkProblem.verifiedSignIn) return;
-    final path = await showLinkProblem(navigator, problem, signedIn: signedIn);
+    final path = await showLinkProblem(
+      navigator,
+      problem,
+      signedIn: signedIn,
+      account: ref.read(appRepositoryProvider).accountEmail,
+    );
     if (path != null && mounted) appRouter.go(path);
   }
 

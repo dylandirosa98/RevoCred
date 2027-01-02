@@ -37,6 +37,9 @@ class ApiRequestException extends StateError {
   String toString() => 'ApiRequestException($status, $code): $message';
 }
 
+/// The most cards one search of the full card list returns.
+const cardIndexLimit = 50;
+
 abstract interface class AppRepository {
   String? get accountEmail;
   Future<List<CreditCard>> loadCatalog();
@@ -104,11 +107,19 @@ abstract interface class AppRepository {
   ///
   /// With [basicAtLimit] a member whose AI answers for the day are used up
   /// gets a basic answer instead of an error.
+  ///
+  /// [retryAfter] is set when the same message is sent again after the
+  /// connection broke: the id of the newest message the app has, or empty. The
+  /// server then returns an answer it finished meanwhile instead of a second one.
   Stream<ChatStreamEvent> streamMessage(
     String prompt, {
     String? aiConsentVersion,
     bool basicAtLimit = false,
+    String? retryAfter,
   });
+
+  /// Ends the answer being written; nothing of it is saved.
+  Future<void> stopMessage();
 
   /// The account's saved AI sharing permission.
   Future<ChatConsentStatus> loadChatConsent();

@@ -27,6 +27,7 @@ import 'category_top_cards_section.dart';
 import 'home_strategy_panel.dart';
 import 'purchase_recommendations_sheet.dart';
 import 'reminders_sheet.dart';
+import 'wallet_score_sheet.dart';
 
 OngoingValue _ongoingValue(AppData data) =>
     data.ongoingValue ??
@@ -91,6 +92,13 @@ class HomeScreen extends ConsumerWidget {
           .loadPurchaseGuide(travelMode: mode, capsAvailable: caps),
       estimatedValue: estimatedValue,
       score: score,
+      onScore: data.wallet.isEmpty
+          ? null
+          : () => showWalletScoreSheet(
+              context,
+              score: score,
+              wallet: capabilities,
+            ),
       strategy: HomeStrategySummary.fromData(data),
       onAskRevo: (prompt) =>
           sendRevoMessage(context, ref, prompt, openChat: true),
@@ -113,6 +121,7 @@ class _DecisionFlowHome extends StatefulWidget {
     this.initials = '',
     required this.estimatedValue,
     required this.score,
+    this.onScore,
     this.strategy,
     required this.onAskRevo,
   });
@@ -132,6 +141,9 @@ class _DecisionFlowHome extends StatefulWidget {
   final Future<PurchaseGuide> Function(String, bool) onLoadGuide;
   final int estimatedValue;
   final int score;
+
+  /// Explains the score; null while there are no cards to score.
+  final VoidCallback? onScore;
 
   /// The member's ladder plan; null until the questionnaire is done.
   final HomeStrategySummary? strategy;
@@ -418,8 +430,12 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                     Expanded(
                       child: _DecisionMetric(
                         label: 'Wallet score',
-                        value: '${widget.score}',
-                        detail: 'out of 100',
+                        key: const ValueKey('home-wallet-score'),
+                        value: widget.onScore == null ? '–' : '${widget.score}',
+                        detail: widget.onScore == null
+                            ? 'add your cards'
+                            : 'out of 100 · see why',
+                        onTap: widget.onScore,
                       ),
                     ),
                   ],
@@ -442,6 +458,11 @@ class _DecisionFlowHomeState extends State<_DecisionFlowHome> {
                   child: ListView.separated(
                     key: const ValueKey('decision-wallet-cards'),
                     scrollDirection: Axis.horizontal,
+                    // On a phone the cards slide off the screen, not into a
+                    // margin.
+                    clipBehavior: MediaQuery.sizeOf(context).width < 600
+                        ? Clip.none
+                        : Clip.hardEdge,
                     itemCount: widget.cards.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 11),
                     itemBuilder: (context, index) => _StudioCard(
@@ -915,45 +936,53 @@ class _DecisionMetric extends StatelessWidget {
     required this.label,
     required this.value,
     required this.detail,
+    this.onTap,
+    super.key,
   });
 
   final String label;
   final String value;
   final String detail;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
+  Widget build(BuildContext context) => Semantics(
+    button: onTap != null,
+    child: Material(
       color: context.product.surface,
       borderRadius: BorderRadius.circular(17),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          maxLines: 2,
-          style: TextStyle(color: context.product.muted, fontSize: 10),
-        ),
-        const SizedBox(height: 7),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 23,
-            height: 1,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -.7,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(17),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                maxLines: 2,
+                style: TextStyle(color: context.product.muted, fontSize: 10),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 23,
+                  height: 1,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -.7,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                detail,
+                style: TextStyle(color: context.product.muted, fontSize: 10),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 5),
-        Text(
-          detail,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: context.product.muted, fontSize: 10),
-        ),
-      ],
+      ),
     ),
   );
 }
@@ -1059,127 +1088,130 @@ class _StudioCard extends StatelessWidget {
       label: preferred ? '${card.name}, the card to use now' : card.name,
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(15),
-        child: SizedBox(
-          key: ValueKey('wallet-studio-card-${card.id}'),
-          width: width,
-          // Ink, so a keyboard's focus colour shows on top of it.
-          child: Ink(
-            decoration: BoxDecoration(
-              color: product.surface,
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: product.border),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF241C36).withValues(alpha: .12),
-                  blurRadius: 14,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-                  child: AspectRatio(
-                    aspectRatio: _walletArtAspectRatio,
-                    child: Image.asset(
-                      cardArtAsset(card),
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.high,
-                      excludeFromSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(15),
+          child: SizedBox(
+            key: ValueKey('wallet-studio-card-${card.id}'),
+            width: width,
+            // Ink, so a keyboard's focus colour shows on top of it.
+            child: Ink(
+              decoration: BoxDecoration(
+                color: product.surface,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: product.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF241C36).withValues(alpha: .12),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                    child: AspectRatio(
+                      aspectRatio: _walletArtAspectRatio,
+                      child: Image.asset(
+                        cardArtAsset(card),
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.high,
+                        excludeFromSemantics: true,
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              _issuerMonogram(card.issuer),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: product.muted,
-                                fontSize: 8,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          if (preferred)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
                             Flexible(
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: Text(
-                                  'USE NOW',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: product.action,
-                                    fontSize: 7,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: .6,
-                                  ),
+                              child: Text(
+                                _issuerMonogram(card.issuer),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: product.muted,
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        card.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: product.ink,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                            const SizedBox(width: 6),
+                            if (preferred)
+                              Flexible(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    'USE NOW',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: product.action,
+                                      fontSize: 7,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: .6,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              card.multiplier,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: product.muted,
-                                fontSize: 9,
+                        const SizedBox(height: 4),
+                        Text(
+                          card.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: product.ink,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                card.multiplier,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: product.muted,
+                                  fontSize: 9,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              'FEE ${card.annualFee}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.right,
-                              style: TextStyle(
-                                color: product.muted,
-                                fontSize: 8,
-                                fontWeight: FontWeight.w600,
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'FEE ${card.annualFee}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.right,
+                                style: TextStyle(
+                                  color: product.muted,
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

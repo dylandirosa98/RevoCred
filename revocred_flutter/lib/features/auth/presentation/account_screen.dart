@@ -14,6 +14,11 @@ import '../../subscription/presentation/revo_ai_paywall.dart';
 import 'email_code_form.dart';
 import 'email_notifications_setting.dart';
 
+/// A problem already shown next to its field.
+class _ShownAtField implements Exception {
+  const _ShownAtField();
+}
+
 class AccountScreen extends ConsumerStatefulWidget {
   const AccountScreen({
     this.recovery = false,
@@ -36,6 +41,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   bool obscurePassword = true;
   bool obscureDeletionPassword = true;
   String? message;
+  String? emailError;
 
   /// The last account email asked for here, whose code can be typed in.
   ({String email, bool recovery})? sentCode;
@@ -43,7 +49,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   String validatedEmail() {
     final value = email.text.trim();
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value)) {
-      throw StateError('Enter a valid email address.');
+      setState(() => emailError = 'Enter a valid email address.');
+      throw const _ShownAtField();
     }
     return value;
   }
@@ -79,6 +86,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     setState(() {
       busy = true;
       message = null;
+      emailError = null;
     });
     // This page is longer than a phone screen, so the result is shown over it
     // and not at its end. The help page has room right below its buttons.
@@ -96,6 +104,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     try {
       await action();
       show(success);
+    } on _ShownAtField {
+      // The field says what is wrong.
     } catch (error) {
       if (mounted) {
         show(switch (error) {
@@ -169,8 +179,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     autocorrect: false,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
-                    decoration: const InputDecoration(
+                    onChanged: (_) => emailError == null
+                        ? null
+                        : setState(() => emailError = null),
+                    decoration: InputDecoration(
                       labelText: 'Email address',
+                      errorText: emailError,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -242,6 +256,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                       child: const Text('Change email'),
                     ),
                 ],
+                if (widget.recovery && repository.accountEmail != null)
+                  Text('For ${repository.accountEmail}'),
                 if (!widget.help) ...[
                   const SizedBox(height: 16),
                   TextField(

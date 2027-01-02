@@ -9,7 +9,9 @@ import '../../../core/models/app_models.dart';
 import 'chat_blocks_view.dart';
 import 'message_feedback.dart';
 import '../../../core/state/app_controller.dart';
+import '../../../core/state/chat_progress.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/notice.dart';
 import '../../../shared/widgets/send_revo_message.dart';
 
 /// Shown with every REVO answer: answers may be AI-generated and are
@@ -29,10 +31,7 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
   final controller = TextEditingController();
   final scrollController = ScrollController();
   final latestKey = GlobalKey();
-  bool sending = false;
   bool submitting = false;
-  String? localError;
-  String status = "REVO is thinking…";
   int lastVisibleItemCount = -1;
   bool nearBottom = true;
   bool forceNextScroll = false;
@@ -41,9 +40,6 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
   /// Send and Stop share a place. For a moment after sending, a second tap is
   /// the end of a double tap and not a wish to stop.
   Timer? sendGrace;
-
-  /// A suggested question asked while something else was half typed.
-  String? retryPrompt;
 
   @override
   void initState() {
@@ -64,6 +60,18 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
     final data = ref.watch(appControllerProvider).data!;
     final config = ref.watch(appConfigProvider);
     final product = context.product;
+    final progress = ref.watch(chatProgressProvider);
+    final sending = progress.waiting;
+    final error = progress.error;
+    ref.listen(chatProgressProvider, (before, now) {
+      if (now.waiting && before?.waiting != true) {
+        sendGrace?.cancel();
+        sendGrace = Timer(const Duration(milliseconds: 600), () {});
+        // A question just asked is always brought into view.
+        forceNextScroll = true;
+      }
+      if (now.answers != (before?.answers ?? 0)) answered = true;
+    });
     final visibleItemCount = data.messages.length + (sending ? 1 : 0);
     // The answer usually takes the place of the "thinking" row, so the count
     // alone does not tell that it arrived.
@@ -118,7 +126,9 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                         ),
                         if (data.messages.isNotEmpty)
                           TextButton(
-                            onPressed: submitting ? null : _clearConversation,
+                            onPressed: submitting || sending
+                                ? null
+                                : _clearConversation,
                             child: const Text('Clear'),
                           ),
                       ],
@@ -140,7 +150,7 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                               .map(
                                 (prompt) => _QuickPromptButton(
                                   label: Text(prompt),
-                                  onPressed: submitting
+                                  onPressed: submitting || sending
                                       ? null
                                       : () => _submit(prompt),
                                 ),
@@ -219,7 +229,7 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                           itemBuilder: (context, reversed) {
                             final index = visibleItemCount - 1 - reversed;
                             if (index == data.messages.length) {
-                              return _ThinkingAnswer(label: status);
+                              return _ThinkingAnswer(label: progress.status!);
                             }
                             final message = data.messages[index];
                             return KeyedSubtree(
@@ -236,7 +246,7 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                         ),
                       ),
               ),
-              if (localError != null)
+              if (error != null)
                 Container(
                   width: double.infinity,
                   margin: EdgeInsets.symmetric(horizontal: product.pagePadding),
@@ -254,7 +264,7 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                         children: [
                           Icon(Icons.error_outline, color: product.danger),
                           const SizedBox(width: 9),
-                          Expanded(child: Text(localError!)),
+                          Expanded(child: Text(error)),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -265,11 +275,14 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                           TextButton(
                             onPressed: submitting
                                 ? null
-                                : () => _submit(retryPrompt ?? controller.text),
+                                : () => _submit(
+                                    progress.prompt ?? controller.text,
+                                  ),
                             child: const Text('Try again'),
                           ),
                           TextButton(
-                            onPressed: () => setState(() => localError = null),
+                            onPressed: () =>
+                                ref.read(chatProgressProvider.notifier).clear(),
                             child: const Text('Dismiss'),
                           ),
                         ],
@@ -311,12 +324,26 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
                                 controller: controller,
                                 minLines: 1,
                                 maxLines: 4,
-                                maxLength: 1000,
+                                // The server's limit. The counter only
+                                // shows when the end is near.
+                                maxLength: 4000,
+                                buildCounter:
+                                    (
+                                      context, {
+                                      required currentLength,
+                                      required isFocused,
+                                      required maxLength,
+                                    }) => currentLength < 3600
+                                    ? null
+                                    : Text(
+                                        currentLength >= maxLength!
+                                            ? 'Messages can be 4,000 characters. Longer text is cut off.'
+                                            : '${maxLength - currentLength} characters left',
+                                      ),
                                 textInputAction: TextInputAction.newline,
                                 decoration: const InputDecoration(
                                   hintText:
                                       'Ask about your wallet or next move',
-                                  counterText: '',
                                 ),
                               ),
                             ),
@@ -353,52 +380,25 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
 
   Future<void> _submit(String value) async {
     final prompt = value.trim();
-    if (prompt.isEmpty || submitting) return;
+    if (prompt.isEmpty ||
+        submitting ||
+        ref.read(chatProgressProvider).waiting) {
+      return;
+    }
     final draft = controller.text.trim();
     setState(() {
       submitting = true;
-      localError = null;
-      status = "REVO is thinking…";
       // A suggestion never replaces something already being typed.
-      if (draft.isEmpty || draft == prompt) {
-        controller.text = prompt;
-        retryPrompt = null;
-      } else {
-        retryPrompt = prompt;
-      }
+      if (draft.isEmpty || draft == prompt) controller.text = prompt;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
     try {
-      final sent = await sendRevoMessage(
-        context,
-        ref,
-        prompt,
-        onStatus: (label) {
-          if (mounted) setState(() => status = label);
-        },
-        onError: (message) {
-          if (mounted) setState(() => localError = message);
-        },
-        onSending: () {
-          sendGrace?.cancel();
-          sendGrace = Timer(const Duration(milliseconds: 600), () {});
-          setState(() {
-            sending = true;
-            forceNextScroll = true;
-          });
-        },
-      );
-      if (mounted && sent) {
-        if (controller.text.trim() == prompt) controller.clear();
-        answered = true;
+      final sent = await sendRevoMessage(context, ref, prompt);
+      if (mounted && sent && controller.text.trim() == prompt) {
+        controller.clear();
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          sending = false;
-          submitting = false;
-        });
-      }
+      if (mounted) setState(() => submitting = false);
     }
   }
 
@@ -432,9 +432,9 @@ class _RevoScreenState extends ConsumerState<RevoScreen> {
       await ref.read(appControllerProvider.notifier).clearChat();
     } catch (_) {
       if (mounted) {
-        setState(
-          () => localError =
-              'Could not clear the conversation. Please try again.',
+        showNotice(
+          context,
+          'Could not clear the conversation. Please try again.',
         );
       }
     }
@@ -538,6 +538,7 @@ class _MessageDocument extends StatelessWidget {
               Expanded(
                 child: SelectableText(
                   message.content,
+                  semanticsLabel: 'You asked: ${message.content}',
                   style: TextStyle(color: product.ink, height: 1.5),
                 ),
               ),

@@ -58,8 +58,10 @@ func (a *API) chatConsent(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) clearChat(w http.ResponseWriter, r *http.Request) {
-	store := a.repository
-	if err := store.ClearChat(r.Context(), authenticatedUser(r.Context()).ID); err != nil {
+	userID := authenticatedUser(r.Context()).ID
+	// An answer still being written must not appear in the cleared chat.
+	a.flights.stop(r.Context(), userID)
+	if err := a.repository.ClearChat(r.Context(), userID); err != nil {
 		a.internalError(w, r, err)
 		return
 	}

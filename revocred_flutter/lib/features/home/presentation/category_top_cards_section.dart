@@ -39,47 +39,56 @@ class CategoryTopCardsSection extends ConsumerWidget {
           ),
     ].whereType<ApplicationLink>().where((link) => link.isCurrent).toList();
     final description = homeCategoryDescriptions[category]?.trim() ?? '';
-    return Ink(
+    // Not an Ink: that is painted by the page, which leaves it behind when the
+    // section moves.
+    return Container(
       key: const ValueKey('home-category-top-cards'),
       padding: const EdgeInsets.fromLTRB(15, 14, 15, 8),
       decoration: BoxDecoration(
         color: product.surface,
         borderRadius: BorderRadius.circular(17),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Top cards for $category',
-            key: const ValueKey('home-category-top-cards-title'),
-            style: TextStyle(
-              color: product.ink,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            description.isNotEmpty
-                ? description
-                : 'Cards that stand out for this kind of purchase, whether or not you have them. Your strategy still decides what to apply for next.',
-            style: TextStyle(color: product.muted, fontSize: 12, height: 1.35),
-          ),
-          const SizedBox(height: 6),
-          for (var i = 0; i < cards.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: product.border),
-            _TopCardRow(item: cards[i], onDetails: onDetails),
-          ],
-          if (links.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 6),
-              child: Text(
-                '${links.any((link) => link.isAffiliate) ? affiliateDisclosure : 'Official issuer links. RevoCred earns no commission from these links.'} Apply opens an external site. Review current terms; approval is not guaranteed.',
-                key: const ValueKey('home-category-top-cards-disclosure'),
-                style: TextStyle(color: product.muted, fontSize: 10.5),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Top cards for $category',
+              key: const ValueKey('home-category-top-cards-title'),
+              style: TextStyle(
+                color: product.ink,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
               ),
             ),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              description.isNotEmpty
+                  ? description
+                  : 'Cards that stand out for this kind of purchase, whether or not you have them. Your strategy still decides what to apply for next.',
+              style: TextStyle(
+                color: product.muted,
+                fontSize: 12,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (var i = 0; i < cards.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: product.border),
+              _TopCardRow(item: cards[i], onDetails: onDetails),
+            ],
+            if (links.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 6),
+                child: Text(
+                  '${links.any((link) => link.isAffiliate) ? affiliateDisclosure : 'Official issuer links. RevoCred earns no commission from these links.'} Apply opens an external site. Review current terms; approval is not guaranteed.',
+                  key: const ValueKey('home-category-top-cards-disclosure'),
+                  style: TextStyle(color: product.muted, fontSize: 10.5),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

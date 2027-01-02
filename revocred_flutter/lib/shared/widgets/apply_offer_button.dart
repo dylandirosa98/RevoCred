@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/affiliate_offer.dart';
+import '../../core/logic/card_line.dart';
 import '../../core/logic/strategy_digest.dart';
 import '../../core/state/affiliate_providers.dart';
 import '../../core/state/app_controller.dart';
@@ -38,6 +39,14 @@ class _ApplyOfferButtonState extends ConsumerState<ApplyOfferButton> {
         ? strategyNextWait(data)
         : null;
     final label = Text('Apply for ${link.cardName}');
+    final cardId = widget.cardId ?? data?.recommendedCardId;
+    final card = data?.catalog.where((card) => card.id == cardId).firstOrNull;
+    final credit = data == null ? null : strategyCreditNeeded(data, card);
+    final facts = [
+      if (card != null && widget.placement != ApplyPlacement.cardDetails)
+        annualFeeLabel(card.annualFee),
+      if (credit != null) 'Needs $credit',
+    ].join(' · ');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
@@ -60,6 +69,10 @@ class _ApplyOfferButtonState extends ConsumerState<ApplyOfferButton> {
               key: const ValueKey('apply-offer-wait'),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
+          ],
+          if (facts.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(facts, key: const ValueKey('apply-offer-facts')),
           ],
           const SizedBox(height: 8),
           if (link.isRecommended && wait == null)

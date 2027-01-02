@@ -133,7 +133,7 @@ void main() {
     expect(results.single.hasTerms, isTrue);
     expect(
       paths.single,
-      'https://api.example.test/v1/public/card-index?q=freedom',
+      'https://api.example.test/v1/public/card-index?q=freedom&limit=50',
     );
   });
 

@@ -141,7 +141,8 @@ class OnboardingDraftStore {
   static const _progressKey = 'onboarding_progress_v1';
   String? _progressMemory;
 
-  ({int step, bool noCards, QuestionnaireAnswers answers})? get progress {
+  ({int step, bool noCards, String? email, QuestionnaireAnswers answers})?
+  get progress {
     try {
       final raw = preferences?.getString(_progressKey) ?? _progressMemory;
       if (raw == null) return null;
@@ -156,6 +157,7 @@ class OnboardingDraftStore {
       return (
         step: (data['step'] as num).toInt(),
         noCards: data['no_cards'] == true,
+        email: data['email'] as String?,
         answers: answers,
       );
     } catch (_) {
@@ -167,11 +169,13 @@ class OnboardingDraftStore {
     QuestionnaireAnswers answers, {
     required int step,
     required bool noCards,
+    String? email,
   }) async {
     _progressMemory = jsonEncode({
       'saved_at': DateTime.now().toUtc().toIso8601String(),
       'step': step,
       'no_cards': noCards,
+      'email': email,
       'answers': answers.toRecommendationJson(),
       'card_labels': _cardLabels(answers),
     });

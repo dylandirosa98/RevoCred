@@ -31,8 +31,11 @@ class _SlowWallet extends MockAppRepository {
     if (refusal case final error?) throw error;
   }
 
+  int loads = 0;
+
   @override
   Future<AppData> loadAppData() async {
+    loads++;
     if (loadFailure case final error?) throw error;
     return createDemoAppData();
   }
@@ -53,6 +56,33 @@ Future<(ProviderContainer, _SlowWallet)> _open() async {
 }
 
 void main() {
+  test('coming back to the app loads what changed elsewhere', () async {
+    final (container, repository) = await _open();
+    final controller = container.read(appControllerProvider.notifier);
+    final loads = repository.loads;
+    // Right after a load there is nothing to catch up on.
+    await controller.catchUp();
+    expect(repository.loads, loads);
+    await controller.catchUp(after: Duration.zero);
+    expect(repository.loads, loads + 1);
+    // Losing the connection changes nothing on screen.
+    final before = container.read(appControllerProvider);
+    repository.loadFailure = Exception('offline');
+    await controller.catchUp(after: Duration.zero);
+    expect(container.read(appControllerProvider).data, same(before.data));
+    expect(container.read(appControllerProvider).error, isNull);
+    // A change being saved is never overwritten by an older answer.
+    repository
+      ..loadFailure = null
+      ..answer = Completer();
+    final adding = controller.addCard('citi-strata');
+    final count = repository.loads;
+    await controller.catchUp(after: Duration.zero);
+    expect(repository.loads, count);
+    repository.answer!.complete();
+    await adding;
+  });
+
   test('two taps on Add send one request and both succeed', () async {
     final (container, repository) = await _open();
     final controller = container.read(appControllerProvider.notifier);

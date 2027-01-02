@@ -6,6 +6,7 @@ import '../../core/models/app_models.dart';
 import '../../core/logic/card_art.dart';
 import '../../core/theme/app_theme.dart';
 import 'content_layout.dart';
+import 'renewal_month.dart';
 import 'card_terms_sections.dart';
 
 class CreditCardArt extends StatelessWidget {
@@ -85,6 +86,7 @@ class WalletCardStack extends StatefulWidget {
     super.key,
     this.onAskRevo,
     this.onRemove,
+    this.onFeeMonth,
     this.removing = false,
     this.showDetails = true,
   });
@@ -92,6 +94,9 @@ class WalletCardStack extends StatefulWidget {
   final List<CreditCard> cards;
   final ValueChanged<String>? onAskRevo;
   final ValueChanged<CreditCard>? onRemove;
+
+  /// Sets the month a card's annual fee posts.
+  final ValueChanged<CreditCard>? onFeeMonth;
 
   /// A card is being removed: the button shows progress and waits.
   final bool removing;
@@ -224,6 +229,22 @@ class _WalletCardStackState extends State<WalletCardStack> {
                             ? product.success
                             : product.warning,
                       ),
+                      if (widget.onFeeMonth != null &&
+                          selected.annualFee != r'$0' &&
+                          selected.annualFee.startsWith(r'$'))
+                        _WalletDetailRow(
+                          icon: Icons.event_repeat_outlined,
+                          label: 'Fee month',
+                          action: TextButton(
+                            key: ValueKey('fee-month-${selected.id}'),
+                            onPressed: () => widget.onFeeMonth!(selected),
+                            child: Text(switch (selected.renewalMonth) {
+                              final month? when month >= 1 && month <= 12 =>
+                                '${monthNames[month - 1]} (change)',
+                              _ => 'Set month',
+                            }, textAlign: TextAlign.right),
+                          ),
+                        ),
                       // Key terms first; the rest is in a dropdown.
                       CardTermsSections(card: selected),
                       if (widget.onAskRevo != null) ...[
@@ -326,14 +347,16 @@ class _WalletDetailRow extends StatelessWidget {
   const _WalletDetailRow({
     required this.icon,
     required this.label,
-    required this.value,
+    this.value = '',
     this.valueColor,
+    this.action,
   });
 
   final IconData icon;
   final String label;
   final String value;
   final Color? valueColor;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -341,10 +364,13 @@ class _WalletDetailRow extends StatelessWidget {
       Icon(icon, size: 18, color: context.product.muted),
       const SizedBox(width: 8),
       Expanded(child: Text(label)),
-      Text(
-        value,
-        style: TextStyle(fontWeight: FontWeight.w800, color: valueColor),
-      ),
+      if (action case final action?)
+        Flexible(child: action)
+      else
+        Text(
+          value,
+          style: TextStyle(fontWeight: FontWeight.w800, color: valueColor),
+        ),
     ],
   );
 }

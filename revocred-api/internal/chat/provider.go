@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -45,11 +46,25 @@ func NewDeterministicProvider() DeterministicProvider { return DeterministicProv
 func (DeterministicProvider) Mode() string { return "deterministic" }
 
 func (DeterministicProvider) Reply(_ context.Context, prompt string, groundedContext Context) (Reply, error) {
+	if NeedsSupport(prompt) {
+		return supportReply(), nil
+	}
 	normalized := strings.ToLower(prompt)
 	facts := Snapshot(groundedContext)
 	finish := func(blocks []Block) (Reply, error) {
 		blocks = append([]Block{{Type: "note", Text: "Basic answer — this comes straight from your plan, without AI."}}, blocks...)
 		return Reply{Basic: true, Blocks: blocks, Text: RenderText(blocks)}, nil
+	}
+	if creditScorePattern.MatchString(normalized) {
+		return finish([]Block{
+			{Type: "paragraph", Text: "Three things help a credit score most:"},
+			{Type: "bullets", Items: []string{
+				"Pay every bill on time. Autopay for at least the minimum helps.",
+				"Keep balances low. Under 30% of each limit is good, under 10% is better.",
+				"Keep your oldest cards open and leave months between applications.",
+			}},
+			{Type: "note", Text: "Only the card issuer decides who is approved. RevoCred does not see your credit score."},
+		})
 	}
 	if strings.Contains(normalized, "score") {
 		if len(facts.Wallet) == 0 {
@@ -150,6 +165,9 @@ func (DeterministicProvider) Reply(_ context.Context, prompt string, groundedCon
 		if answer := bestCardAnswer(category, groundedContext.Wallet); answer != nil {
 			return finish(answer)
 		}
+		if len(facts.Wallet) == 0 {
+			return finish([]Block{{Type: "paragraph", Text: "You have no cards in your wallet yet. Add the cards you own on the Cards page, and REVO can tell you which one to use. Your plan shows which card to get first."}})
+		}
 	}
 
 	blocks := []Block{{Type: "paragraph", Text: "Without AI, REVO can tell you which of your cards to use for a purchase, what a card offers, what you pay in annual fees, your wallet score and the next card in your plan. Try “Which card for groceries?”"}}
@@ -164,6 +182,9 @@ func (DeterministicProvider) Reply(_ context.Context, prompt string, groundedCon
 	blocks = append(blocks, Block{Type: "note", Text: estimateNotice})
 	return finish(blocks)
 }
+
+// Questions about the person's credit, which the wallet score is not.
+var creditScorePattern = regexp.MustCompile(`\b(?:credit (?:score|rating|history)|fico|vantage ?score|get(?:ting)? approved|be approved|approval odds|(?:improve|build|raise|fix|hurt) my credit)\b`)
 
 // spacingNote is ladderSpacing in the words a member reads.
 const spacingNote = "Leave at least 4 months between card 1 and card 2, and at least 6 months before each card after that."

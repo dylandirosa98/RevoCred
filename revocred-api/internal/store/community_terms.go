@@ -44,7 +44,7 @@ func applyCommunityTerms(card *domain.CatalogCard, terms *carddata.Terms) {
 	card.SourceDisclaimer = communityDisclaimer(terms)
 	card.Summary = "Added from search. Scored with community earning rates because no terms were entered."
 	card.BestUse = communityBestUse(terms)
-	card.Benefits = []string{"Earning rates and annual fee from " + terms.SourceName + "; not issuer-verified"}
+	card.Benefits = []string{"Confirm current rates and the annual fee with the issuer. Ours come from public data, not from the issuer."}
 }
 
 func communityDisclaimer(terms *carddata.Terms) string {

@@ -8,36 +8,7 @@ import '../../../core/logic/friendly_error.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/state/app_controller.dart';
 import '../../../core/theme/app_theme.dart';
-
-const _monthNames = <String>[
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-const _monthShortNames = <String>[
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
+import '../../../shared/widgets/renewal_month.dart';
 
 Future<void> showRemindersSheet(BuildContext context, WidgetRef ref) async {
   await showModalBottomSheet<void>(
@@ -62,6 +33,9 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
   bool _loading = false;
   String? _busyKey;
   String? _error;
+
+  /// What was just saved. A snackbar would be hidden behind this sheet.
+  String? _notice;
   bool _showHandled = false;
 
   @override
@@ -126,10 +100,7 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
 
   Future<void> _pickRenewalMonth(ReminderItem item) async {
     if (_busyKey != null || item.walletCardId.isEmpty) return;
-    final selected = await showDialog<int>(
-      context: context,
-      builder: (context) => _RenewalMonthDialog(cardName: item.cardName),
-    );
+    final selected = await pickRenewalMonth(context, cardName: item.cardName);
     if (selected == null || !mounted) return;
     setState(() {
       _busyKey = item.key;
@@ -140,12 +111,9 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
           .read(appControllerProvider.notifier)
           .updateWalletRenewalMonth(item.walletCardId, selected);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Saved ${_monthNames[selected - 1]} renewal for ${item.cardName}.',
-            ),
-          ),
+        setState(
+          () => _notice =
+              'Saved: ${item.cardName} renews in ${monthNames[selected - 1]}. You can change it on the Cards page.',
         );
       }
     } catch (error) {
@@ -256,6 +224,18 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
                 const Padding(
                   padding: EdgeInsets.only(top: 10),
                   child: LinearProgressIndicator(),
+                ),
+              if (_notice != null && _error == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _notice!,
+                      key: const ValueKey('reminders-notice'),
+                      style: TextStyle(color: product.success, fontSize: 13),
+                    ),
+                  ),
                 ),
               if (_error != null)
                 Padding(
@@ -659,54 +639,6 @@ class _HandledReminderTile extends StatelessWidget {
       ),
     );
   }
-}
-
-class _RenewalMonthDialog extends StatelessWidget {
-  const _RenewalMonthDialog({required this.cardName});
-
-  final String cardName;
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text('Renewal month for $cardName'),
-    content: SizedBox(
-      width: 320,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Pick the month your annual fee posts so RevoCred can remind you 30 days ahead.',
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (var m = 1; m <= 12; m++)
-                SizedBox(
-                  width: 72,
-                  child: OutlinedButton(
-                    key: ValueKey('renewal-month-option-$m'),
-                    onPressed: () => Navigator.of(context).pop(m),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                    ),
-                    child: Text(_monthShortNames[m - 1]),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
-      ),
-    ],
-  );
 }
 
 IconData _iconFor(ReminderItem item) => switch (item.kind) {
